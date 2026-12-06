@@ -1,0 +1,382 @@
+package feed
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"cc-cockpit/internal/procfs"
+	"cc-cockpit/internal/session"
+)
+
+var now = time.Date(2026, 12, 4, 12, 0, 0, 0, time.UTC)
+
+func file(pid int, start, status string) session.File {
+	return session.File{
+		PID: pid, ProcStart: start, SessionID: fmt.Sprintf("s%d", pid), Name: fmt.Sprintf("n%d", pid),
+		Status: status, WaitingFor: "input needed", StatusUpdatedAt: now.Add(-time.Minute), ModTime: now,
+	}
+}
+
+func TestBuildLiveAndEnded(t *testing.T) {
+	tab := procfs.Table{HostView: true, Procs: map[procfs.Key]string{
+		{StartTime: "100", NSPID: 10}: "c1",
+		{StartTime: "200", NSPID: 20}: "c2",
+	}}
+	files := []session.File{
+		file(10, "100", session.Waiting), // live
+		file(20, "200", session.Busy),    // live, other container
+		file(30, "300", session.Idle),    // container killed: no process
+		file(20, "999", session.Idle),    // PID reused by a process with another start time
+	}
+	snap := Build(files, tab, nil, now)
+	if snap.Liveness != session.Live {
+		t.Fatalf("liveness = %q", snap.Liveness)
+	}
+	if len(snap.Sessions) != 2 {
+		t.Fatalf("want 2 live sessions, got %+v", snap.Sessions)
+	}
+	w, b := snap.Sessions[0], snap.Sessions[1]
+	if w.ID != "s10" || w.ContainerID != "c1" || w.WaitingFor != "input needed" || w.Status != session.Waiting {
+		t.Fatalf("waiting session wrong: %+v", w)
+	}
+	if b.ID != "s20" || b.ContainerID != "c2" || b.WaitingFor != "" {
+		t.Fatalf("busy session wrong (waitingFor only when waiting): %+v", b)
+	}
+}
+
+func TestBuildLivenessUnknown(t *testing.T) {
+	old := file(30, "300", session.Idle)
+	old.ModTime = now.Add(-8 * 24 * time.Hour)
+	files := []session.File{file(10, "100", session.Waiting), file(20, "200", session.Idle), old}
+	for name, c := range map[string]struct {
+		tab procfs.Table
+		err error
+	}{
+		"no host view":    {procfs.Table{HostView: false}, nil},
+		"proc unreadable": {procfs.Table{}, errors.New("permission denied")},
+	} {
+		snap := Build(files, c.tab, c.err, now)
+		if snap.Liveness != session.Unknown {
+			t.Errorf("%s: liveness = %q", name, snap.Liveness)
+		}
+		if len(snap.Sessions) != 2 {
+			t.Errorf("%s: want the 2 recent sessions, all marked unknown; got %+v", name, snap.Sessions)
+		}
+		for _, s := range snap.Sessions {
+			if s.Liveness != session.Unknown {
+				t.Errorf("%s: session %s liveness %q", name, s.ID, s.Liveness)
+			}
+		}
+	}
+}
+
+// TestServeChangeWithinTwoSeconds runs the real loop on files and a fake /proc.
+func TestServeChangeWithinTwoSeconds(t *testing.T) {
+	dir := t.TempDir()
+	proc := t.TempDir()
+	must(t, os.Symlink("900", filepath.Join(proc, "self")))
+	writeProc(t, proc, 1, "1", "1")
+	writeProc(t, proc, 4242, "777", "4242\t42")
+	writeState := func(status string) {
+		body := fmt.Sprintf(`{"pid":42,"procStart":"777","sessionId":"abc","name":"n","status":%q,"statusUpdatedAt":%d}`,
+			status, time.Now().UnixMilli())
+		// Write then rename, as an editor or Claude would.
+		tmp := filepath.Join(dir, ".tmp")
+		must(t, os.WriteFile(tmp, []byte(body), 0o644))
+		must(t, os.Rename(tmp, filepath.Join(dir, "42.json")))
+	}
+	writeState(session.Busy)
+
+	f := &Feed{SessionsDir: dir, ProcRoot: proc}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go f.Run(ctx, time.Second)
+	srv := httptest.NewServer(f)
+	defer srv.Close()
+
+	waitFor(t, srv.URL, session.Busy, 2*time.Second)
+	changed := time.Now()
+	writeState(session.Waiting)
+	waitFor(t, srv.URL, session.Waiting, 2*time.Second)
+	if d := time.Since(changed); d > 2*time.Second {
+		t.Fatalf("change took %v", d)
+	}
+}
+
+// Spec session-stats "Stats per session" and session-feed "Transcript content
+// stays out": the served session carries the stats and no message text; a
+// session without a transcript is served without stats.
+func TestServeStatsWithoutContent(t *testing.T) {
+	dir, proc, projects := t.TempDir(), t.TempDir(), t.TempDir()
+	must(t, os.Symlink("900", filepath.Join(proc, "self")))
+	writeProc(t, proc, 1, "1", "1")
+	writeProc(t, proc, 4242, "777", "4242\t42")
+	writeProc(t, proc, 4343, "888", "4343\t43")
+	must(t, os.WriteFile(filepath.Join(dir, "42.json"), []byte(`{"pid":42,"procStart":"777","sessionId":"with","status":"idle"}`), 0o644))
+	must(t, os.WriteFile(filepath.Join(dir, "43.json"), []byte(`{"pid":43,"procStart":"888","sessionId":"without","status":"busy"}`), 0o644))
+	must(t, os.MkdirAll(filepath.Join(projects, "-workspaces-repo"), 0o755))
+	transcript := `{"type":"user","message":{"content":"TOP-SECRET"}}` + "\n" +
+		`{"type":"ai-title","aiTitle":"Fix the retry"}` + "\n" +
+		`{"type":"assistant","effort":"high","gitBranch":"fix-retry","message":{"id":"m1","model":"claude-opus-5-5","content":[{"type":"text","text":"TOP-SECRET"}],"usage":{"input_tokens":1,"cache_read_input_tokens":461459,"output_tokens":9}}}` + "\n"
+	must(t, os.WriteFile(filepath.Join(projects, "-workspaces-repo", "with.jsonl"), []byte(transcript), 0o644))
+
+	f := &Feed{SessionsDir: dir, ProcRoot: proc, ProjectsDir: projects}
+	f.Refresh()
+	rec := httptest.NewRecorder()
+	f.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/sessions", nil))
+	body := rec.Body.String()
+	if strings.Contains(body, "TOP-SECRET") {
+		t.Fatalf("message text served: %s", body)
+	}
+	var snap session.Snapshot
+	must(t, json.Unmarshal(rec.Body.Bytes(), &snap))
+	if len(snap.Sessions) != 2 {
+		t.Fatalf("sessions: %+v", snap.Sessions)
+	}
+	with, without := snap.Sessions[0], snap.Sessions[1] // sorted by ID: "with" < "without"
+	if with.Stats == nil || with.Stats.Title != "Fix the retry" || with.Stats.Model != "claude-opus-5-5" ||
+		with.Stats.Context != 461460 || with.Stats.Branch != "fix-retry" {
+		t.Fatalf("stats: %+v", with.Stats)
+	}
+	if without.Stats != nil {
+		t.Fatalf("a session without a transcript has stats: %+v", without.Stats)
+	}
+}
+
+// Spec session-feed "Two sessions share a state file": two containers of one
+// preset give Claude PID 1463. A wrote 1463.json; B only updates the state in
+// it, under A's ID. Both are served, each with the state of its transcript.
+func TestSharedStateFile(t *testing.T) {
+	dir, proc, projects := t.TempDir(), t.TempDir(), t.TempDir()
+	must(t, os.Symlink("900", filepath.Join(proc, "self")))
+	writeProc(t, proc, 1, "1", "1")
+	writeClaude(t, proc, 4242, "777", "4242\t1463", "")                                     // A
+	writeClaude(t, proc, 5353, "888", "5353\t1463", "bbbbbbbb-0000-4000-8000-000000000002") // B
+	writeClaude(t, proc, 6464, "999", "6464\t1463", "")                                     // C: tells no session
+	// B's turn ended last, so the file says idle, under A's ID.
+	must(t, os.WriteFile(filepath.Join(dir, "1463.json"), []byte(
+		`{"pid":1463,"procStart":"777","sessionId":"aaaaaaaa-0000-4000-8000-000000000001","name":"repo-87","cwd":"/workspaces/repo","status":"idle"}`), 0o644))
+	must(t, os.MkdirAll(filepath.Join(projects, "-workspaces-repo"), 0o755))
+	must(t, os.WriteFile(filepath.Join(projects, "-workspaces-repo", "aaaaaaaa-0000-4000-8000-000000000001.jsonl"), []byte(
+		`{"type":"user","timestamp":"2026-12-05T19:40:00Z","cwd":"/workspaces/repo","message":{"content":"go on"}}`+"\n"), 0o644))
+	must(t, os.WriteFile(filepath.Join(projects, "-workspaces-repo", "bbbbbbbb-0000-4000-8000-000000000002.jsonl"), []byte(
+		`{"type":"user","timestamp":"2026-12-05T19:41:00Z","cwd":"/workspaces/repo/.claude/worktrees/wt","message":{"content":"fix it"}}`+"\n"+
+			`{"type":"system","subtype":"turn_duration","timestamp":"2026-12-05T19:43:19Z"}`+"\n"), 0o644))
+
+	f := &Feed{SessionsDir: dir, ProcRoot: proc, ProjectsDir: projects}
+	f.Refresh()
+	snap, err := f.Snapshot()
+	must(t, err)
+	got := map[string]session.Session{}
+	for _, s := range snap.Sessions {
+		got[s.ID] = s
+	}
+	if len(got) != 3 {
+		t.Fatalf("want A, B and C; got %+v", snap.Sessions)
+	}
+	if a := got["aaaaaaaa-0000-4000-8000-000000000001"]; a.Status != session.Busy || a.Name != "repo-87" {
+		t.Errorf("A takes its state from its transcript, not the file: %+v", a)
+	}
+	b := got["bbbbbbbb-0000-4000-8000-000000000002"]
+	if b.Status != session.Idle || b.Cwd != "/workspaces/repo/.claude/worktrees/wt" || b.Name != "repo-bbbb" ||
+		!b.Since.Equal(time.Date(2026, 12, 5, 19, 43, 19, 0, time.UTC)) || b.PID != 1463 {
+		t.Errorf("B: %+v", b)
+	}
+	if c, ok := got["pid::1463"]; !ok || c.Status != "unknown" {
+		t.Errorf("C is shown as an unknown session: %+v", snap.Sessions)
+	}
+}
+
+// Seen 2026-12-05: A runs in one container, does /clear (session X becomes Y)
+// but keeps X's folder open; B starts later in a second container of the same
+// preset, PID 1463 too, and writes the whole file; A's /clear then put Y in
+// it. The file names Y under B's procStart. A is served as Y with Y's state,
+// B as its own session, and X, whose turn ended long ago, not at all.
+func TestSharedStateFileAfterClear(t *testing.T) {
+	dir, proc, projects := t.TempDir(), t.TempDir(), t.TempDir()
+	const (
+		x = "aaaaaaaa-0000-4000-8000-000000000001"
+		y = "aaaaaaaa-0000-4000-8000-000000000002"
+		z = "bbbbbbbb-0000-4000-8000-000000000003"
+	)
+	must(t, os.Symlink("900", filepath.Join(proc, "self")))
+	writeProc(t, proc, 1, "1", "1")
+	writeClaude(t, proc, 4242, "777", "4242\t1463", x) // A
+	writeClaude(t, proc, 5353, "888", "5353\t1463", z) // B
+	must(t, os.WriteFile(filepath.Join(dir, "1463.json"), []byte(
+		`{"pid":1463,"procStart":"888","sessionId":"`+y+`","name":"repo-87","cwd":"/workspaces/repo","status":"idle"}`), 0o644))
+	folder := filepath.Join(projects, "-workspaces-repo")
+	must(t, os.MkdirAll(folder, 0o755))
+	put := func(id string, min int, ls ...string) {
+		p := filepath.Join(folder, id+".jsonl")
+		must(t, os.WriteFile(p, []byte(strings.Join(ls, "\n")+"\n"), 0o644))
+		at := time.Date(2026, 12, 5, 21, min, 0, 0, time.UTC)
+		must(t, os.Chtimes(p, at, at))
+	}
+	put(x, 0, `{"type":"user","timestamp":"2026-12-05T20:44:00Z","message":{"content":"go"}}`,
+		`{"type":"system","subtype":"turn_duration","timestamp":"2026-12-05T20:58:27Z"}`)
+	put(z, 8, `{"type":"user","timestamp":"2026-12-05T21:05:00Z","cwd":"/workspaces/repo","message":{"content":"fix"}}`,
+		`{"type":"system","subtype":"turn_duration","timestamp":"2026-12-05T21:08:25Z"}`)
+	put(y, 22, `{"type":"user","timestamp":"2026-12-05T21:08:35Z","message":{"content":"next card"}}`,
+		`{"type":"attachment","timestamp":"2026-12-05T21:08:36Z","session_id":"`+x+`","sessionId":"`+y+`"}`)
+
+	f := &Feed{SessionsDir: dir, ProcRoot: proc, ProjectsDir: projects}
+	f.Refresh()
+	snap, err := f.Snapshot()
+	must(t, err)
+	got := map[string]session.Session{}
+	for _, s := range snap.Sessions {
+		got[s.ID] = s
+	}
+	if len(got) != 2 {
+		t.Fatalf("want Y and Z; got %+v", snap.Sessions)
+	}
+	if s := got[y]; s.Status != session.Busy || s.PID != 1463 {
+		t.Errorf("A runs Y, busy: %+v", s)
+	}
+	if s := got[z]; s.Status != session.Idle || s.Name != "repo-bbbb" {
+		t.Errorf("B runs Z, idle: %+v", s)
+	}
+}
+
+// Spec session-feed "Claude waits on background tasks": an idle session with
+// a background task that still runs is served as background; tasks from
+// before the process started (a resumed session) do not count.
+func TestBackgroundTasks(t *testing.T) {
+	dir, proc, projects := t.TempDir(), t.TempDir(), t.TempDir()
+	must(t, os.Symlink("900", filepath.Join(proc, "self")))
+	writeProc(t, proc, 1, "1", "1")
+	writeProc(t, proc, 4242, "777", "4242\t42")
+	writeProc(t, proc, 4343, "888", "4343\t43")
+	writeProc(t, proc, 4444, "999", "4444\t44")
+	started := `"startedAt":1796500000000` // 2026-12-05T19:46:40Z
+	must(t, os.WriteFile(filepath.Join(dir, "42.json"), []byte(`{"pid":42,"procStart":"777","sessionId":"waits","status":"idle",`+started+`}`), 0o644))
+	must(t, os.WriteFile(filepath.Join(dir, "43.json"), []byte(`{"pid":43,"procStart":"888","sessionId":"resumed","status":"idle",`+started+`}`), 0o644))
+	must(t, os.WriteFile(filepath.Join(dir, "44.json"), []byte(`{"pid":44,"procStart":"999","sessionId":"works","status":"busy",`+started+`}`), 0o644))
+	must(t, os.MkdirAll(filepath.Join(projects, "-workspaces-repo"), 0o755))
+	task := func(at string) string {
+		return `{"type":"user","timestamp":"2026-12-05T` + at + `Z","message":{"content":[{"type":"tool_result","content":"x"}]},"toolUseResult":{"backgroundTaskId":"b1"}}` + "\n"
+	}
+	must(t, os.WriteFile(filepath.Join(projects, "-workspaces-repo", "waits.jsonl"), []byte(task("19:50:00")), 0o644))
+	must(t, os.WriteFile(filepath.Join(projects, "-workspaces-repo", "resumed.jsonl"), []byte(task("19:40:00")), 0o644))
+	must(t, os.WriteFile(filepath.Join(projects, "-workspaces-repo", "works.jsonl"), []byte(task("19:50:00")), 0o644))
+
+	f := &Feed{SessionsDir: dir, ProcRoot: proc, ProjectsDir: projects}
+	f.Refresh()
+	snap, err := f.Snapshot()
+	must(t, err)
+	got := map[string]session.Session{}
+	for _, s := range snap.Sessions {
+		got[s.ID] = s
+	}
+	if s := got["waits"]; s.Status != session.Background || s.Tasks != 1 {
+		t.Errorf("waits: %+v", s)
+	}
+	if s := got["resumed"]; s.Status != session.Idle || s.Tasks != 0 {
+		t.Errorf("resumed: %+v", s)
+	}
+	if s := got["works"]; s.Status != session.Busy {
+		t.Errorf("works: %+v", s)
+	}
+}
+
+// A process whose PID has no state file (the session that wrote it ended) is
+// served when it tells its session; one that does not stays out.
+func TestUnfiledProcess(t *testing.T) {
+	dir, proc, projects := t.TempDir(), t.TempDir(), t.TempDir()
+	must(t, os.Symlink("900", filepath.Join(proc, "self")))
+	writeProc(t, proc, 1, "1", "1")
+	writeClaude(t, proc, 5353, "888", "5353\t1463", "bbbbbbbb-0000-4000-8000-000000000002")
+	writeClaude(t, proc, 6464, "999", "6464\t1500", "")
+	f := &Feed{SessionsDir: dir, ProcRoot: proc, ProjectsDir: projects}
+	f.Refresh()
+	snap, _ := f.Snapshot()
+	if len(snap.Sessions) != 1 || snap.Sessions[0].ID != "bbbbbbbb-0000-4000-8000-000000000002" || snap.Sessions[0].Status != "unknown" {
+		t.Fatalf("want only B, state unknown without a transcript: %+v", snap.Sessions)
+	}
+}
+
+func TestServeOnlySessionsGet(t *testing.T) {
+	f := &Feed{SessionsDir: t.TempDir(), ProcRoot: t.TempDir()}
+	f.Refresh()
+	rec := httptest.NewRecorder()
+	f.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/sessions", nil))
+	if rec.Code != http.StatusMethodNotAllowed {
+		t.Fatalf("POST: %d", rec.Code)
+	}
+	rec = httptest.NewRecorder()
+	f.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/other", nil))
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("other path: %d", rec.Code)
+	}
+}
+
+func TestServeMissingDirIsAnError(t *testing.T) {
+	f := &Feed{SessionsDir: filepath.Join(t.TempDir(), "none"), ProcRoot: t.TempDir()}
+	f.Refresh()
+	rec := httptest.NewRecorder()
+	f.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/sessions", nil))
+	if rec.Code != http.StatusServiceUnavailable {
+		t.Fatalf("got %d", rec.Code)
+	}
+}
+
+func waitFor(t *testing.T, url, status string, limit time.Duration) {
+	t.Helper()
+	deadline := time.Now().Add(limit)
+	for time.Now().Before(deadline) {
+		resp, err := http.Get(url + "/sessions")
+		if err == nil {
+			var snap session.Snapshot
+			_ = json.NewDecoder(resp.Body).Decode(&snap)
+			resp.Body.Close()
+			if len(snap.Sessions) == 1 && snap.Sessions[0].Status == status {
+				return
+			}
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	t.Fatalf("status %q not served within %v", status, limit)
+}
+
+func writeProc(t *testing.T, root string, pid int, start, nspid string) {
+	t.Helper()
+	dir := filepath.Join(root, fmt.Sprint(pid))
+	must(t, os.MkdirAll(dir, 0o755))
+	stat := fmt.Sprintf("%d (x) S %s%s 0", pid, strings.Repeat("0 ", 18), start)
+	must(t, os.WriteFile(filepath.Join(dir, "stat"), []byte(stat), 0o444))
+	must(t, os.WriteFile(filepath.Join(dir, "status"), []byte("NSpid:\t"+nspid+"\n"), 0o444))
+	must(t, os.WriteFile(filepath.Join(dir, "cgroup"), []byte("0::/\n"), 0o444))
+}
+
+// writeClaude adds a claude process; with a session ID it holds that
+// session's folder open, as Claude Code does.
+func writeClaude(t *testing.T, root string, pid int, start, nspid, sessionID string) {
+	t.Helper()
+	writeProc(t, root, pid, start, nspid)
+	dir := filepath.Join(root, fmt.Sprint(pid))
+	stat := fmt.Sprintf("%d (claude) S 1 %s%s 0", pid, strings.Repeat("0 ", 17), start)
+	must(t, os.Remove(filepath.Join(dir, "stat")))
+	must(t, os.WriteFile(filepath.Join(dir, "stat"), []byte(stat), 0o444))
+	must(t, os.MkdirAll(filepath.Join(dir, "fd"), 0o755))
+	must(t, os.Symlink("/dev/null", filepath.Join(dir, "fd", "0")))
+	if sessionID != "" {
+		must(t, os.Symlink("/tmp/claude-501/-workspaces-repo/"+sessionID+"/tasks", filepath.Join(dir, "fd", "34")))
+	}
+}
+
+func must(t *testing.T, err error) {
+	t.Helper()
+	if err != nil {
+		t.Fatal(err)
+	}
+}

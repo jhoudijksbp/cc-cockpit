@@ -1,0 +1,22 @@
+schema: spec-driven
+
+context: |
+  cc-cockpit runs on a macOS host (Ghostty + tmux). The Claude Code sessions it watches run in
+  claude-docker containers, which all share the Docker volume `claude-code-home` (/root/.claude).
+  claude-docker is an upstream project: cc-cockpit works with it as it is and never requires a
+  change to it; a change there is a separate, optional upstream proposal.
+  cc-cockpit only reads Claude's own files and the containers; it writes only to its own
+  directories (on the host ~/.config/cc-cockpit and ~/.local/state/cc-cockpit; in the volume
+  /root/.claude/cockpit/).
+  Host configuration (tmux, ~/.claude/settings.docker.json, PATH) changes only through the
+  repository's install script: idempotent, with a backup, and undone by the uninstall script.
+  Development happens inside a claude-docker container (linux/arm64, no Docker socket, no Mac).
+  Anything that needs the Mac (docker CLI, host tmux, notifications) is verified by the user with
+  a script from the repository; tasks say so explicitly.
+  No personal data or personal names in the repository.
+
+rules:
+  proposal:
+    - State what is out of scope.
+  tasks:
+    - Mark every task that the user must run on the Mac with "(Mac)".

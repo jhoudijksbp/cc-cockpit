@@ -1,0 +1,44 @@
+# Spec Delta
+
+## Purpose
+
+Lets the user say which sessions matter most, so the inbox puts their questions first, without
+changing anything in the session itself.
+
+## ADDED Requirements
+
+### Requirement: Set priority with a key
+In the inbox, keys `1`, `2` and `3` SHALL set the selected session's priority to P1, P2 or P3.
+
+#### Scenario: Raise a session
+- **WHEN** the user selects a P2 session and presses `1`
+- **THEN** the session shows as P1 and the list is re-ordered at once
+
+### Requirement: Default priority
+A session without a priority set by the user SHALL be P2.
+
+#### Scenario: New session
+- **WHEN** a new session appears
+- **THEN** the inbox shows it as P2
+
+### Requirement: Priority is kept
+A priority SHALL be kept per session ID across restarts of the inbox, of tmux and of the Mac,
+and SHALL also apply when the session is resumed in a new container.
+
+#### Scenario: Inbox restarted
+- **GIVEN** a session set to P1
+- **WHEN** the inbox is closed and opened again
+- **THEN** the session is still P1
+
+#### Scenario: Session resumed
+- **GIVEN** a session set to P1 that ended
+- **WHEN** it is resumed with the same session ID in a new container
+- **THEN** it is P1
+
+### Requirement: Priority stays on the host
+Priorities MUST be stored only in cc-cockpit's own state on the host, not in the shared volume or
+the session.
+
+#### Scenario: Where it is stored
+- **WHEN** the user sets a priority
+- **THEN** only cc-cockpit's state file on the host changes

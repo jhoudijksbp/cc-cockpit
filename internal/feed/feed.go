@@ -1,0 +1,320 @@
+// Package feed builds the snapshot of live Claude Code sessions and serves it
+// over HTTP (design D2, D3). It only reads: the sessions directory and /proc.
+package feed
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"path/filepath"
+	"sort"
+	"strings"
+	"sync"
+	"time"
+
+	"cc-cockpit/internal/procfs"
+	"cc-cockpit/internal/session"
+	"cc-cockpit/internal/transcript"
+)
+
+// staleAfter hides state files this old when liveness cannot be determined
+// (fallback of design D3).
+const staleAfter = 7 * 24 * time.Hour
+
+// Feed holds the latest snapshot.
+type Feed struct {
+	SessionsDir string
+	ProcRoot    string
+	// ProjectsDir holds the transcripts (design S1); empty means no stats.
+	ProjectsDir string
+	Now         func() time.Time
+
+	mu     sync.RWMutex
+	snap   session.Snapshot
+	err    error
+	reader transcript.Reader // used by Refresh only, from one goroutine
+}
+
+// Build reads the state files and /proc once and returns a snapshot.
+func Build(files []session.File, tab procfs.Table, tabErr error, now time.Time) session.Snapshot {
+	snap := session.Snapshot{GeneratedAt: now, Liveness: session.Live, Sessions: []session.Session{}}
+	known := tabErr == nil && tab.HostView
+	if !known {
+		snap.Liveness = session.Unknown
+	}
+	for _, f := range files {
+		s := session.Session{
+			ID: f.SessionID, PID: f.PID, Name: f.Name, Cwd: f.Cwd,
+			Status: f.Status, WaitingFor: f.WaitingFor, Since: f.StatusUpdatedAt,
+			Started: f.StartedAt,
+		}
+		if known {
+			id, ok := tab.Procs[procfs.Key{StartTime: f.ProcStart, NSPID: f.PID}]
+			if !ok || f.ProcStart == "" {
+				continue // the session's process no longer runs
+			}
+			s.ContainerID = id
+			s.Liveness = session.Live
+		} else {
+			if !f.ModTime.IsZero() && now.Sub(f.ModTime) > staleAfter {
+				continue
+			}
+			s.Liveness = session.Unknown
+		}
+		if s.Status != session.Waiting {
+			s.WaitingFor = ""
+		}
+		snap.Sessions = append(snap.Sessions, s)
+	}
+	sort.Slice(snap.Sessions, func(i, j int) bool { return snap.Sessions[i].ID < snap.Sessions[j].ID })
+	return snap
+}
+
+// Refresh rebuilds the snapshot.
+func (f *Feed) Refresh() {
+	now := time.Now
+	if f.Now != nil {
+		now = f.Now
+	}
+	files, err := session.ReadDir(f.SessionsDir)
+	tab, tabErr := procfs.Scan(f.ProcRoot)
+	snap := Build(files, tab, tabErr, now())
+	// Sessions whose state file is shared take their state from the
+	// transcript; those that lost their file are added.
+	fromTranscript := map[string]bool{}
+	if tabErr == nil && tab.HostView {
+		shared, unfiled := Shared(files, tab)
+		for _, p := range unfiled {
+			// No file at all, for instance after the session that wrote
+			// it ended: shown only when the process tells its session.
+			if id := f.sessionOf(p); id != "" && !has(snap.Sessions, id) {
+				snap.Sessions = append(snap.Sessions, session.Session{
+					ID: id, PID: p.Key.NSPID, ContainerID: p.Container, Liveness: session.Live, Since: snap.GeneratedAt,
+				})
+				fromTranscript[id] = true
+			}
+		}
+		for _, g := range shared {
+			snap.Sessions = f.sharedSessions(snap, g, fromTranscript)
+		}
+		sort.Slice(snap.Sessions, func(i, j int) bool { return snap.Sessions[i].ID < snap.Sessions[j].ID })
+	}
+	if f.ProjectsDir != "" {
+		live := map[string]bool{}
+		for i, s := range snap.Sessions {
+			live[s.ID] = true
+			if st, ok := f.reader.Stats(f.ProjectsDir, s.ID); ok {
+				snap.Sessions[i].Stats = &st
+			}
+		}
+		f.reader.Keep(live)
+	}
+	for i := range snap.Sessions {
+		s := &snap.Sessions[i]
+		if fromTranscript[s.ID] {
+			fromStats(s)
+		}
+		inBackground(s)
+	}
+	f.mu.Lock()
+	f.snap, f.err = snap, err
+	f.mu.Unlock()
+}
+
+// Group is a state file that more than one Claude process writes, with all
+// the processes of its PID.
+type Group struct {
+	File  session.File
+	Procs []procfs.Proc
+}
+
+// Shared finds the state files more than one Claude process writes. Claude
+// Code names the file after its PID inside the container, and two containers
+// started the same way (one preset, twice) give Claude the same PID. A new
+// session writes the whole file, the other only updates its state in it, and
+// /clear only its session ID. So the file tells neither session's state, and
+// its session ID may be either one's, whatever procStart says. unfiled are the
+// processes for whose PID there is no file.
+func Shared(files []session.File, tab procfs.Table) (shared []Group, unfiled []procfs.Proc) {
+	byPID := map[int][]procfs.Proc{}
+	for _, p := range tab.Claude {
+		byPID[p.Key.NSPID] = append(byPID[p.Key.NSPID], p)
+	}
+	filed := map[int]bool{}
+	for _, f := range files {
+		filed[f.PID] = true
+	}
+	for _, p := range tab.Claude {
+		if !filed[p.Key.NSPID] {
+			unfiled = append(unfiled, p)
+		}
+	}
+	for _, f := range files {
+		key := procfs.Key{StartTime: f.ProcStart, NSPID: f.PID}
+		for _, p := range byPID[f.PID] {
+			if p.Key != key {
+				shared = append(shared, Group{File: f, Procs: byPID[f.PID]})
+				break
+			}
+		}
+	}
+	return shared, unfiled
+}
+
+// sessionOf tells the session a process runs now, "" when it cannot be told:
+// the one its open files name, followed through /clear.
+func (f *Feed) sessionOf(p procfs.Proc) string {
+	id := procfs.SessionID(f.ProcRoot, p.HostPID)
+	if id != "" && f.ProjectsDir != "" {
+		id = f.reader.Current(f.ProjectsDir, id)
+	}
+	return id
+}
+
+// sharedSessions replaces the session of a shared state file by one per
+// process, each with the state of its transcript. A process that tells no
+// session is taken to run the file's one when it is the process procStart
+// names and no other process runs it; otherwise it is served as unknown.
+func (f *Feed) sharedSessions(snap session.Snapshot, g Group, fromTranscript map[string]bool) []session.Session {
+	key := procfs.Key{StartTime: g.File.ProcStart, NSPID: g.File.PID}
+	var fileSession *session.Session
+	out := snap.Sessions[:0:0]
+	for _, s := range snap.Sessions {
+		if s.ID == g.File.SessionID && s.PID == g.File.PID && fileSession == nil {
+			fileSession = &s
+			continue
+		}
+		out = append(out, s)
+	}
+	ids := make([]string, len(g.Procs))
+	claimed := map[string]bool{}
+	for i, p := range g.Procs {
+		ids[i] = f.sessionOf(p)
+		claimed[ids[i]] = true
+	}
+	for i, p := range g.Procs {
+		s := session.Session{
+			ID: ids[i], PID: p.Key.NSPID, ContainerID: p.Container, Liveness: session.Live, Since: snap.GeneratedAt,
+		}
+		switch {
+		case s.ID == g.File.SessionID && fileSession != nil:
+			s = *fileSession
+			s.ContainerID = p.Container
+			if p.Key != key {
+				s.Started = time.Time{} // the file's start is another process's
+			}
+		case s.ID == "" && p.Key == key && fileSession != nil && !claimed[g.File.SessionID]:
+			s = *fileSession
+		}
+		if s.ID == "" || has(out, s.ID) {
+			// Running, but which session it is cannot be told.
+			s = session.Session{
+				ID: fmt.Sprintf("pid:%.12s:%d", p.Container, p.Key.NSPID), PID: p.Key.NSPID,
+				ContainerID: p.Container, Liveness: session.Live, Since: snap.GeneratedAt, Status: "unknown",
+			}
+		} else {
+			fromTranscript[s.ID] = true
+		}
+		out = append(out, s)
+	}
+	return out
+}
+
+// fromStats sets a session's state, and what the state file would have told,
+// from its transcript. Without a transcript its state is unknown.
+func fromStats(s *session.Session) {
+	st := s.Stats
+	if st == nil {
+		s.Status, s.WaitingFor = "unknown", ""
+		return
+	}
+	switch st.Turn {
+	case transcript.TurnWaiting:
+		s.Status, s.WaitingFor = session.Waiting, "a question"
+	case transcript.TurnBusy:
+		s.Status, s.WaitingFor = session.Busy, ""
+	default: // ended, or no turn yet: waits for a prompt
+		s.Status, s.WaitingFor = session.Idle, ""
+	}
+	if !st.TurnSince.IsZero() {
+		s.Since = st.TurnSince
+	}
+	if s.Cwd == "" {
+		s.Cwd = st.Cwd
+	}
+	if s.Name == "" {
+		repo, _ := session.Place(s.Cwd)
+		s.Name = strings.ReplaceAll(filepath.Base(repo), "_", "-") + "-" + s.ID[:min(4, len(s.ID))]
+	}
+}
+
+// inBackground marks a session whose turn ended while background tasks it
+// started still run: Claude goes on by itself when they finish, so it is not
+// the user's turn yet. Tasks from before the process started died with the
+// previous one (a resumed session) and do not count.
+func inBackground(s *session.Session) {
+	if s.Status != session.Idle || s.Stats == nil {
+		return
+	}
+	n := 0
+	for _, at := range s.Stats.Tasks {
+		if s.Started.IsZero() || !at.Before(s.Started) {
+			n++
+		}
+	}
+	if n > 0 {
+		s.Status, s.Tasks = session.Background, n
+	}
+}
+
+func has(ss []session.Session, id string) bool {
+	for _, s := range ss {
+		if s.ID == id {
+			return true
+		}
+	}
+	return false
+}
+
+// Snapshot returns the latest snapshot and the error of reading the sessions
+// directory, if any.
+func (f *Feed) Snapshot() (session.Snapshot, error) {
+	f.mu.RLock()
+	defer f.mu.RUnlock()
+	return f.snap, f.err
+}
+
+// Run refreshes every interval until ctx ends.
+func (f *Feed) Run(ctx context.Context, interval time.Duration) {
+	f.Refresh()
+	t := time.NewTicker(interval)
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+			f.Refresh()
+		}
+	}
+}
+
+// ServeHTTP serves GET /sessions with the latest snapshot.
+func (f *Feed) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if r.URL.Path != "/sessions" {
+		http.NotFound(w, r)
+		return
+	}
+	if r.Method != http.MethodGet {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	snap, err := f.Snapshot()
+	if err != nil {
+		http.Error(w, "cannot read the sessions directory: "+err.Error(), http.StatusServiceUnavailable)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(snap)
+}

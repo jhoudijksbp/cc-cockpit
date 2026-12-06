@@ -1,0 +1,207 @@
+// Package session reads the state files Claude Code keeps per running session
+// (/root/.claude/sessions/<pid>.json) and defines the snapshot the feed serves.
+//
+// The file format is internal to Claude Code and undocumented, so parsing is
+// tolerant: unknown fields are ignored and missing ones stay empty.
+package session
+
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"sort"
+	"strconv"
+	"strings"
+	"time"
+
+	"cc-cockpit/internal/transcript"
+)
+
+// States as Claude Code writes them.
+const (
+	Waiting = "waiting"
+	Idle    = "idle"
+	Busy    = "busy"
+)
+
+// Background is set by the feed, never by Claude Code: the turn ended, but
+// Claude waits on background tasks it started (shell commands, agents) and
+// goes on by itself when they finish.
+const Background = "background"
+
+// Liveness of a session or of a whole snapshot.
+const (
+	Live    = "live"
+	Unknown = "unknown"
+)
+
+// File is one session state file as Claude Code writes it.
+type File struct {
+	Path            string
+	PID             int
+	SessionID       string
+	Name            string
+	Cwd             string
+	Status          string
+	WaitingFor      string
+	StatusUpdatedAt time.Time
+	ProcStart       string
+	StartedAt       time.Time
+	ModTime         time.Time
+}
+
+// raw mirrors the JSON; numbers that may come as strings use flex.
+type raw struct {
+	PID             flex   `json:"pid"`
+	SessionID       string `json:"sessionId"`
+	Name            string `json:"name"`
+	Cwd             string `json:"cwd"`
+	Status          string `json:"status"`
+	WaitingFor      string `json:"waitingFor"`
+	StatusUpdatedAt flex   `json:"statusUpdatedAt"`
+	UpdatedAt       flex   `json:"updatedAt"`
+	ProcStart       flex   `json:"procStart"`
+	StartedAt       flex   `json:"startedAt"`
+}
+
+// flex accepts a JSON number or string and keeps its text.
+type flex string
+
+func (f *flex) UnmarshalJSON(b []byte) error {
+	s := strings.TrimSpace(string(b))
+	if s == "null" {
+		*f = ""
+		return nil
+	}
+	if unq, err := strconv.Unquote(s); err == nil {
+		s = unq
+	}
+	*f = flex(s)
+	return nil
+}
+
+func (f flex) int() int {
+	n, _ := strconv.Atoi(string(f))
+	return n
+}
+
+func (f flex) millis() time.Time {
+	n, err := strconv.ParseInt(string(f), 10, 64)
+	if err != nil || n <= 0 {
+		return time.Time{}
+	}
+	return time.UnixMilli(n)
+}
+
+// Parse reads one state file. modTime is used when the file has no timestamps.
+func Parse(path string, data []byte, modTime time.Time) (File, error) {
+	var r raw
+	if err := json.Unmarshal(data, &r); err != nil {
+		return File{}, err
+	}
+	f := File{
+		Path:       path,
+		PID:        r.PID.int(),
+		SessionID:  r.SessionID,
+		Name:       r.Name,
+		Cwd:        r.Cwd,
+		Status:     r.Status,
+		WaitingFor: r.WaitingFor,
+		ProcStart:  string(r.ProcStart),
+		StartedAt:  r.StartedAt.millis(),
+		ModTime:    modTime,
+	}
+	f.StatusUpdatedAt = r.StatusUpdatedAt.millis()
+	if f.StatusUpdatedAt.IsZero() {
+		f.StatusUpdatedAt = r.UpdatedAt.millis()
+	}
+	if f.StatusUpdatedAt.IsZero() {
+		f.StatusUpdatedAt = modTime
+	}
+	return f, nil
+}
+
+// ReadDir reads every *.json state file in dir. Files that cannot be read or
+// parsed are skipped: a file being rewritten by Claude must not stop the feed.
+// A directory it cannot list is an error, not an empty list. It only opens
+// files for reading.
+func ReadDir(dir string) ([]File, error) {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return nil, err
+	}
+	var paths []string
+	for _, e := range entries {
+		if !e.IsDir() && strings.HasSuffix(e.Name(), ".json") {
+			paths = append(paths, filepath.Join(dir, e.Name()))
+		}
+	}
+	sort.Strings(paths)
+	var files []File
+	for _, p := range paths {
+		data, err := os.ReadFile(p)
+		if err != nil {
+			continue
+		}
+		var mod time.Time
+		if st, err := os.Stat(p); err == nil {
+			mod = st.ModTime()
+		}
+		f, err := Parse(p, data, mod)
+		if err != nil {
+			continue
+		}
+		files = append(files, f)
+	}
+	return files, nil
+}
+
+// Session is one session as the feed serves it.
+type Session struct {
+	ID          string    `json:"id"`
+	PID         int       `json:"pid"`
+	Name        string    `json:"name"`
+	Cwd         string    `json:"cwd"`
+	Status      string    `json:"status"`
+	WaitingFor  string    `json:"waitingFor,omitempty"`
+	Since       time.Time `json:"since"`
+	ContainerID string    `json:"containerId,omitempty"`
+	Liveness    string    `json:"liveness"`
+	// Tasks is the number of background tasks a session in Background waits on.
+	Tasks int `json:"tasks,omitempty"`
+	// Started is when the session's process started, zero when unknown.
+	Started time.Time `json:"-"`
+	// Stats from the transcript; nil when there is none yet.
+	Stats *transcript.Stats `json:"stats,omitempty"`
+	// Named: Name is the one the user gave in the inbox (internal/names),
+	// not Claude Code's. Set on the host, never by the feed.
+	Named bool `json:"-"`
+}
+
+// Snapshot is what the feed serves on GET /sessions.
+type Snapshot struct {
+	GeneratedAt time.Time `json:"generatedAt"`
+	Liveness    string    `json:"liveness"`
+	Sessions    []Session `json:"sessions"`
+}
+
+// NeedsYou tells whether a state asks for the user: waiting (stopped
+// mid-task) or idle (turn finished). Busy, background and unknown states do
+// not.
+func NeedsYou(status string) bool {
+	return status == Waiting || status == Idle
+}
+
+// Place splits a working directory into repository and worktree, for
+// /workspaces/<repo>[/.claude/worktrees/<worktree>].
+func Place(cwd string) (repo, worktree string) {
+	if i := strings.Index(cwd, "/.claude/worktrees/"); i >= 0 {
+		worktree = strings.SplitN(cwd[i+len("/.claude/worktrees/"):], "/", 2)[0]
+		cwd = cwd[:i]
+	}
+	rest := strings.TrimPrefix(cwd, "/workspaces/")
+	if rest != cwd {
+		return strings.SplitN(rest, "/", 2)[0], worktree
+	}
+	return filepath.Base(cwd), worktree
+}
