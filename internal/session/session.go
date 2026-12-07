@@ -48,6 +48,18 @@ type File struct {
 	ProcStart       string
 	StartedAt       time.Time
 	ModTime         time.Time
+	// Kind is "interactive" for a session the user started, "bg" for a
+	// background job Claude Code runs for one.
+	Kind string
+	// Spare marks a process Claude Code keeps ready for the next background
+	// job: it runs no session yet.
+	Spare bool
+}
+
+// Worker tells a background job or a spare process: Claude Code's own
+// helpers, not a session the user runs.
+func (f File) Worker() bool {
+	return f.Kind == "bg" || f.Spare
 }
 
 // raw mirrors the JSON; numbers that may come as strings use flex.
@@ -62,6 +74,8 @@ type raw struct {
 	UpdatedAt       flex   `json:"updatedAt"`
 	ProcStart       flex   `json:"procStart"`
 	StartedAt       flex   `json:"startedAt"`
+	Kind            string `json:"kind"`
+	Spare           bool   `json:"spare"`
 }
 
 // flex accepts a JSON number or string and keeps its text.
@@ -110,6 +124,8 @@ func Parse(path string, data []byte, modTime time.Time) (File, error) {
 		ProcStart:  string(r.ProcStart),
 		StartedAt:  r.StartedAt.millis(),
 		ModTime:    modTime,
+		Kind:       r.Kind,
+		Spare:      r.Spare,
 	}
 	f.StatusUpdatedAt = r.StatusUpdatedAt.millis()
 	if f.StatusUpdatedAt.IsZero() {
