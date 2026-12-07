@@ -1,7 +1,7 @@
 // Package names keeps the names the user gives sessions in the inbox, per
 // session ID, on the host. Like a priority, a name follows a resumed session
 // (Claude Code keeps the session ID on --resume). A name given here goes
-// before the one Claude Code derives (e.g. aws-notulai-5d).
+// before the one Claude Code derives (e.g. billing-api-5d).
 package names
 
 import (

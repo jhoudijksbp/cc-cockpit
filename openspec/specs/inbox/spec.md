@@ -53,7 +53,7 @@ window when that window holds only that session's pane. An empty name SHALL brin
 Code's name; Escape SHALL change nothing.
 
 #### Scenario: Two sessions on one preset
-- **GIVEN** two sessions started from preset `notulai`, named by Claude `aws-notulai-5d` and `aws-notulai-8f`
+- **GIVEN** two sessions started from preset `billing`, named by Claude `billing-api-5d` and `billing-api-8f`
 - **WHEN** the user selects the second, presses `r`, types `review` and presses Enter
 - **THEN** the row shows `review`, and its tmux window is called `review`
 
