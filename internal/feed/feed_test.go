@@ -305,6 +305,37 @@ func TestUnfiledProcess(t *testing.T) {
 	}
 }
 
+// Background jobs and spare processes Claude Code runs (kind "bg", spare) are
+// not sessions: they are not served, and a worker whose PID another
+// container's session also has does not make that file look shared.
+func TestWorkersLeftOut(t *testing.T) {
+	dir, proc, projects := t.TempDir(), t.TempDir(), t.TempDir()
+	must(t, os.Symlink("900", filepath.Join(proc, "self")))
+	writeProc(t, proc, 1, "1", "1")
+	writeClaude(t, proc, 5000, "100", "5000\t65", "")
+	writeClaude(t, proc, 6000, "390", "6000\t172", "")
+	writeClaude(t, proc, 6001, "390", "6001\t173", "")
+	writeClaude(t, proc, 7000, "500", "7000\t172", "")
+	write := func(name, body string) {
+		must(t, os.WriteFile(filepath.Join(dir, name), []byte(body), 0o644))
+	}
+	write("65.json", `{"pid":65,"procStart":"100","sessionId":"a","kind":"interactive","status":"busy"}`)
+	write("172.json", `{"pid":172,"procStart":"390","sessionId":"j","kind":"bg","status":"idle"}`)
+	write("173.json", `{"pid":173,"procStart":"390","sessionId":"s","kind":"bg","spare":true,"status":"idle"}`)
+	f := &Feed{SessionsDir: dir, ProcRoot: proc, ProjectsDir: projects}
+	f.Refresh()
+	snap, _ := f.Snapshot()
+	var ids []string
+	for _, s := range snap.Sessions {
+		ids = append(ids, s.ID)
+	}
+	// 7000 has PID 172 too but no file of its own and no session it tells:
+	// it stays out, as any unfiled process that tells none.
+	if len(snap.Sessions) != 1 || snap.Sessions[0].ID != "a" || snap.Sessions[0].Status != session.Busy {
+		t.Fatalf("want only session a, busy; got %v: %+v", ids, snap.Sessions)
+	}
+}
+
 func TestServeOnlySessionsGet(t *testing.T) {
 	f := &Feed{SessionsDir: t.TempDir(), ProcRoot: t.TempDir()}
 	f.Refresh()

@@ -79,6 +79,7 @@ func (f *Feed) Refresh() {
 	}
 	files, err := session.ReadDir(f.SessionsDir)
 	tab, tabErr := procfs.Scan(f.ProcRoot)
+	files, tab = WithoutWorkers(files, tab)
 	snap := Build(files, tab, tabErr, now())
 	// Sessions whose state file is shared take their state from the
 	// transcript; those that lost their file are added.
@@ -120,6 +121,33 @@ func (f *Feed) Refresh() {
 	f.mu.Lock()
 	f.snap, f.err = snap, err
 	f.mu.Unlock()
+}
+
+// WithoutWorkers leaves out the background jobs and spare processes Claude
+// Code runs (session.File.Worker): their state files, and their processes
+// among the Claude ones, so a worker is neither served as a session nor
+// taken for one whose file it shares a PID with.
+func WithoutWorkers(files []session.File, tab procfs.Table) ([]session.File, procfs.Table) {
+	workers := map[procfs.Key]bool{}
+	kept := files[:0:0]
+	for _, f := range files {
+		if f.Worker() {
+			workers[procfs.Key{StartTime: f.ProcStart, NSPID: f.PID}] = true
+			continue
+		}
+		kept = append(kept, f)
+	}
+	if len(workers) == 0 {
+		return files, tab
+	}
+	claude := tab.Claude[:0:0]
+	for _, p := range tab.Claude {
+		if !workers[p.Key] {
+			claude = append(claude, p)
+		}
+	}
+	tab.Claude = claude
+	return kept, tab
 }
 
 // Group is a state file that more than one Claude process writes, with all
