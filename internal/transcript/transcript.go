@@ -48,12 +48,15 @@ func (u *Usage) add(o Usage) {
 
 // Stats of one session.
 type Stats struct {
-	Model   string           `json:"model,omitempty"`
-	Effort  string           `json:"effort,omitempty"`
-	Branch  string           `json:"branch,omitempty"`
-	Title   string           `json:"title,omitempty"`
-	Context int64            `json:"context"`
-	Usage   map[string]Usage `json:"usage,omitempty"` // per model
+	Model  string `json:"model,omitempty"`
+	Effort string `json:"effort,omitempty"`
+	Branch string `json:"branch,omitempty"`
+	Title  string `json:"title,omitempty"`
+	// CustomTitle is the name the user gave the session with /name; Claude Code
+	// writes it as a custom-title record. The last one counts.
+	CustomTitle string           `json:"customTitle,omitempty"`
+	Context     int64            `json:"context"`
+	Usage       map[string]Usage `json:"usage,omitempty"` // per model
 
 	// Turn is one of the Turn* states, "" before the first prompt; TurnSince
 	// is when it began. Cwd is the last working directory. Not served: the
@@ -76,13 +79,19 @@ type record struct {
 	Cwd         string    `json:"cwd"`
 	IsSidechain bool      `json:"isSidechain"`
 	IsMeta      bool      `json:"isMeta"`
-	AITitle     string    `json:"aiTitle"`
-	Effort      string    `json:"effort"`
-	GitBranch   string    `json:"gitBranch"`
-	Message     *struct {
-		ID    string    `json:"id"`
-		Model string    `json:"model"`
-		Usage *rawUsage `json:"usage"`
+	// A /compact writes its summary as a user record with these set; it is
+	// not a prompt and starts no turn.
+	IsCompactSummary          bool   `json:"isCompactSummary"`
+	IsVisibleInTranscriptOnly bool   `json:"isVisibleInTranscriptOnly"`
+	AITitle                   string `json:"aiTitle"`
+	CustomTitle               string `json:"customTitle"`
+	Effort                    string `json:"effort"`
+	GitBranch                 string `json:"gitBranch"`
+	Message                   *struct {
+		ID         string    `json:"id"`
+		Model      string    `json:"model"`
+		StopReason string    `json:"stop_reason"`
+		Usage      *rawUsage `json:"usage"`
 		// Content stays raw: only its shape is looked at, never kept.
 		Content json.RawMessage `json:"content"`
 	} `json:"message"`
@@ -107,6 +116,16 @@ var taskID = regexp.MustCompile(`<task-id>([A-Za-z0-9_-]{1,64})</task-id>`)
 type toolUses []struct {
 	Type string `json:"type"`
 	Name string `json:"name"`
+}
+
+// asksUser tells whether an answer asks the user something (AskUserQuestion, ExitPlanMode).
+func (u toolUses) asksUser() bool {
+	for _, t := range u {
+		if t.Type == "tool_use" && (t.Name == "AskUserQuestion" || t.Name == "ExitPlanMode") {
+			return true
+		}
+	}
+	return false
 }
 
 type rawUsage struct {
@@ -169,7 +188,7 @@ type attachment struct {
 }
 
 // markers of the only records worth decoding; others are skipped unread.
-var markers = [][]byte{[]byte(`"type":"assistant"`), []byte(`"type":"ai-title"`),
+var markers = [][]byte{[]byte(`"type":"assistant"`), []byte(`"type":"ai-title"`), []byte(`"type":"custom-title"`),
 	[]byte(`"type":"user"`), []byte(`"subtype":"turn_duration"`), []byte(`<task-id>`)}
 
 // Stats returns the stats of a session, reading what was added to its
@@ -203,6 +222,14 @@ func (r *Reader) Stats(projectsDir, sessionID string) (Stats, bool) {
 	}
 	sort.Slice(s.Tasks, func(i, j int) bool { return s.Tasks[i].Before(s.Tasks[j]) })
 	return s, true
+}
+
+// Path returns the transcript of a session as far as Stats found it, "" when none.
+func (r *Reader) Path(sessionID string) string {
+	if f := r.files[sessionID]; f != nil {
+		return f.path
+	}
+	return ""
 }
 
 // Keep forgets every session not in ids, and the searches Current did not
@@ -381,13 +408,17 @@ func (f *file) take(line []byte) {
 			f.turn(TurnIdle, rec.Timestamp)
 		}
 	case "user":
-		if rec.IsMeta || rec.Message == nil {
+		if rec.IsMeta || rec.IsCompactSummary || rec.IsVisibleInTranscriptOnly || rec.Message == nil {
 			return
 		}
 		f.turn(userTurn(rec.Message.Content, line), rec.Timestamp)
 	case "ai-title":
 		if rec.AITitle != "" {
 			f.stats.Title = rec.AITitle
+		}
+	case "custom-title":
+		if rec.CustomTitle != "" {
+			f.stats.CustomTitle = rec.CustomTitle
 		}
 	case "assistant":
 		if rec.Effort != "" {
@@ -401,16 +432,20 @@ func (f *file) take(line []byte) {
 			return
 		}
 		// An answer means a turn runs, also one a slash command started
-		// without a prompt record; a question to the user makes it wait.
-		if f.stats.Turn == "" || f.stats.Turn == TurnIdle {
-			f.turn(TurnBusy, rec.Timestamp)
-		}
+		// without a prompt record; a question to the user makes it wait. An
+		// answer that ends with end_turn ends the turn: Claude Code does not
+		// always write turn_duration (about one in ten turns of a long
+		// session), and without this the session would stay busy for good.
 		var uses toolUses
-		if json.Unmarshal(m.Content, &uses) == nil {
-			for _, u := range uses {
-				if u.Type == "tool_use" && (u.Name == "AskUserQuestion" || u.Name == "ExitPlanMode") {
-					f.turn(TurnWaiting, rec.Timestamp)
-				}
+		asks := json.Unmarshal(m.Content, &uses) == nil && uses.asksUser()
+		switch {
+		case asks:
+			f.turn(TurnWaiting, rec.Timestamp)
+		case m.StopReason == "end_turn":
+			f.turn(TurnIdle, rec.Timestamp)
+		default:
+			if f.stats.Turn == "" || f.stats.Turn == TurnIdle {
+				f.turn(TurnBusy, rec.Timestamp)
 			}
 		}
 		if m.Usage == nil {

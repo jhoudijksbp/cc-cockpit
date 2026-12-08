@@ -411,3 +411,149 @@ func must(t *testing.T, err error) {
 		t.Fatal(err)
 	}
 }
+
+// Seen 2026-12-08: a state file said busy since 2026-12-01 while the transcript
+// had long ended its turn. A transcript whose turn changed after the file's
+// statusUpdatedAt overrules the file; a newer file wins and keeps its waitingFor.
+func TestStateFileOlderThanTranscript(t *testing.T) {
+	dir, proc, projects := t.TempDir(), t.TempDir(), t.TempDir()
+	must(t, os.Symlink("900", filepath.Join(proc, "self")))
+	writeProc(t, proc, 1, "1", "1")
+	must(t, os.MkdirAll(filepath.Join(projects, "-workspaces-repo"), 0o755))
+	at := func(hm string) time.Time {
+		tm, err := time.Parse(time.RFC3339, "2026-12-01T"+hm+":00Z")
+		must(t, err)
+		return tm
+	}
+	ms := func(hm string) string { return fmt.Sprint(at(hm).UnixMilli()) }
+	rec := func(kind, hm, extra string) string {
+		return `{"type":"` + kind + `","timestamp":"2026-12-01T` + hm + `:00Z"` + extra + "}\n"
+	}
+	user := func(hm string) string { return rec("user", hm, `,"message":{"content":"go"}`) }
+	endTurn := func(hm string) string {
+		return rec("assistant", hm, `,"message":{"id":"m","stop_reason":"end_turn","content":[{"type":"text","text":"done"}]}`)
+	}
+	ask := func(hm string) string {
+		return rec("assistant", hm, `,"message":{"id":"q","content":[{"type":"tool_use","name":"AskUserQuestion"}]}`)
+	}
+	cases := []struct {
+		id, state, waitingFor, updated, transcript string
+		wantStatus, wantWaiting                    string
+		wantSince                                  string
+	}{
+		// the reported case: busy file, the turn ended later
+		{"stale", "busy", "", "10:11", user("10:11") + endTurn("10:50"), session.Idle, "", "10:50"},
+		// an idle file, but a question was asked later
+		{"asked", "idle", "", "10:00", user("10:00") + ask("10:30"), session.Waiting, "a question", "10:30"},
+		// an idle file, a new prompt was typed later
+		{"prompted", "idle", "", "10:00", user("10:00") + endTurn("10:20") + user("10:40"), session.Busy, "", "10:40"},
+		// the file is newer than the transcript's last change of turn: the file wins
+		{"newer file", "idle", "", "10:55", user("10:40"), session.Idle, "", "10:55"},
+		// ... also with waitingFor, which only the file knows
+		{"file waits", "waiting", "approve Bash", "10:40", user("10:30"), session.Waiting, "approve Bash", "10:40"},
+		// same moment: the file wins
+		{"tie", "busy", "", "10:30", user("10:20") + endTurn("10:30"), session.Busy, "", "10:30"},
+		// the same state: nothing changes, not even the time
+		{"same", "idle", "", "10:00", user("09:00") + endTurn("10:30"), session.Idle, "", "10:00"},
+		// no timestamps in the transcript: the file stays
+		{"no time", "busy", "", "10:00", `{"type":"assistant","message":{"id":"m","stop_reason":"end_turn","content":[]}}` + "\n", session.Busy, "", "10:00"},
+	}
+	for i, c := range cases {
+		pid, pidInContainer := 4000+i, 40+i
+		writeProc(t, proc, pid, fmt.Sprint(700+i), fmt.Sprintf("%d\t%d", pid, pidInContainer))
+		w := ""
+		if c.waitingFor != "" {
+			w = `,"waitingFor":"` + c.waitingFor + `"`
+		}
+		must(t, os.WriteFile(filepath.Join(dir, fmt.Sprintf("%d.json", pidInContainer)), []byte(fmt.Sprintf(
+			`{"pid":%d,"procStart":"%d","sessionId":"%s","status":"%s","statusUpdatedAt":%s%s}`,
+			pidInContainer, 700+i, c.id, c.state, ms(c.updated), w)), 0o644))
+		must(t, os.WriteFile(filepath.Join(projects, "-workspaces-repo", c.id+".jsonl"), []byte(c.transcript), 0o644))
+	}
+	f := &Feed{SessionsDir: dir, ProcRoot: proc, ProjectsDir: projects}
+	f.Refresh()
+	snap, err := f.Snapshot()
+	must(t, err)
+	got := map[string]session.Session{}
+	for _, s := range snap.Sessions {
+		got[s.ID] = s
+	}
+	for _, c := range cases {
+		s, ok := got[c.id]
+		if !ok {
+			t.Errorf("%s: not served", c.id)
+			continue
+		}
+		if s.Status != c.wantStatus || s.WaitingFor != c.wantWaiting || !s.Since.Equal(at(c.wantSince)) {
+			t.Errorf("%s: status %q waitingFor %q since %s; want %q %q %s", c.id, s.Status, s.WaitingFor,
+				s.Since.Format("15:04"), c.wantStatus, c.wantWaiting, c.wantSince)
+		}
+	}
+}
+
+// A session is served with its subagents and, when it leads a team, its
+// teammates; one without any is served without an "agents" key.
+func TestServeAgents(t *testing.T) {
+	dir, proc, projects, teams := t.TempDir(), t.TempDir(), t.TempDir(), t.TempDir()
+	must(t, os.Symlink("900", filepath.Join(proc, "self")))
+	writeProc(t, proc, 1, "1", "1")
+	writeProc(t, proc, 4242, "777", "4242\t42")
+	writeProc(t, proc, 4343, "888", "4343\t43")
+	must(t, os.WriteFile(filepath.Join(dir, "42.json"), []byte(`{"pid":42,"procStart":"777","sessionId":"lead","cwd":"/workspaces/repo","status":"idle"}`), 0o644))
+	must(t, os.WriteFile(filepath.Join(dir, "43.json"), []byte(`{"pid":43,"procStart":"888","sessionId":"plain","cwd":"/workspaces/other","status":"busy"}`), 0o644))
+	proj := filepath.Join(projects, "-workspaces-repo")
+	must(t, os.MkdirAll(filepath.Join(proj, "lead", "subagents"), 0o755))
+	must(t, os.MkdirAll(filepath.Join(projects, "-workspaces-other"), 0o755))
+	must(t, os.WriteFile(filepath.Join(proj, "lead.jsonl"), []byte(`{"type":"user","message":{"content":"TOP-SECRET"}}`+"\n"), 0o644))
+	must(t, os.WriteFile(filepath.Join(projects, "-workspaces-other", "plain.jsonl"), []byte(`{"type":"user","message":{"content":"x"}}`+"\n"), 0o644))
+	sub := filepath.Join(proj, "lead", "subagents")
+	recent := time.Now().Add(-time.Minute).UTC().Format(time.RFC3339)
+	must(t, os.WriteFile(filepath.Join(sub, "agent-a1.meta.json"), []byte(`{"agentType":"web-fetch","description":"Fetch docs","finished":false}`), 0o644))
+	must(t, os.WriteFile(filepath.Join(sub, "agent-a1.jsonl"), []byte(`{"type":"assistant","isSidechain":true,"timestamp":"`+recent+`","message":{"content":"TOP-SECRET"}}`+"\n"), 0o644))
+	must(t, os.MkdirAll(filepath.Join(teams, "session-lead"), 0o755))
+	must(t, os.WriteFile(filepath.Join(teams, "session-lead", "config.json"), []byte(`{"name":"session-lead","leadSessionId":"lead","members":[`+
+		`{"agentId":"team-lead@session-lead","name":"team-lead","agentType":"team-lead","cwd":"/workspaces/repo"},`+
+		`{"agentId":"builder-a@session-lead","name":"builder-a","model":"sonnet","isActive":true,"prompt":"TOP-SECRET"}]}`), 0o644))
+
+	f := &Feed{SessionsDir: dir, ProcRoot: proc, ProjectsDir: projects, TeamsDir: teams}
+	f.Refresh()
+	rec := httptest.NewRecorder()
+	f.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/sessions", nil))
+	body := rec.Body.String()
+	if strings.Contains(body, "TOP-SECRET") {
+		t.Fatalf("message text served: %s", body)
+	}
+	var snap session.Snapshot
+	must(t, json.Unmarshal(rec.Body.Bytes(), &snap))
+	got := map[string]session.Session{}
+	for _, s := range snap.Sessions {
+		got[s.ID] = s
+	}
+	l := got["lead"]
+	if len(l.Agents) != 2 {
+		t.Fatalf("lead's agents: %+v", l.Agents)
+	}
+	byID := map[string]session.Agent{}
+	for _, a := range l.Agents {
+		byID[a.ID] = a
+	}
+	if a := byID["a1"]; a.Kind != "subagent" || a.Type != "web-fetch" || a.Description != "Fetch docs" || a.Status != "running" || a.Since.IsZero() {
+		t.Errorf("subagent: %+v", a)
+	}
+	if a := byID["builder-a@session-lead"]; a.Kind != "teammate" || a.Type != "builder-a" || a.Description != "sonnet" || a.Status != "active" {
+		t.Errorf("teammate: %+v", a)
+	}
+	if len(got["plain"].Agents) != 0 || strings.Count(body, `"agents"`) != 1 {
+		t.Errorf("a session without agents has no agents key: %s", body)
+	}
+	// Without a teams folder there are no teammates, but the subagents stay.
+	f = &Feed{SessionsDir: dir, ProcRoot: proc, ProjectsDir: projects}
+	f.Refresh()
+	snap, err := f.Snapshot()
+	must(t, err)
+	for _, s := range snap.Sessions {
+		if s.ID == "lead" && (len(s.Agents) != 1 || s.Agents[0].Kind != "subagent") {
+			t.Errorf("no teams dir: %+v", s.Agents)
+		}
+	}
+}

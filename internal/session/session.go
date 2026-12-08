@@ -189,9 +189,26 @@ type Session struct {
 	Started time.Time `json:"-"`
 	// Stats from the transcript; nil when there is none yet.
 	Stats *transcript.Stats `json:"stats,omitempty"`
+	// Agents are the session's subagents (running, or finished in the last ten
+	// minutes) and its teammates, from the files Claude Code keeps for them.
+	Agents []Agent `json:"agents,omitempty"`
 	// Named: Name is the one the user gave in the inbox (internal/names),
 	// not Claude Code's. Set on the host, never by the feed.
 	Named bool `json:"-"`
+}
+
+// Agent is a subagent (Agent tool) or a teammate (agent team) of a session.
+type Agent struct {
+	ID   string `json:"id"`
+	Kind string `json:"kind"` // subagent | teammate
+	// Type is the subagent's type, or the teammate's name.
+	Type string `json:"type"`
+	// Description is the subagent's task, or the teammate's model.
+	Description string `json:"description"`
+	// Status is running | done for a subagent, active | idle for a teammate.
+	Status string `json:"status"`
+	// Since is when the agent last wrote a record.
+	Since time.Time `json:"since"`
 }
 
 // Snapshot is what the feed serves on GET /sessions.
