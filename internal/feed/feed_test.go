@@ -496,3 +496,70 @@ func TestStateFileOlderThanTranscript(t *testing.T) {
 		}
 	}
 }
+
+// A session is served with its subagents and, when it leads a team, its
+// teammates; one without any is served without an "agents" key.
+func TestServeAgents(t *testing.T) {
+	dir, proc, projects, teams := t.TempDir(), t.TempDir(), t.TempDir(), t.TempDir()
+	must(t, os.Symlink("900", filepath.Join(proc, "self")))
+	writeProc(t, proc, 1, "1", "1")
+	writeProc(t, proc, 4242, "777", "4242\t42")
+	writeProc(t, proc, 4343, "888", "4343\t43")
+	must(t, os.WriteFile(filepath.Join(dir, "42.json"), []byte(`{"pid":42,"procStart":"777","sessionId":"lead","cwd":"/workspaces/repo","status":"idle"}`), 0o644))
+	must(t, os.WriteFile(filepath.Join(dir, "43.json"), []byte(`{"pid":43,"procStart":"888","sessionId":"plain","cwd":"/workspaces/other","status":"busy"}`), 0o644))
+	proj := filepath.Join(projects, "-workspaces-repo")
+	must(t, os.MkdirAll(filepath.Join(proj, "lead", "subagents"), 0o755))
+	must(t, os.MkdirAll(filepath.Join(projects, "-workspaces-other"), 0o755))
+	must(t, os.WriteFile(filepath.Join(proj, "lead.jsonl"), []byte(`{"type":"user","message":{"content":"TOP-SECRET"}}`+"\n"), 0o644))
+	must(t, os.WriteFile(filepath.Join(projects, "-workspaces-other", "plain.jsonl"), []byte(`{"type":"user","message":{"content":"x"}}`+"\n"), 0o644))
+	sub := filepath.Join(proj, "lead", "subagents")
+	recent := time.Now().Add(-time.Minute).UTC().Format(time.RFC3339)
+	must(t, os.WriteFile(filepath.Join(sub, "agent-a1.meta.json"), []byte(`{"agentType":"web-fetch","description":"Fetch docs","finished":false}`), 0o644))
+	must(t, os.WriteFile(filepath.Join(sub, "agent-a1.jsonl"), []byte(`{"type":"assistant","isSidechain":true,"timestamp":"`+recent+`","message":{"content":"TOP-SECRET"}}`+"\n"), 0o644))
+	must(t, os.MkdirAll(filepath.Join(teams, "session-lead"), 0o755))
+	must(t, os.WriteFile(filepath.Join(teams, "session-lead", "config.json"), []byte(`{"name":"session-lead","leadSessionId":"lead","members":[`+
+		`{"agentId":"team-lead@session-lead","name":"team-lead","agentType":"team-lead","cwd":"/workspaces/repo"},`+
+		`{"agentId":"builder-a@session-lead","name":"builder-a","model":"sonnet","isActive":true,"prompt":"TOP-SECRET"}]}`), 0o644))
+
+	f := &Feed{SessionsDir: dir, ProcRoot: proc, ProjectsDir: projects, TeamsDir: teams}
+	f.Refresh()
+	rec := httptest.NewRecorder()
+	f.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/sessions", nil))
+	body := rec.Body.String()
+	if strings.Contains(body, "TOP-SECRET") {
+		t.Fatalf("message text served: %s", body)
+	}
+	var snap session.Snapshot
+	must(t, json.Unmarshal(rec.Body.Bytes(), &snap))
+	got := map[string]session.Session{}
+	for _, s := range snap.Sessions {
+		got[s.ID] = s
+	}
+	l := got["lead"]
+	if len(l.Agents) != 2 {
+		t.Fatalf("lead's agents: %+v", l.Agents)
+	}
+	byID := map[string]session.Agent{}
+	for _, a := range l.Agents {
+		byID[a.ID] = a
+	}
+	if a := byID["a1"]; a.Kind != "subagent" || a.Type != "web-fetch" || a.Description != "Fetch docs" || a.Status != "running" || a.Since.IsZero() {
+		t.Errorf("subagent: %+v", a)
+	}
+	if a := byID["builder-a@session-lead"]; a.Kind != "teammate" || a.Type != "builder-a" || a.Description != "sonnet" || a.Status != "active" {
+		t.Errorf("teammate: %+v", a)
+	}
+	if len(got["plain"].Agents) != 0 || strings.Count(body, `"agents"`) != 1 {
+		t.Errorf("a session without agents has no agents key: %s", body)
+	}
+	// Without a teams folder there are no teammates, but the subagents stay.
+	f = &Feed{SessionsDir: dir, ProcRoot: proc, ProjectsDir: projects}
+	f.Refresh()
+	snap, err := f.Snapshot()
+	must(t, err)
+	for _, s := range snap.Sessions {
+		if s.ID == "lead" && (len(s.Agents) != 1 || s.Agents[0].Kind != "subagent") {
+			t.Errorf("no teams dir: %+v", s.Agents)
+		}
+	}
+}

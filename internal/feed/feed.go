@@ -13,6 +13,7 @@ import (
 	"sync"
 	"time"
 
+	"cc-cockpit/internal/agents"
 	"cc-cockpit/internal/procfs"
 	"cc-cockpit/internal/session"
 	"cc-cockpit/internal/transcript"
@@ -28,12 +29,15 @@ type Feed struct {
 	ProcRoot    string
 	// ProjectsDir holds the transcripts (design S1); empty means no stats.
 	ProjectsDir string
-	Now         func() time.Time
+	// TeamsDir holds Claude Code's agent teams; empty means no teammates.
+	TeamsDir string
+	Now      func() time.Time
 
 	mu     sync.RWMutex
 	snap   session.Snapshot
 	err    error
 	reader transcript.Reader // used by Refresh only, from one goroutine
+	agents agents.Reader     // likewise
 }
 
 // Build reads the state files and /proc once and returns a snapshot.
@@ -69,6 +73,22 @@ func Build(files []session.File, tab procfs.Table, tabErr error, now time.Time) 
 	}
 	sort.Slice(snap.Sessions, func(i, j int) bool { return snap.Sessions[i].ID < snap.Sessions[j].ID })
 	return snap
+}
+
+// attachAgents adds each session's subagents and teammates.
+func (f *Feed) attachAgents(snap *session.Snapshot, now time.Time) {
+	cwds, live := map[string]int{}, map[string]bool{}
+	for _, s := range snap.Sessions {
+		cwds[s.Cwd]++
+		live[s.ID] = true
+	}
+	f.agents.Begin(f.TeamsDir)
+	for i := range snap.Sessions {
+		s := &snap.Sessions[i]
+		s.Agents = f.agents.For(now, agents.Session{ID: s.ID, Cwd: s.Cwd, Transcript: f.reader.Path(s.ID),
+			Started: s.Started, SameCwd: cwds[s.Cwd], LiveIDs: live})
+	}
+	f.agents.End(now)
 }
 
 // Refresh rebuilds the snapshot.
@@ -119,6 +139,11 @@ func (f *Feed) Refresh() {
 			preferNewerTranscript(s)
 		}
 		inBackground(s)
+	}
+	// After fromStats: a session without a state file only gets its cwd from
+	// the transcript there, and the team fallback matches on that cwd.
+	if f.ProjectsDir != "" {
+		f.attachAgents(&snap, now())
 	}
 	f.mu.Lock()
 	f.snap, f.err = snap, err

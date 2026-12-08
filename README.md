@@ -139,6 +139,20 @@ claude-opus-5-5     4      20      0.20
 
 A model the table does not know shows `≈$?`, and the header total says it is incomplete.
 
+### Agents
+
+A session that works with subagents or with a team of teammates carries them in the feed, as
+`agents`: for a subagent its type, task and whether it runs; for a teammate its name, model and
+whether it is active, each with the time of its last record. Subagents show while they run and
+for ten minutes after they finish. The feed finds them in the volume it already reads, never
+reading message text.
+
+`cockpit feed --teams <dir>` says where Claude Code keeps its teams (default `/h/teams`; empty
+turns teammates off). `install.sh` mounts the whole volume at `/h`, so nothing changes there. A
+session continued with `--continue` can lead a team that still names the earlier session; the
+feed attaches it by working directory only when it is certain: the team is newer than the
+session's process, no other session claims it and no other team fits (see `openspec/`).
+
 ### P1 notifications
 
 When a P1 session starts waiting or finishes its turn, macOS shows a notification with its

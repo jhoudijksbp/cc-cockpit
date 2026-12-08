@@ -224,6 +224,14 @@ func (r *Reader) Stats(projectsDir, sessionID string) (Stats, bool) {
 	return s, true
 }
 
+// Path returns the transcript of a session as far as Stats found it, "" when none.
+func (r *Reader) Path(sessionID string) string {
+	if f := r.files[sessionID]; f != nil {
+		return f.path
+	}
+	return ""
+}
+
 // Keep forgets every session not in ids, and the searches Current did not
 // use since the last Keep.
 func (r *Reader) Keep(ids map[string]bool) {
