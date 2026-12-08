@@ -411,3 +411,88 @@ func must(t *testing.T, err error) {
 		t.Fatal(err)
 	}
 }
+
+// Seen 2026-12-08: a state file said busy since 2026-12-01 while the transcript
+// had long ended its turn. A transcript whose turn changed after the file's
+// statusUpdatedAt overrules a busy file. A waiting or idle file always wins,
+// whatever the transcript says, and keeps its waitingFor: a permission prompt
+// is not in the transcript.
+func TestStateFileOlderThanTranscript(t *testing.T) {
+	dir, proc, projects := t.TempDir(), t.TempDir(), t.TempDir()
+	must(t, os.Symlink("900", filepath.Join(proc, "self")))
+	writeProc(t, proc, 1, "1", "1")
+	must(t, os.MkdirAll(filepath.Join(projects, "-workspaces-repo"), 0o755))
+	at := func(hm string) time.Time {
+		tm, err := time.Parse(time.RFC3339, "2026-12-01T"+hm+":00Z")
+		must(t, err)
+		return tm
+	}
+	ms := func(hm string) string { return fmt.Sprint(at(hm).UnixMilli()) }
+	rec := func(kind, hm, extra string) string {
+		return `{"type":"` + kind + `","timestamp":"2026-12-01T` + hm + `:00Z"` + extra + "}\n"
+	}
+	user := func(hm string) string { return rec("user", hm, `,"message":{"content":"go"}`) }
+	endTurn := func(hm string) string {
+		return rec("assistant", hm, `,"message":{"id":"m","stop_reason":"end_turn","content":[{"type":"text","text":"done"}]}`)
+	}
+	ask := func(hm string) string {
+		return rec("assistant", hm, `,"message":{"id":"q","content":[{"type":"tool_use","name":"AskUserQuestion"}]}`)
+	}
+	cases := []struct {
+		id, state, waitingFor, updated, transcript string
+		wantStatus, wantWaiting                    string
+		wantSince                                  string
+	}{
+		// the reported case: busy file, the turn ended later
+		{"stale", "busy", "", "10:11", user("10:11") + endTurn("10:50"), session.Idle, "", "10:50"},
+		// a busy file, but a question was asked later
+		{"asked", "busy", "", "10:00", user("10:00") + ask("10:30"), session.Waiting, "a question", "10:30"},
+		// an idle file always wins: the transcript shows a question or a new prompt later
+		{"idle file, asked", "idle", "", "10:00", user("10:00") + ask("10:30"), session.Idle, "", "10:00"},
+		{"idle file, prompted", "idle", "", "10:00", user("10:00") + endTurn("10:20") + user("10:40"), session.Idle, "", "10:00"},
+		// a waiting file always wins, with its older time: a permission prompt the transcript cannot see
+		{"waiting file, busy transcript", "waiting", "approve Bash", "10:00", user("10:00") + user("10:40"), session.Waiting, "approve Bash", "10:00"},
+		{"waiting file, ended turn", "waiting", "approve Bash", "10:00", user("10:00") + endTurn("10:40"), session.Waiting, "approve Bash", "10:00"},
+		// the file is newer than the transcript's last change of turn: the file wins
+		{"newer file", "idle", "", "10:55", user("10:40"), session.Idle, "", "10:55"},
+		// ... also with waitingFor, which only the file knows
+		{"file waits", "waiting", "approve Bash", "10:40", user("10:30"), session.Waiting, "approve Bash", "10:40"},
+		// same moment: the file wins
+		{"tie", "busy", "", "10:30", user("10:20") + endTurn("10:30"), session.Busy, "", "10:30"},
+		// the same state: nothing changes, not even the time
+		{"same", "idle", "", "10:00", user("09:00") + endTurn("10:30"), session.Idle, "", "10:00"},
+		// no timestamps in the transcript: the file stays
+		{"no time", "busy", "", "10:00", `{"type":"assistant","message":{"id":"m","stop_reason":"end_turn","content":[]}}` + "\n", session.Busy, "", "10:00"},
+	}
+	for i, c := range cases {
+		pid, pidInContainer := 4000+i, 40+i
+		writeProc(t, proc, pid, fmt.Sprint(700+i), fmt.Sprintf("%d\t%d", pid, pidInContainer))
+		w := ""
+		if c.waitingFor != "" {
+			w = `,"waitingFor":"` + c.waitingFor + `"`
+		}
+		must(t, os.WriteFile(filepath.Join(dir, fmt.Sprintf("%d.json", pidInContainer)), []byte(fmt.Sprintf(
+			`{"pid":%d,"procStart":"%d","sessionId":"%s","status":"%s","statusUpdatedAt":%s%s}`,
+			pidInContainer, 700+i, c.id, c.state, ms(c.updated), w)), 0o644))
+		must(t, os.WriteFile(filepath.Join(projects, "-workspaces-repo", c.id+".jsonl"), []byte(c.transcript), 0o644))
+	}
+	f := &Feed{SessionsDir: dir, ProcRoot: proc, ProjectsDir: projects}
+	f.Refresh()
+	snap, err := f.Snapshot()
+	must(t, err)
+	got := map[string]session.Session{}
+	for _, s := range snap.Sessions {
+		got[s.ID] = s
+	}
+	for _, c := range cases {
+		s, ok := got[c.id]
+		if !ok {
+			t.Errorf("%s: not served", c.id)
+			continue
+		}
+		if s.Status != c.wantStatus || s.WaitingFor != c.wantWaiting || !s.Since.Equal(at(c.wantSince)) {
+			t.Errorf("%s: status %q waitingFor %q since %s; want %q %q %s", c.id, s.Status, s.WaitingFor,
+				s.Since.Format("15:04"), c.wantStatus, c.wantWaiting, c.wantSince)
+		}
+	}
+}

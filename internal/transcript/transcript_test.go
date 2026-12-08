@@ -162,6 +162,125 @@ func TestTurn(t *testing.T) {
 	}
 }
 
+// /name is not in the state file: Claude Code writes a custom-title record,
+// next to the ai-title. The last custom title counts.
+func TestCustomTitleLastOneWins(t *testing.T) {
+	dir := t.TempDir()
+	var r Reader
+	ls := []string{
+		`{"type":"user","message":{"content":"` + secret + `"}}`,
+		`{"type":"ai-title","aiTitle":"Geldmaat AI and innovation story","sessionId":"s1"}`,
+	}
+	write(t, dir, ls...)
+	st, _ := r.Stats(dir, "s1")
+	if st.Title != "Geldmaat AI and innovation story" || st.CustomTitle != "" {
+		t.Fatalf("before /name: %+v", st)
+	}
+	ls = append(ls, `{"type":"custom-title","customTitle":"Gatekeeper","sessionId":"s1"}`)
+	write(t, dir, ls...)
+	st, _ = r.Stats(dir, "s1")
+	if st.CustomTitle != "Gatekeeper" || st.Title != "Geldmaat AI and innovation story" {
+		t.Fatalf("after /name: %+v", st)
+	}
+	ls = append(ls, `{"type":"custom-title","customTitle":"Gatekeeper 2","sessionId":"s1"}`,
+		`{"type":"custom-title","customTitle":"","sessionId":"s1"}`, // an empty one changes nothing
+		`{"type":"ai-title","aiTitle":"Another title","sessionId":"s1"}`)
+	write(t, dir, ls...)
+	st, _ = r.Stats(dir, "s1")
+	if st.CustomTitle != "Gatekeeper 2" || st.Title != "Another title" {
+		t.Fatalf("last one wins: %+v", st)
+	}
+	b, _ := json.Marshal(st)
+	if !strings.Contains(string(b), `"customTitle":"Gatekeeper 2"`) || strings.Contains(string(b), secret) {
+		t.Fatalf("served: %s", b)
+	}
+	if b, _ := json.Marshal(Stats{}); strings.Contains(string(b), "customTitle") {
+		t.Fatalf("an unset custom title is not served: %s", b)
+	}
+}
+
+// A manual /compact ends with the summary written as a user record with string
+// content. It is not a prompt: the session stays idle (seen 2026-12-08).
+func TestCompactSummaryDoesNotStartATurn(t *testing.T) {
+	at := func(s string) string { return `"timestamp":"2026-12-07T` + s + `Z"` }
+	steps := []struct {
+		line, turn, since string
+	}{
+		{`{"type":"user",` + at("20:00:00") + `,"message":{"content":"` + secret + `"}}`, TurnBusy, "00:00"},
+		{`{"type":"assistant",` + at("20:22:00") + `,"message":{"id":"a","stop_reason":"end_turn","content":[{"type":"text","text":"done"}]}}`, TurnIdle, "22:00"},
+		// /compact: the command echo and its stdout are ignored already.
+		{`{"type":"user",` + at("20:48:00") + `,"message":{"content":"<command-name>/compact</command-name>"}}`, TurnIdle, "22:00"},
+		{`{"type":"user",` + at("20:48:01") + `,"message":{"content":"<local-command-stdout>Compacted</local-command-stdout>"}}`, TurnIdle, "22:00"},
+		// the summary: string content, flagged as compact summary
+		{`{"type":"user",` + at("20:48:02") + `,"isCompactSummary":true,"isVisibleInTranscriptOnly":true,"message":{"role":"user","content":"This session is being continued from a previous conversation that ran out of context. ` + secret + `"}}`, TurnIdle, "22:00"},
+		{`{"type":"pr-link",` + at("20:48:03") + `,"prNumber":1}`, TurnIdle, "22:00"},
+		// either flag alone is enough
+		{`{"type":"user",` + at("20:49:00") + `,"isVisibleInTranscriptOnly":true,"message":{"content":"shown only in the transcript"}}`, TurnIdle, "22:00"},
+		{`{"type":"user",` + at("20:49:30") + `,"isCompactSummary":true,"message":{"content":"summary"}}`, TurnIdle, "22:00"},
+		// a real prompt afterwards still starts a turn, and flags set to false do not matter
+		{`{"type":"user",` + at("20:50:00") + `,"isCompactSummary":false,"isVisibleInTranscriptOnly":false,"message":{"content":"next"}}`, TurnBusy, "50:00"},
+	}
+	dir := t.TempDir()
+	var r Reader
+	var ls []string
+	for i, s := range steps {
+		ls = append(ls, s.line)
+		write(t, dir, ls...)
+		st, _ := r.Stats(dir, "s1")
+		since := ""
+		if !st.TurnSince.IsZero() {
+			since = st.TurnSince.Format("04:05")
+		}
+		if st.Turn != s.turn || since != s.since {
+			t.Fatalf("step %d: turn %q since %q, want %q %q", i, st.Turn, since, s.turn, s.since)
+		}
+	}
+}
+
+// Claude Code does not always write turn_duration. An answer with stop_reason
+// end_turn ends the turn anyway; one that asks the user a question still waits.
+func TestTurnEndsOnEndTurnWithoutTurnDuration(t *testing.T) {
+	at := func(s string) string { return `"timestamp":"2026-12-05T19:` + s + `Z"` }
+	steps := []struct {
+		line, turn, since string
+	}{
+		{`{"type":"user",` + at("01:00") + `,"message":{"content":"` + secret + `"}}`, TurnBusy, "01:00"},
+		// A streamed answer: the first records have no stop reason yet.
+		{`{"type":"assistant",` + at("01:05") + `,"message":{"id":"a","stop_reason":null,"content":[{"type":"tool_use","name":"Bash"}]}}`, TurnBusy, "01:00"},
+		{`{"type":"assistant",` + at("01:30") + `,"message":{"id":"b","stop_reason":null,"content":[{"type":"text","text":"` + secret + `"}]}}`, TurnBusy, "01:00"},
+		{`{"type":"assistant",` + at("01:31") + `,"message":{"id":"b","stop_reason":"end_turn","content":[]}}`, TurnIdle, "01:31"},
+		// More records of the same turn change nothing, not even the time.
+		{`{"type":"assistant",` + at("01:32") + `,"message":{"id":"b","stop_reason":"end_turn","content":[]}}`, TurnIdle, "01:31"},
+		{`{"type":"system","subtype":"turn_duration",` + at("01:33") + `}`, TurnIdle, "01:31"},
+		{`{"type":"user",` + at("02:00") + `,"message":{"content":"again"}}`, TurnBusy, "02:00"},
+		// A question to the user stays waiting, also with end_turn on the record.
+		{`{"type":"assistant",` + at("02:10") + `,"message":{"id":"c","stop_reason":"end_turn","content":[{"type":"tool_use","name":"AskUserQuestion"}]}}`, TurnWaiting, "02:10"},
+		{`{"type":"user",` + at("02:20") + `,"message":{"content":[{"type":"tool_result","content":"ok"}]}}`, TurnBusy, "02:20"},
+		{`{"type":"assistant",` + at("02:30") + `,"message":{"id":"d","stop_reason":"end_turn","content":[{"type":"tool_use","name":"ExitPlanMode"}]}}`, TurnWaiting, "02:30"},
+		// A sidechain (sub-agent) answer does not end the main turn.
+		{`{"type":"user",` + at("03:00") + `,"message":{"content":"more"}}`, TurnBusy, "03:00"},
+		{`{"type":"assistant",` + at("03:05") + `,"isSidechain":true,"message":{"id":"e","stop_reason":"end_turn","content":[]}}`, TurnBusy, "03:00"},
+		// A slash command's answer without a prompt record, ending at once.
+		{`{"type":"assistant",` + at("03:10") + `,"message":{"id":"f","stop_reason":"end_turn","content":[{"type":"text","text":"x"}]}}`, TurnIdle, "03:10"},
+		{`{"type":"assistant",` + at("04:00") + `,"message":{"id":"g","stop_reason":"tool_use","content":[{"type":"tool_use","name":"Bash"}]}}`, TurnBusy, "04:00"},
+	}
+	dir := t.TempDir()
+	var r Reader
+	var ls []string
+	for i, s := range steps {
+		ls = append(ls, s.line)
+		write(t, dir, ls...)
+		st, _ := r.Stats(dir, "s1")
+		since := ""
+		if !st.TurnSince.IsZero() {
+			since = st.TurnSince.Format("04:05")
+		}
+		if st.Turn != s.turn || since != s.since {
+			t.Fatalf("step %d: turn %q since %q, want %q %q", i, st.Turn, since, s.turn, s.since)
+		}
+	}
+}
+
 // Background tasks run from the tool result that launched them until their
 // notification reaches Claude, as Claude Code 2.1.322 writes them (2026-12-05,
 // shortened). A notification only queued has not reached Claude yet.

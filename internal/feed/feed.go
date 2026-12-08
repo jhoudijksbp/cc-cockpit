@@ -115,6 +115,8 @@ func (f *Feed) Refresh() {
 		s := &snap.Sessions[i]
 		if fromTranscript[s.ID] {
 			fromStats(s)
+		} else {
+			preferNewerTranscript(s)
 		}
 		inBackground(s)
 	}
@@ -249,14 +251,8 @@ func (f *Feed) sharedSessions(snap session.Snapshot, g Group, fromTranscript map
 	return out
 }
 
-// fromStats sets a session's state, and what the state file would have told,
-// from its transcript. Without a transcript its state is unknown.
-func fromStats(s *session.Session) {
-	st := s.Stats
-	if st == nil {
-		s.Status, s.WaitingFor = "unknown", ""
-		return
-	}
+// applyTurn sets a session's state and its time from the turn of its transcript.
+func applyTurn(s *session.Session, st *transcript.Stats) {
 	switch st.Turn {
 	case transcript.TurnWaiting:
 		s.Status, s.WaitingFor = session.Waiting, "a question"
@@ -268,6 +264,34 @@ func fromStats(s *session.Session) {
 	if !st.TurnSince.IsZero() {
 		s.Since = st.TurnSince
 	}
+}
+
+// preferNewerTranscript lets the transcript overrule a state file that says
+// busy while the transcript's last change of turn is newer. Claude Code leaves
+// a state file behind when its process stops writing it (seen 2026-12-08: busy
+// for a week after the turn had ended). A waiting or idle file always wins:
+// a permission prompt is not in the transcript, and an idle file is the
+// process's own word that its turn is over.
+func preferNewerTranscript(s *session.Session) {
+	st := s.Stats
+	if s.Status != session.Busy || st == nil || st.TurnSince.IsZero() || !st.TurnSince.After(s.Since) {
+		return
+	}
+	switch st.Turn {
+	case transcript.TurnWaiting, transcript.TurnIdle:
+		applyTurn(s, st)
+	}
+}
+
+// fromStats sets a session's state, and what the state file would have told,
+// from its transcript. Without a transcript its state is unknown.
+func fromStats(s *session.Session) {
+	st := s.Stats
+	if st == nil {
+		s.Status, s.WaitingFor = "unknown", ""
+		return
+	}
+	applyTurn(s, st)
 	if s.Cwd == "" {
 		s.Cwd = st.Cwd
 	}
