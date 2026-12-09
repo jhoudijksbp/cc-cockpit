@@ -45,6 +45,10 @@ In every tmux window, the status bar counts both: `⚑ ● 2 waiting · ✓ 1 yo
   `127.0.0.1:47231`. It sees the processes of the Docker VM (`--pid=host`), so it can leave out
   sessions that have ended, and it knows each session's container. From each session's transcript
   it takes the stats and which background tasks still run, never message text.
+  The transcript also tells when a turn has ended: Claude Code does not always write that to the
+  state file, or stops updating it, and a session would stay busy for good. A state file that
+  says busy gives way to a transcript that shows the turn ended later. A file that says waiting
+  or idle always wins.
 - `cockpit` on the Mac shows the list in the `inbox` window, the count in the status bar, and finds
   the tmux pane in which a session's container was started. The preview is tmux's own copy of
   that pane: what is on your screen there, nothing more.
@@ -122,7 +126,8 @@ Add the inbox · ⎇ add-hub · opus-5.5 high · 463k ctx · ≈$8.93
 | `≈$8.93` | an estimate at list prices; the header adds up the live sessions |
 
 The feed takes these from the session's transcript, reading only these fields; no message text
-leaves it. The cost is a weight indicator, not a bill: on a subscription nothing is charged per
+leaves it. A name you give a session with `/name` is served as `customTitle`, next to Claude's
+own title. The cost is a weight indicator, not a bill: on a subscription nothing is charged per
 token. The built-in prices (the `claude-api` skill, 2026-11-03) can be overridden or extended in
 `~/.config/cc-cockpit/prices`, in dollars per million tokens; cache writes cost 1.25x input
 (5 minutes) and 2x input (1 hour):
@@ -133,6 +138,20 @@ claude-opus-5-5     4      20      0.20
 ```
 
 A model the table does not know shows `≈$?`, and the header total says it is incomplete.
+
+### Agents
+
+A session that works with subagents or with a team of teammates carries them in the feed, as
+`agents`: for a subagent its type, task and whether it runs; for a teammate its name, model and
+whether it is active, each with the time of its last record. Subagents show while they run and
+for ten minutes after they finish. The feed finds them in the volume it already reads, never
+reading message text.
+
+`cockpit feed --teams <dir>` says where Claude Code keeps its teams (default `/h/teams`; empty
+turns teammates off). `install.sh` mounts the whole volume at `/h`, so nothing changes there. A
+session continued with `--continue` can lead a team that still names the earlier session; the
+feed attaches it by working directory only when it is certain: the team is newer than the
+session's process, no other session claims it and no other team fits (see `openspec/`).
 
 ### P1 notifications
 

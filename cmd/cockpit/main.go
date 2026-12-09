@@ -94,6 +94,7 @@ func runFeed(args []string) error {
 	dir := fs.String("dir", "/h/sessions", "Claude Code's sessions directory (mounted read-only)")
 	proc := fs.String("proc", "/proc", "the /proc tree of the Docker VM (--pid=host)")
 	projects := fs.String("projects", "/h/projects", "Claude Code's transcripts, for the stats (read-only; empty = no stats)")
+	teams := fs.String("teams", "/h/teams", "Claude Code's agent teams, for the teammates (read-only; empty = none)")
 	listen := fs.String("listen", ":8080", "address to serve on")
 	interval := fs.Duration("interval", time.Second, "how often to read the sessions")
 	owner := fs.Bool("print-owner", false, "print the uid:gid that owns -dir and exit (install.sh runs the feed as it)")
@@ -111,7 +112,7 @@ func runFeed(args []string) error {
 		return nil
 	}
 
-	f := &feed.Feed{SessionsDir: *dir, ProcRoot: *proc, ProjectsDir: *projects}
+	f := &feed.Feed{SessionsDir: *dir, ProcRoot: *proc, ProjectsDir: *projects, TeamsDir: *teams}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	go f.Run(ctx, *interval)
