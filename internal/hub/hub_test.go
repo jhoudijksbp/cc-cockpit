@@ -83,6 +83,15 @@ func TestLaunch(t *testing.T) {
 	}
 }
 
+// Env assignments go before claude-docker as written, so `$(...)` runs in
+// the window's shell when the line is typed.
+func TestCommandEnv(t *testing.T) {
+	p := presets.Preset{Name: "shop", Folder: "/x", Options: []string{"--gh"}, Env: []string{"GH_TOKEN=$(tool token work)", "A=1"}}
+	if got, want := Command(p), "GH_TOKEN=$(tool token work) A=1 claude-docker /x --gh"; got != want {
+		t.Fatalf("got %q, want %q", got, want)
+	}
+}
+
 // A name typed at the start names the window instead of the preset.
 func TestLaunchNamed(t *testing.T) {
 	f := &fake{out: map[string]string{"tmux new-window": "%7\n"}}
