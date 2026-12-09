@@ -191,6 +191,21 @@ The new window opens your own shell in that folder and types `claude-docker <fol
 there, so your PATH applies and the window stays when the session ends: read its last output, or
 press arrow-up and Enter to start it again.
 
+Optionally, `env` lines set a variable for claude-docker at every start: `env *` for all presets,
+`env <name>` for one, which wins over `*` for the same variable. The rest of the line is shell
+code, typed as written before the command. Handy for a short-lived token, fetched fresh for each
+session: with `--gh`, claude-docker takes `GH_TOKEN` before `gh auth token` and gives it only to
+its auth proxy, never to the agent.
+
+```
+env *     GH_TOKEN=$(my-token-tool personal)
+env shop  GH_TOKEN=$(my-token-tool work)
+```
+
+The window of `shop` then shows `GH_TOKEN=$(my-token-tool work) claude-docker … --gh`: you see
+which token it started with, not the token itself, and the variable holds for that command only.
+The token is read once, at the start; a session that outlives it loses GitHub.
+
 ### Clickable links
 
 Claude Code makes its links clickable (OSC 8: also a long URL that wraps) only when it thinks the

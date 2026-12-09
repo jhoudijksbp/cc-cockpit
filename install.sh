@@ -113,6 +113,11 @@ if [ ! -e "$CONFIG_DIR/presets" ]; then
 # For example (remove the # to use a line):
 # shop     ~/Projects/webshop      --gh
 # cockpit  ~/Projects/cc-cockpit
+#
+# Optional: a variable set for claude-docker at every start, for all presets
+# (env *) or one (env name, which wins over * for the same variable):
+# env *     GH_TOKEN=$(my-token-tool personal)
+# env shop  GH_TOKEN=$(my-token-tool work)
 EOF
   say "Wrote an example $CONFIG_DIR/presets: add your own repositories there"
 fi

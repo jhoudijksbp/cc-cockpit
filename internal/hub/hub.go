@@ -75,9 +75,13 @@ func RenameWindow(r jump.Runner, containerID, name string, now time.Time) error 
 	return err
 }
 
-// Command is the line typed in the new window.
+// Command is the line typed in the new window. The preset's env assignments
+// go first, unquoted: they are the user's own shell code, and typing them
+// there shows in the window what ran, while a `$(...)` value is only
+// expanded by the shell. They hold for claude-docker alone.
 func Command(p presets.Preset) string {
-	words := []string{"claude-docker", quote(p.Folder)}
+	words := append([]string{}, p.Env...)
+	words = append(words, "claude-docker", quote(p.Folder))
 	for _, o := range p.Options {
 		words = append(words, quote(o))
 	}
