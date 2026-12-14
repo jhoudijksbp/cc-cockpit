@@ -189,6 +189,13 @@ type Session struct {
 	Started time.Time `json:"-"`
 	// Stats from the transcript; nil when there is none yet.
 	Stats *transcript.Stats `json:"stats,omitempty"`
+	// Copies is how many live processes run this session (set from 2 up):
+	// one conversation started twice, e.g. with --continue while it ran. The
+	// transcript cannot tell the copies apart, so each is "unknown".
+	Copies int `json:"copies,omitempty"`
+	// CopyOf is the session ID of a copy that is served under its own
+	// pid:<container>:<pid> ID, so each copy is a row with its own tab.
+	CopyOf string `json:"copyOf,omitempty"`
 	// Agents are the session's subagents (running, or finished in the last ten
 	// minutes) and its teammates, from the files Claude Code keeps for them.
 	Agents []Agent `json:"agents,omitempty"`
@@ -205,10 +212,33 @@ type Agent struct {
 	Type string `json:"type"`
 	// Description is the subagent's task, or the teammate's model.
 	Description string `json:"description"`
-	// Status is running | done for a subagent, active | idle for a teammate.
+	// Status is unknown | running | done for a subagent and unknown | busy |
+	// idle for a teammate. Unknown: seen joining (a subagent started, a
+	// teammate in the team config) with no transcript entry since; never idle
+	// by default.
 	Status string `json:"status"`
-	// Since is when the agent last wrote a record.
+	// Since is when Status last changed (first seen: the best guess from the
+	// files).
 	Since time.Time `json:"since"`
+	// LastActivity is the time of the agent's last transcript entry; nil when
+	// it wrote none.
+	LastActivity *time.Time `json:"lastActivity,omitempty"`
+	// Stuck: working (running, busy or unknown) but silent for longer than
+	// StuckAfter, measured from LastActivity, or from Since when unknown.
+	Stuck bool `json:"stuck,omitempty"`
+}
+
+// StuckAfter is how long a working agent may be silent before it is stuck.
+const StuckAfter = 5 * time.Minute
+
+// Working tells whether an agent status means the agent still works. "active"
+// is what older feeds sent for a busy teammate.
+func Working(status string) bool {
+	switch status {
+	case "running", "busy", "active", "unknown":
+		return true
+	}
+	return false
 }
 
 // Snapshot is what the feed serves on GET /sessions.

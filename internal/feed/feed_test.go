@@ -15,6 +15,7 @@ import (
 
 	"cc-cockpit/internal/procfs"
 	"cc-cockpit/internal/session"
+	"cc-cockpit/internal/transcript"
 )
 
 var now = time.Date(2026, 12, 4, 12, 0, 0, 0, time.UTC)
@@ -546,8 +547,11 @@ func TestServeAgents(t *testing.T) {
 	if a := byID["a1"]; a.Kind != "subagent" || a.Type != "web-fetch" || a.Description != "Fetch docs" || a.Status != "running" || a.Since.IsZero() {
 		t.Errorf("subagent: %+v", a)
 	}
-	if a := byID["builder-a@session-lead"]; a.Kind != "teammate" || a.Type != "builder-a" || a.Description != "sonnet" || a.Status != "active" {
-		t.Errorf("teammate: %+v", a)
+	if a := byID["builder-a@session-lead"]; a.Kind != "teammate" || a.Type != "builder-a" || a.Description != "sonnet" || a.Status != "unknown" || a.Stuck {
+		t.Errorf("teammate (joined, no transcript yet): %+v", a)
+	}
+	if l.Status != session.Background {
+		t.Errorf("an idle lead whose agents work is background: %s", l.Status)
 	}
 	if len(got["plain"].Agents) != 0 || strings.Count(body, `"agents"`) != 1 {
 		t.Errorf("a session without agents has no agents key: %s", body)
@@ -561,5 +565,93 @@ func TestServeAgents(t *testing.T) {
 		if s.ID == "lead" && (len(s.Agents) != 1 || s.Agents[0].Kind != "subagent") {
 			t.Errorf("no teams dir: %+v", s.Agents)
 		}
+	}
+}
+
+// The agent-state rules of the session: an idle session whose agents still
+// work is background; a stuck agent keeps it the user's turn.
+func TestInBackgroundByAgents(t *testing.T) {
+	ago := func(d time.Duration) *time.Time { at := time.Now().Add(-d); return &at }
+	cases := []struct {
+		name   string
+		status string
+		agents []session.Agent
+		want   string
+	}{
+		{"unknown within its grace period", session.Idle, []session.Agent{{Status: "unknown"}}, session.Background},
+		{"busy with recent activity", session.Idle, []session.Agent{{Status: "busy", LastActivity: ago(time.Minute)}}, session.Background},
+		{"running subagent", session.Idle, []session.Agent{{Status: "running"}}, session.Background},
+		{"a stuck agent", session.Idle, []session.Agent{{Status: "busy", Stuck: true}}, session.Idle},
+		{"one stuck among working", session.Idle, []session.Agent{{Status: "busy"}, {Status: "unknown", Stuck: true}}, session.Idle},
+		{"finished agents", session.Idle, []session.Agent{{Status: "idle"}, {Status: "done"}}, session.Idle},
+		{"busy session stays busy", session.Busy, []session.Agent{{Status: "unknown", Stuck: true}}, session.Busy},
+		{"waiting session stays waiting", session.Waiting, []session.Agent{{Status: "running"}}, session.Waiting},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			s := session.Session{Status: c.status, Agents: c.agents}
+			inBackground(&s)
+			if s.Status != c.want {
+				t.Fatalf("got %s, want %s", s.Status, c.want)
+			}
+		})
+	}
+	// a stuck agent also wins over background tasks
+	s := session.Session{Status: session.Idle, Stats: &transcript.Stats{Tasks: []time.Time{time.Now()}},
+		Agents: []session.Agent{{Status: "busy", Stuck: true}}}
+	inBackground(&s)
+	if s.Status != session.Idle {
+		t.Fatalf("stuck agent with a background task: %s", s.Status)
+	}
+}
+
+// Seen 2026-12-13: a session was started a second time (claude --continue in
+// its folder) in another container. The copy's file said idle for two days;
+// the process that worked had no file. The feed used to drop the working one
+// and show the stale copy, so the session looked like "your turn" and a click
+// went to the copy's tab. Now both are rows, each with its own tab, marked as
+// copies and unknown: the shared transcript cannot say which one works.
+func TestSessionRunningTwice(t *testing.T) {
+	const s = "cccccccc-0000-4000-8000-000000000003"
+	for _, c := range []struct {
+		name        string
+		workingFile bool
+	}{{"the working copy has no file", false}, {"both copies have a file", true}} {
+		t.Run(c.name, func(t *testing.T) {
+			dir, proc, projects := t.TempDir(), t.TempDir(), t.TempDir()
+			must(t, os.Symlink("900", filepath.Join(proc, "self")))
+			writeProc(t, proc, 1, "1", "1")
+			writeClaude(t, proc, 4242, "777", "4242\t1196", s) // the stale copy
+			writeClaude(t, proc, 5353, "888", "5353\t1184", s) // the one that works
+			must(t, os.WriteFile(filepath.Join(dir, "1196.json"), []byte(
+				`{"pid":1196,"procStart":"777","sessionId":"`+s+`","name":"repo-6e","cwd":"/workspaces/repo","status":"idle"}`), 0o644))
+			if c.workingFile {
+				must(t, os.WriteFile(filepath.Join(dir, "1184.json"), []byte(
+					`{"pid":1184,"procStart":"888","sessionId":"`+s+`","name":"repo-6e","cwd":"/workspaces/repo","status":"busy"}`), 0o644))
+			}
+			f := &Feed{SessionsDir: dir, ProcRoot: proc, ProjectsDir: projects}
+			f.Refresh()
+			snap, err := f.Snapshot()
+			must(t, err)
+			if len(snap.Sessions) != 2 {
+				t.Fatalf("want both copies, got %+v", snap.Sessions)
+			}
+			pids := map[int]bool{}
+			for _, x := range snap.Sessions {
+				pids[x.PID] = true
+				if x.Copies != 2 || x.Status != "unknown" || session.NeedsYou(x.Status) {
+					t.Errorf("each copy: Copies 2, unknown, not needing you: %+v", x)
+				}
+				if x.ID != s && (x.CopyOf != s || x.Cwd != "/workspaces/repo") {
+					t.Errorf("the second copy has its own ID, names the session and shares its folder: %+v", x)
+				}
+			}
+			if !pids[1196] || !pids[1184] {
+				t.Errorf("one row per process: %+v", snap.Sessions)
+			}
+			if snap.Sessions[0].ID == snap.Sessions[1].ID {
+				t.Errorf("rows need distinct IDs: %+v", snap.Sessions)
+			}
+		})
 	}
 }
