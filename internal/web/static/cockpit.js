@@ -240,6 +240,7 @@
     this.actions.appendChild(this.toggle);
     this.actions.appendChild(this.headButton("New session", "n", function () { self0.openDialog("new"); }));
     this.actions.appendChild(this.headButton("Edit presets", "e", function () { self0.openDialog("presets"); }));
+    this.actions.appendChild(this.headButton("Keys", "?", function () { self0.openDialog("keys"); }));
     this.head.appendChild(this.sum);
     this.head.appendChild(this.actions);
     // Notices and the armed-restart line sit in a toast area fixed at the bottom of the viewport.
@@ -703,6 +704,8 @@
     if (k === "n") { this.openDialog("new"); return true; }
     if (k === "e") { this.openDialog("presets"); return true; }
     if (k === "w") { this.jumpBlocked(); return true; }
+    if (k === "?" && !this.menuId) { this.openDialog("keys"); return true; }
+    if (k === "v" && !this.menuId) { this.switchView(); return true; }
     var sel = this.find(this.selected);
     if (k === "ArrowDown" || k === "j") { this.move(1); return true; }
     if (k === "ArrowUp" || k === "k") { this.move(-1); return true; }
@@ -715,9 +718,29 @@
       return true;
     }
     if (k === "r") { this.startEdit(sel); return true; }
+    if (k === "t" && !this.menuId) { this.toggleTasksOf(sel); return true; }
     // In the units view the order of the units is the priority: the digits do nothing.
     if (/^[1-9]$/.test(k) && !this.unitsOn()) { this.setPriority(sel.id, +k); return true; }
     return false;
+  };
+
+  // switchView flips between Context units and Inbox, as the toggle does; only when units exist.
+  P.switchView = function () {
+    if (!(this.state && this.state.units)) return;
+    var b = this.toggle.querySelector('.cc-seg-btn:not([data-view="' + this.view + '"])');
+    if (b) b.click();
+  };
+
+  // toggleTasksOf opens or closes the task list of the unit the selected row belongs to.
+  P.toggleTasksOf = function (sel) {
+    if (!this.unitsOn()) return;
+    var g = this.unitGroups().concat(this.unitParked()).filter(function (g) {
+      return (g.sessions || []).some(function (s) { return s.id === sel.id; });
+    })[0];
+    if (!g || g.auto || !(g.tasks || []).length) return;
+    this.setTasksOpen(g.key, !this.openTasks[g.key]);
+    this.render();
+    this.focusRow(sel.id);
   };
 
   // cancelEdit leaves the rename field without saving; the focus goes back to the row.
@@ -1660,7 +1683,7 @@
     var first = this.dlg.form && this.box.querySelector('[data-f="f-name"]');
     if (kind === "links") first = this.box.querySelector('[data-f="l-url"]');
     (first || this.box).focus();
-    if (kind !== "links") this.loadPresets();
+    if (kind !== "links" && kind !== "keys") this.loadPresets();
   };
 
   P.closeDialog = function () {
@@ -1694,6 +1717,7 @@
       this.box.focus();
       return true;
     }
+    if (k === "?" && d.kind === "keys" && !isTyping(t)) { this.closeDialog(); return true; }
     if (k === "Tab") return this.trapTab(e);
     var onButton = t && t.tagName && /^(button|a)$/i.test(t.tagName);
     if (d.kind === "new") {
@@ -1712,6 +1736,35 @@
     if (k === "Enter") return !onButton;
     // The page's own hotkeys are inert here; other keys (a host page's p, say) pass through.
     return (d.kind === "presets" ? /^[jkrnead1-9]$/ : /^[jkrne1-9]$/).test(k) || k === "ArrowDown" || k === "ArrowUp";
+  };
+
+  // renderKeys: the "?" overview of every key the page takes.
+  P.renderKeys = function (box) {
+    var self = this;
+    heading(box, "Keys");
+    var keys = [
+      ["j / ↓, k / ↑", "Next, previous session"],
+      ["Enter", "Go to the session in Ghostty"],
+      ["w", "Jump to what Needs you"],
+      ["r", "Rename the session"],
+      ["1–9", "Set the priority (Inbox)"],
+      ["t", "Show or hide the unit's tasks"],
+      ["v", "Switch between Context units and Inbox"],
+      ["n", "New session"],
+      ["e", "Edit presets"],
+      ["?", "This overview"],
+      ["Esc", "Close a dialog or menu"]
+    ];
+    var dl = el("dl", "cc-keys");
+    keys.forEach(function (r) {
+      dl.appendChild(el("dt", "", r[0]));
+      dl.appendChild(el("dd", "", r[1]));
+    });
+    box.appendChild(dl);
+    var foot = el("div", "cc-dlg-foot");
+    foot.appendChild(el("span", "cc-dim cc-hint", "? or Esc closes"));
+    foot.appendChild(button("Close", "", function () { self.closeDialog(); }));
+    box.appendChild(foot);
   };
 
   // ---- the Links dialog: a unit's links, to add, rename and remove (the icons have no controls)
@@ -2530,6 +2583,7 @@
     box.textContent = "";
     if (d.kind === "new") this.renderNew(box);
     else if (d.kind === "links") this.renderLinks(box);
+    else if (d.kind === "keys") this.renderKeys(box);
     else this.renderPresets(box);
     box.scrollTop = top;
     if (fkey) {

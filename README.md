@@ -299,7 +299,10 @@ cockpit web --origin http://127.0.0.1:8000
 `--origin` can be given more than once and must match the site exactly. Without it the server
 refuses calls from other sites. `--listen` changes the address, but only a loopback one is
 accepted. The page keeps its keys to itself: it takes `n` and `e` from the host site, and leaves `p`
-alone, so the host keeps that.
+alone, so the host keeps that. Keys: `j`/`k` or the arrows walk the sessions, `Enter` jumps to one,
+`w` to what Needs you, `r` renames, `1`–`9` sets the priority (Inbox), `t` shows or hides the unit's
+tasks, `v` switches between Context units and Inbox, `n` and `e` open New session and Edit presets,
+`?` lists the keys.
 
 Not there yet: the preview, context units and tasks.
 
