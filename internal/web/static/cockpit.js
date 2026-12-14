@@ -189,6 +189,7 @@
     this.prevState = null;    // session id -> state key of the last render, for the change highlight
     this.flash = {};          // session id -> time its row was highlighted
     this.view = loadView();   // "units" | "presets"; units only apply when /state has them
+    this.drafts = {};                   // New session drafts by target (see draftKey): {name, prompt}
     this.openTasks = loadOpenTasks();   // unit key -> true when its task list is shown
     this.doneTasks = {};                 // unit key -> tasks ticked on this page, until reload (untick reopens)
     this.openIdle = {};       // unit key -> true when a unit without sessions was opened from the "No live sessions" line
@@ -1603,18 +1604,33 @@
     });
   };
 
+  // draftKey names what a New session dialog is for: a task, a unit, or nothing in particular.
+  function draftKey(unit, task) {
+    return unit ? unit.key + "\n" + (task ? task.raw || task.text || "" : "") : "";
+  }
+
+  // focusStartOnce moves the focus to Start the first time a task's dialog has loaded.
+  P.focusStartOnce = function () {
+    var d = this.dlg;
+    if (!d || !d.focusStart || !d.inited) return;
+    d.focusStart = false;
+    var b = this.box.querySelector('[data-f="start"]');
+    if (b && !b.disabled) b.focus();
+  };
+
   P.loadPresets = function () {
     var self = this;
     var ctx = this.dlg && this.dlg.ctx;
     // With a unit the server lists that unit's presets first.
     this.get("/presets" + (ctx ? "?unit=" + encodeURIComponent(ctx.unit.key) : "")).then(function (j) {
       self.pdata = j;
-      if (self.dlg) { self.dlg.loadError = ""; self.initNew(); self.renderDialog(); }
+      if (self.dlg) { self.dlg.loadError = ""; self.initNew(); self.renderDialog(); self.focusStartOnce(); }
     }, function (err) {
       if (self.dlg) {
         if (!self.dlg.resume) self.dlg.loadError = "Cannot load the presets: " + err.message;
         self.initNew();
         self.renderDialog();
+        self.focusStartOnce();
       }
     });
   };
@@ -1627,13 +1643,19 @@
     this.menuId = "";
     this.editId = "";
     opts = opts || {};
+    // A New session closed without starting keeps its name and prompt for the same target.
+    var dkey = kind === "new" && !opts.resume ? draftKey(opts.unit, opts.task) : "";
+    var draft = dkey && opts.name == null && opts.prompt == null ? this.drafts[dkey] : null;
+    if (draft) { opts.name = draft.name; opts.prompt = draft.prompt; }
     this.dlg = { kind: kind, sel: 0, ctx: opts.unit ? { unit: opts.unit, task: opts.task || null } : null, name: opts.name || "", busy: false, error: "", loadError: "", form: null, confirm: "",
       // New session: the first prompt (a task's text to begin with) and a preset to select once loaded.
       prompt: opts.prompt != null ? opts.prompt : (opts.task ? opts.task.text : ""), want: opts.select || null,
       // The New session form: folders, flags (checked ones, other words), the preset picked, the inline save.
       folders: [], checked: [], other: "", addFolder: "", pick: "new", ac: null, acSeq: 0, acOpen: false, fs: {}, fstate: {}, save: null, inited: false, refs: null,
       // Resume: {id, title, launch} turns the form into "restart this session with these options".
-      resume: opts.resume || null };
+      resume: opts.resume || null,
+      // The draft's key and the prompt it began with; focusStart: land on Start once loaded (for a task).
+      dkey: dkey, prompt0: opts.prompt != null ? opts.prompt : (opts.task ? opts.task.text : ""), focusStart: !!(opts.task && !opts.resume) };
     if (kind === "presets" && opts && opts.addFrom) {
       this.dlg.form = { type: "preset", name: "", folder: opts.addFrom.folder, options: (opts.addFrom.options || []).join(" "), error: "" };
     }
@@ -1665,6 +1687,12 @@
 
   P.closeDialog = function () {
     if (!this.dlg) return;
+    var dl = this.dlg;
+    if (dl.dkey) {
+      // Keep what was typed unless a session started; an untouched form leaves no draft.
+      if (dl.started || (!dl.name && dl.prompt === dl.prompt0)) delete this.drafts[dl.dkey];
+      else this.drafts[dl.dkey] = { name: dl.name, prompt: dl.prompt };
+    }
     this.dlg = null;
     if (this.overlay.parentNode) this.overlay.parentNode.removeChild(this.overlay);
     this.overlay = this.box = null;
@@ -1697,12 +1725,14 @@
     if (k === "Tab") return this.trapTab(e);
     var onButton = t && t.tagName && /^(button|a)$/i.test(t.tagName);
     if (d.kind === "new") {
-      // Enter starts from a single-line field only: the textarea takes a newline, a button its click.
+      // Enter never starts (Ctrl/Cmd+Enter and the Start button do): in Name it moves on to Prompt,
+      // in the other single-line fields it does nothing; the textarea takes a newline, a button its click.
       if (k === "Enter") {
         var fk = t && t.getAttribute && t.getAttribute("data-f");
         if (fk === "addfolder") { this.addFolderNow(); return true; }
         if (fk === "savename") { this.saveAsPreset(); return true; }
-        if (t && t.tagName === "INPUT" && t.type === "text") { this.startNew(); return true; }
+        if (fk === "name") { var pn = this.box.querySelector('[data-f="prompt"]'); if (pn) pn.focus(); return true; }
+        if (t && t.tagName === "INPUT" && t.type === "text") return true;
         return !!t && t.tagName !== "TEXTAREA" && t.tagName !== "SELECT" && t.tagName !== "INPUT" && !onButton;
       }
     }
@@ -2272,7 +2302,9 @@
       var stale = self.handle(j);
       if (j.ok) {
         self.setNotice(d.resume ? "Resuming " + (d.resume.title || "the session") + " in " + (j.where || "a new tab") + "." : "Started: " + (j.where || "new session"));
+        d.started = true;
         if (self.dlg === d) self.closeDialog();
+        else if (d.dkey) delete self.drafts[d.dkey];
         return;
       }
       if (self.dlg !== d) { self.setNotice("Not started: " + (j.reason || "unknown reason"), true); return; }
@@ -2624,7 +2656,12 @@
     var resume = d.resume;
     if (resume) d.resumeLive = this.isLive(resume.id);
     heading(box, resume ? (d.resumeLive ? "Restart " : "Resume ") + (resume.title || "session") : d.ctx ? "New session in " + d.ctx.unit.name : "New session");
-    if (!resume && d.ctx && d.ctx.task) box.appendChild(el("p", "cc-dim cc-for-task", "For the task: " + d.ctx.task.text));
+    // One line, and not at all while the unit's task list is open (it shows the task right behind).
+    if (!resume && d.ctx && d.ctx.task && !this.openTasks[d.ctx.unit.key]) {
+      var ft = el("p", "cc-dim cc-for-task", "For the task: " + d.ctx.task.text);
+      ft.title = d.ctx.task.text;
+      box.appendChild(ft);
+    }
     alertLine(box, d.loadError);
     alertLine(box, d.error);
     if (!d.inited) {
@@ -2841,7 +2878,7 @@
     var arm0 = resume && this.armed && this.armed.id === resume.id;
     if (d.busy) foot.appendChild(el("span", "cc-busy-note", resume ? "Resuming…" : "Starting…"));
     else if (resume && arm0) foot.appendChild(el("span", "cc-dim cc-hint", "Esc close"));
-    else foot.appendChild(el("span", "cc-dim cc-hint", resume ? "Enter or Ctrl+Enter " + (d.resumeLive ? "restart" : "resume") + " · Esc close" : "Enter or Ctrl+Enter start · Esc close"));
+    else foot.appendChild(el("span", "cc-dim cc-hint", resume ? "Ctrl/Cmd+Enter " + (d.resumeLive ? "restart" : "resume") + " · Esc close" : "Ctrl/Cmd+Enter start · Esc close"));
     var btns = el("div", "cc-foot-btns");
     if (!resume) {
       var sa = button("Save as preset", "", function () {
