@@ -784,12 +784,13 @@
       this.render();
       return;
     }
-    if (t.closest(".cc-rename")) {
-      // The pencil again on the row being renamed leaves the field; on another row it moves there.
-      if (this.editId === id) this.cancelEdit(id); else this.startEdit(s);
-      return;
-    }
     if (t.closest(".cc-ctl")) return;
+    // A near miss of the ⋯ (the strip right of the row's controls) does nothing instead of jumping.
+    var strip = row.querySelector(".cc-line > .cc-ctl");
+    if (strip) {
+      var r = strip.getBoundingClientRect();
+      if (e.clientX >= r.left - 12 && e.clientY >= r.top - 8 && e.clientY <= r.bottom + 8) return;
+    }
     if (t.closest(".cc-editbox, .cc-agents button")) return;
     if (this.menuId) { this.menuId = ""; this.render(); return; }
     this.go(id);
@@ -1059,11 +1060,6 @@
         self.sessionMenu(row, b.getAttribute("data-ctl"), s, opts.group);
       }));
     }
-    var pen = el("button", "cc-rename", "✎");
-    pen.type = "button";
-    pen.title = "Rename (r)";
-    pen.setAttribute("aria-label", "Rename session");
-    top.appendChild(pen);
     row.appendChild(top);
 
     if (opts.units && s.task) {
@@ -3238,7 +3234,7 @@
 
   P.docDown = function (e) {
     // A press outside the rename field leaves it without saving (the pencil decides for itself on click).
-    if (this.editId && e.target && e.target.closest && !e.target.closest(".cc-editbox, .cc-rename")) {
+    if (this.editId && e.target && e.target.closest && !e.target.closest(".cc-editbox")) {
       this.editId = "";
       this.render();
     }
@@ -3312,8 +3308,10 @@
     menu.textContent = "";
     entries.forEach(function (e) {
       if (e.heading) { menu.appendChild(el("div", "cc-umenu-heading", e.label)); return; }
+      if (e.sep) { var hr = el("div", "cc-umenu-sep"); hr.setAttribute("role", "separator"); menu.appendChild(hr); return; }
       var b = el("button", "cc-umenu-item" + (e.danger ? " is-danger" : ""), e.label);
       b.type = "button";
+      b.title = e.label;
       b.setAttribute("role", "menuitem");
       b.addEventListener("click", function (ev) { ev.stopPropagation(); e.fn(menu); });
       menu.appendChild(b);
@@ -3450,8 +3448,9 @@
     var self = this, entries = [];
     var targets = this.targetsExcept(g.key);
     var parked = this.unitParked().filter(function (u) { return u.key !== g.key; });
+    var moves = []; // moving the session to another unit: its own group, after the session's own actions
     if (targets.length || parked.length) {
-      entries.push({ label: "Move to…", fn: function (menu) {
+      moves.push({ label: "Move to…", fn: function (menu) {
         var list = targets.map(function (t) {
           return { label: t.name, fn: function () {
             self.closeLock(true);
@@ -3470,15 +3469,20 @@
         self.fillMenu(menu, list);
       } });
     }
+    entries.push({ label: "Rename…", fn: function () {
+      self.closeLock(false, true);
+      self.startEdit(self.find(s.id) || s);
+    } });
     entries.push({ label: "Restart with other options…", fn: function () {
       self.openDialog("new", { resume: { id: s.id, title: s.title || s.name || "session", launch: s.launch || null } });
     } });
-    entries.push({ label: "New context unit…", fn: function () {
+    moves.push({ label: "Move to new context unit…", fn: function () {
       self.openInline(function () { return self.findBy("id", s.id) || host; }, ctl, "Name of the new context unit", "", function (name) {
         self.act("/sessions/move", { id: s.id, toNew: name });
       });
     } });
     // Link to one of this unit's open tasks (a session has at most one).
+    var ownCount = entries.length; // the session's own actions; task entries go in front of them
     var tasks = g.auto || g.key === AMBIGUOUS ? [] : (g.tasks || []);
     var others = tasks.filter(function (t) { return t.text !== s.task; });
     if (others.length) {
@@ -3497,7 +3501,9 @@
         self.act("/sessions/task", { id: s.id, task: null }, "Unlinked from: " + s.task);
       } });
     }
-    this.openMenu(host, ctl, entries);
+    if (entries.length > ownCount) entries.splice(entries.length - ownCount, 0, { sep: true });
+    entries.push({ sep: true });
+    this.openMenu(host, ctl, entries.concat(moves));
   };
 
   // An ended session in a menu: title, how long ago, and its task.
@@ -3575,6 +3581,7 @@
         self.act("/sessions/task", { id: s.id, unit: g.key, task: null }, "Unlinked " + (s.title || "the session") + " from: " + t.text);
       } });
     });
+    entries.push({ sep: true });
     entries.push({ label: "Edit…", fn: function () {
       self.openTaskForm(function () { return host.isConnected ? host : null; }, ctl, g, t);
     } });
@@ -3585,7 +3592,8 @@
     if (i < tasks.length - 1) {
       entries.push({ label: "Move down", fn: function () { self.closeLock(false); self.moveTask(g, tasks, i, i + 1); } });
     }
-    entries.push({ label: "Remove…", fn: function (menu) {
+    entries.push({ sep: true });
+    entries.push({ label: "Remove…", danger: true, fn: function (menu) {
       self.fillMenu(menu, [
         { heading: true, label: "Remove this task? Use the checkbox when it is done." },
         { label: "Yes, remove", danger: true, fn: function () {
@@ -3691,6 +3699,7 @@
     }
     var targets = this.targetsExcept(g.key);
     if (targets.length) {
+      entries.push({ sep: true });
       entries.push({ label: "Merge into…", fn: function (menu) {
         self.fillMenu(menu, targets.map(function (t) {
           return { label: t.name, fn: function () {
@@ -3703,6 +3712,7 @@
     // Moving up or down is the keyboard alternative to dragging the handle.
     var ks = this.projectKeys();
     var at = ks.indexOf(g.key); // -1 for an ongoing unit: it has no rank to move
+    entries.push({ sep: true });
     if (at > 0) {
       entries.push({ label: "Move up", fn: function () {
         var k = ks.slice(); k.splice(at, 1); k.splice(at - 1, 0, g.key);
@@ -3732,7 +3742,8 @@
     } });
     if (!g.auto) {
       // Deleting removes the file (git keeps the history): confirm in the menu.
-      entries.push({ label: "Delete…", fn: function (menu) {
+      entries.push({ sep: true });
+      entries.push({ label: "Delete…", danger: true, fn: function (menu) {
         self.fillMenu(menu, [
           { heading: true, label: "Delete " + g.name + "? Its sessions go back to their repo group." },
           { label: "Yes, delete", danger: true, fn: function () {
