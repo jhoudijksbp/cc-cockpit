@@ -1663,6 +1663,8 @@
     // A New session closed without starting keeps its name and prompt for the same target.
     var dkey = kind === "new" && !opts.resume ? draftKey(opts.unit, opts.task) : "";
     var draft = dkey && opts.name == null && opts.prompt == null ? this.drafts[dkey] : null;
+    // The prompt the form starts with when there is no draft: what "untouched" is measured against.
+    var prompt0 = opts.prompt != null ? opts.prompt : (opts.task ? opts.task.text : "");
     if (draft) { opts.name = draft.name; opts.prompt = draft.prompt; }
     this.dlg = { kind: kind, sel: 0, ctx: opts.unit ? { unit: opts.unit, task: opts.task || null } : null, name: opts.name || "", busy: false, error: "", loadError: "", form: null, confirm: "",
       // New session: the first prompt (a task's text to begin with) and a preset to select once loaded.
@@ -1672,7 +1674,7 @@
       // Resume: {id, title, launch} turns the form into "restart this session with these options".
       resume: opts.resume || null,
       // The draft's key and the prompt it began with; focusStart: land on Start once loaded (for a task).
-      dkey: dkey, prompt0: opts.prompt != null ? opts.prompt : (opts.task ? opts.task.text : ""), focusStart: !!(opts.task && !opts.resume) };
+      dkey: dkey, prompt0: prompt0, focusStart: !!(opts.task && !opts.resume) };
     if (kind === "presets" && opts && opts.addFrom) {
       this.dlg.form = { type: "preset", name: "", folder: opts.addFrom.folder, options: (opts.addFrom.options || []).join(" "), error: "" };
     }
