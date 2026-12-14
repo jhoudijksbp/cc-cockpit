@@ -1675,9 +1675,10 @@
     });
   };
 
-  // draftKey names what a New session dialog is for: a task, a unit, or nothing in particular.
+  // draftKey names what a New session dialog is for: a task, a unit, or nothing in particular
+  // ("-"; never empty, an empty key means no draft).
   function draftKey(unit, task) {
-    return unit ? unit.key + "\n" + (task ? task.raw || task.text || "" : "") : "";
+    return unit ? unit.key + "\n" + (task ? task.raw || task.text || "" : "") : "-";
   }
 
   // focusStartOnce moves the focus to Start the first time a task's dialog has loaded.
