@@ -2083,10 +2083,16 @@
       dir = v.slice(0, i + 1);
       prefix = v.slice(i + 1);
     }
+    var self = this;
     return this.fsDir(dir).then(function (j) {
       if (!j || !j.ok) {
         var why = j && (FS_REASONS[j.code] || (j.reason ? j.reason.charAt(0).toUpperCase() + j.reason.slice(1) : ""));
-        return { state: "bad", msg: why || "Cannot use that folder", items: [], base: "" };
+        var bad = { state: "bad", msg: why || "Cannot use that folder", items: [], base: "" };
+        // The parent is refused, but the folder itself may be allowed: /tmp, whose parent / is not.
+        if (!j || j.code !== "outside" || !prefix) return bad;
+        return self.fsDir(v).then(function (k) {
+          return k && k.ok ? { state: "ok", msg: "", items: [], base: "" } : bad;
+        }, function () { return bad; });
       }
       var base = dir.charAt(dir.length - 1) === "/" ? dir : dir + "/";
       var lp = prefix.toLowerCase();
