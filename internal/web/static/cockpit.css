@@ -644,3 +644,8 @@
 .cc-cockpit .cc-editbox { gap: 6px; align-items: center; }
 .cc-cockpit .cc-edit { flex: 1 1 auto; min-width: 0; }
 .cc-cockpit .cc-edit-btn { flex: none; padding: 1px 8px; font-size: 12px; }
+
+/* Warnings fold into one line; a failed sync is one red line; old data is dimmed while the helper is down. */
+.cc-cockpit .cc-warns-list { margin: 4px 0 0; padding-left: 18px; }
+.cc-cockpit .cc-sync-error { margin-top: 6px; padding: 4px 8px; border-radius: 6px; border: 1px solid var(--cc-waiting); background: var(--cc-bad-bg); color: var(--cc-waiting); font-weight: 400; }
+.cc-cockpit .cc-body.is-stale { opacity: 0.45; }

@@ -33,6 +33,7 @@
   var OTHER = "repo:";   // sessions outside /workspaces: cannot be ordered or targeted
   var TASKS_KEY = "cc-cockpit-tasks-open";
   var IDLE_KEY = "cc-cockpit-idle-open";
+  var WARN_KEY = "cc-cockpit-warnings-open";
   var DUE_SOON_DAYS = 7;   // a task counts as "due" in the tasks toggle from this many days before its deadline
   var instances = [];
 
@@ -46,6 +47,14 @@
 
   function saveOpenTasks(o) {
     try { localStorage.setItem(TASKS_KEY, JSON.stringify(o)); } catch (e) { /* storage blocked: the choice lasts for this page only */ }
+  }
+
+  function loadWarnOpen() {
+    try { return localStorage.getItem(WARN_KEY) === "1"; } catch (e) { return false; }
+  }
+
+  function saveWarnOpen(on) {
+    try { localStorage.setItem(WARN_KEY, on ? "1" : "0"); } catch (e) { /* storage blocked: the choice lasts for this page only */ }
   }
 
   // Days until a deadline (negative: overdue), or null without one.
@@ -172,6 +181,8 @@
     this.armTimer = 0;
     this.state = null;        // last /state
     this.problem = "";        // "cockpit web not reachable" and the like
+    this.lastOk = null;       // Date of the last state that arrived: shown while the helper is down
+    this.warnOpen = loadWarnOpen();   // the warnings list is expanded
     this.selected = "";       // session id
     this.menuId = "";         // session whose priority menu is open
     this.editId = "";         // session being renamed
@@ -340,6 +351,7 @@
     if (seq < this.applied) return;
     this.applied = seq;
     this.state = st;
+    this.lastOk = new Date();
     this.trackChanges();
     var dl = this.dlg;
     if (dl && dl.resume && dl.refs) {
@@ -789,8 +801,11 @@
     this.syncToggle();
     head.textContent = "";
     this.head.classList.toggle("is-bad", !!this.problem);
+    // Old data must not look live: dim the list while the helper is down.
+    this.body.classList.toggle("is-stale", !!this.problem && !!this.state);
     if (this.problem) {
-      head.appendChild(el("span", "cc-note", this.problem));
+      var when = this.state && this.lastOk ? " · last update " + pad2(this.lastOk.getHours()) + ":" + pad2(this.lastOk.getMinutes()) : "";
+      head.appendChild(el("span", "cc-note", this.problem + when));
       return;
     }
     var st = this.state;
@@ -833,24 +848,44 @@
       head.appendChild(typeof p[1] === "string" ? el("span", p[0], p[1]) : p[1]);
     });
     // Sync status in the summary line; an error gets a line of its own below (with Try again).
-    if (this.unitsOn() && st.sync) {
+    if (this.unitsOn() && st.sync && (!st.sync.error || this.syncRunning(st.sync))) {
       head.appendChild(el("span", "cc-sep", " · "));
       head.appendChild(this.syncInfo(st.sync));
     }
-    if (st.liveness === "unknown") {
-      head.appendChild(el("div", "cc-warn", "Liveness unknown: sessions that have ended may still show."));
-    }
+    // The sync error gets one red line with Try again; the other warnings fold into one line.
     if (this.unitsOn() && st.sync && st.sync.error && !this.syncRunning(st.sync)) {
       head.appendChild(this.syncError(st.sync));
     }
-    (st.presetErrors || []).forEach(function (m) {
-      head.appendChild(el("div", "cc-warn", "Presets: " + m));
-    });
+    var warns = [];
+    if (st.liveness === "unknown") warns.push("Liveness unknown: sessions that have ended may still show.");
+    (st.presetErrors || []).forEach(function (m) { warns.push("Presets: " + m); });
     if (this.unitsOn()) {
-      ((st.units && st.units.errors) || []).forEach(function (m) {
-        head.appendChild(el("div", "cc-warn", "Context units: " + m));
-      });
+      ((st.units && st.units.errors) || []).forEach(function (m) { warns.push("Context units: " + m); });
     }
+    if (warns.length) head.appendChild(this.warnings(warns));
+  };
+
+  function pad2(n) { return n < 10 ? "0" + n : "" + n; }
+
+  // warnings: one collapsible line "3 warnings ▸"; the open state is remembered per browser.
+  P.warnings = function (list) {
+    var self = this;
+    var box = el("div", "cc-warn cc-warns");
+    var b = el("button", "cc-link cc-warns-btn", list.length + (list.length === 1 ? " warning " : " warnings ") + (this.warnOpen ? "▾" : "▸"));
+    b.type = "button";
+    b.setAttribute("aria-expanded", this.warnOpen ? "true" : "false");
+    b.addEventListener("click", function () {
+      self.warnOpen = !self.warnOpen;
+      saveWarnOpen(self.warnOpen);
+      self.render();
+    });
+    box.appendChild(b);
+    if (this.warnOpen) {
+      var ul = el("ul", "cc-warns-list");
+      list.forEach(function (m) { ul.appendChild(el("li", "", m)); });
+      box.appendChild(ul);
+    }
+    return box;
   };
 
   // working: running, busy (older feeds: active) or unknown.
@@ -3670,7 +3705,7 @@
       return box;
     }
     var text;
-    if (s.error) text = "unit sync failed";
+    if (s.error) return box;   // the error line below says it, once
     else if (s.lastRun) text = "units synced " + hhmm(s.lastRun);
     else text = "units not synced yet";
     var t = el("span", "cc-sync-text", text);
@@ -3700,7 +3735,7 @@
   // syncError: the failed sync's reason on a line of its own, with Try again.
   P.syncError = function (s) {
     var self = this;
-    var w = el("div", "cc-warn cc-sync-error");
+    var w = el("div", "cc-sync-error");
     w.appendChild(el("span", "", "Unit sync failed: " + s.error + " "));
     var b = el("button", "cc-link", "Try again");
     b.type = "button";
