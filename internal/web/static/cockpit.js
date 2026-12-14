@@ -1250,6 +1250,20 @@
       li.appendChild(el("span", "cc-task-text", d.text));
       ul.appendChild(li);
     });
+    if (!g.auto) {
+      // The same form as the ⋯ menu's "Add task…", at the end of the list where tasks are read.
+      var add = el("li", "cc-task cc-task-add");
+      var ab = el("button", "cc-link cc-task-add-btn", "+ Add task");
+      ab.type = "button";
+      ab.setAttribute("data-ctl", "addtask:" + g.key);
+      ab.title = "Add a task to " + g.name;
+      ab.addEventListener("click", function (e) {
+        e.stopPropagation();
+        self.openTaskForm(function () { return self.findBy("key", g.key); }, "addtask:" + g.key, g);
+      });
+      add.appendChild(ab);
+      ul.appendChild(add);
+    }
     return ul;
   };
 
@@ -1259,14 +1273,17 @@
     saveOpenTasks(this.openTasks);
   };
 
-  // tasksToggle: "N tasks · M due" next to the unit name; M counts overdue and due within a week.
+  // tasksToggle: "▸ N tasks · 1 overdue · M due" next to the unit name (▾ when open); overdue is
+  // red, due (today up to a week ahead) amber.
   P.tasksToggle = function (g) {
     var self = this;
     var tasks = g.tasks || [];
-    var soon = tasks.filter(function (t) { var d = dueDays(t.due); return d !== null && d <= DUE_SOON_DAYS; }).length;
+    var late = tasks.filter(function (t) { var d = dueDays(t.due); return d !== null && d < 0; }).length;
+    var soon = tasks.filter(function (t) { var d = dueDays(t.due); return d !== null && d >= 0 && d <= DUE_SOON_DAYS; }).length;
     var open = !!this.openTasks[g.key];
-    var tk = el("button", "cc-tasks-toggle" + (soon ? " is-due" : ""),
-      tasks.length + (tasks.length === 1 ? " task" : " tasks") + (soon ? " · " + soon + " due" : ""));
+    var tk = el("button", "cc-tasks-toggle", (open ? "▾ " : "▸ ") + tasks.length + (tasks.length === 1 ? " task" : " tasks"));
+    if (late) tk.appendChild(el("span", "cc-tt-overdue", " · " + late + " overdue"));
+    if (soon) tk.appendChild(el("span", "cc-tt-due", " · " + soon + " due"));
     tk.type = "button";
     tk.setAttribute("data-ctl", "tasks:" + g.key);
     tk.setAttribute("aria-expanded", open ? "true" : "false");
@@ -1389,7 +1406,7 @@
     }
     if (!plain) {
       var tools = el("span", "cc-tools");
-      tools.appendChild(this.ctlButton("run:" + g.key, "+", "New session in " + g.name, function () { self.openDialog("new", { unit: g }); }));
+      tools.appendChild(this.ctlButton("run:" + g.key, "▶", "New session in " + g.name, function () { self.openDialog("new", { unit: g }); }));
       tools.appendChild(this.ctlButton("card:" + g.key, "⋯", "Rename, merge or park the context unit " + g.name, function (b) { self.cardMenu(card, b.getAttribute("data-ctl"), g); }));
       tools.firstChild.removeAttribute("aria-haspopup");
       h.appendChild(tools);
