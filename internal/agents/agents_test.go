@@ -132,13 +132,13 @@ func TestSubagentsRunningAndRecentlyFinished(t *testing.T) {
 	}
 }
 
-func TestSubagentSinceIsTheLastRecordWithATimestamp(t *testing.T) {
+func TestSubagentLastActivityIsTheLastRecordWithATimestamp(t *testing.T) {
 	e := newEnv(t)
 	last := ago(2 * time.Minute)
 	e.subagent("a", "x", "d", false, last.Add(time.Minute), rec(last, ""), `{"type":"summary","summary":"no timestamp here"}`+"\n")
 	got := e.agents(Session{})
-	if len(got) != 1 || !got[0].Since.Equal(last) {
-		t.Fatalf("since: %+v, want %s", got, last)
+	if len(got) != 1 || got[0].LastActivity == nil || !got[0].LastActivity.Equal(last) || !got[0].Since.Equal(last.Add(time.Minute)) {
+		t.Fatalf("lastActivity: %+v, want %s, since the meta file's time", got, last)
 	}
 	// the file grows: the cache is refreshed by its modification time
 	later := ago(10 * time.Second)
@@ -149,8 +149,8 @@ func TestSubagentSinceIsTheLastRecordWithATimestamp(t *testing.T) {
 	must(t, err)
 	must(t, h.Close())
 	must(t, os.Chtimes(f, now, now))
-	if got := e.agents(Session{}); len(got) != 1 || !got[0].Since.Equal(later) {
-		t.Fatalf("after growth: %+v, want %s", got, later)
+	if got := e.agents(Session{}); len(got) != 1 || !got[0].LastActivity.Equal(later) || !got[0].Since.Equal(last.Add(time.Minute)) {
+		t.Fatalf("after growth: %+v, want lastActivity %s and since unchanged", got, later)
 	}
 }
 
@@ -159,7 +159,7 @@ func TestSubagentWithoutTimestampsUsesTheFileTime(t *testing.T) {
 	dir := filepath.Join(strings.TrimSuffix(e.transcript, ".jsonl"), "subagents")
 	put(t, filepath.Join(dir, "agent-z.meta.json"), `{"agentType":"x","description":"d","finished":false}`, ago(time.Minute))
 	got := e.agents(Session{})
-	if len(got) != 1 || got[0].ID != "z" || !got[0].Since.Equal(ago(time.Minute)) {
+	if len(got) != 1 || got[0].ID != "z" || !got[0].Since.Equal(ago(time.Minute)) || got[0].Status != "unknown" || got[0].LastActivity != nil {
 		t.Fatalf("no jsonl: %+v", got)
 	}
 }
@@ -188,17 +188,19 @@ func TestTeammatesOfTheTeamTheSessionLeads(t *testing.T) {
 	if len(got) != 3 {
 		t.Fatalf("want 3 teammates, got %+v", got)
 	}
+	// None wrote a transcript: joined, nothing seen since, so unknown (not
+	// idle), since they joined, and stuck after five minutes of that.
 	a, _ := find(got, "builder-a@session-1")
-	if a.Kind != "teammate" || a.Type != "builder-a" || a.Description != "sonnet" || a.Status != "idle" ||
-		!a.Since.Equal(time.UnixMilli(ago(3*time.Hour).UnixMilli())) {
+	if a.Kind != "teammate" || a.Type != "builder-a" || a.Description != "sonnet" || a.Status != "unknown" ||
+		!a.Since.Equal(time.UnixMilli(ago(3*time.Hour).UnixMilli())) || a.LastActivity != nil || !a.Stuck {
 		t.Fatalf("builder-a: %+v", a)
 	}
 	b, _ := find(got, "builder-b@session-1")
-	if b.Status != "active" || b.Description != "" {
+	if b.Status != "unknown" || b.Description != "" {
 		t.Fatalf("builder-b: %+v", b)
 	}
 	c, _ := find(got, "builder-c@session-1")
-	if c.Status != "idle" || !c.Since.Equal(ago(time.Hour)) { // no joinedAt: the config's time
+	if c.Status != "unknown" || !c.Since.Equal(ago(time.Hour)) { // no joinedAt: the config's time
 		t.Fatalf("builder-c: %+v", c)
 	}
 	if _, ok := find(got, "team-lead@session-1"); ok {
@@ -209,7 +211,7 @@ func TestTeammatesOfTheTeamTheSessionLeads(t *testing.T) {
 	}
 }
 
-func TestTeammateSinceIsFromItsOwnTranscript(t *testing.T) {
+func TestTeammateLastActivityIsFromItsOwnTranscript(t *testing.T) {
 	e := newEnv(t)
 	joined := ago(3 * time.Hour)
 	e.team("session-1", "lead-session", ago(time.Hour), lead+`,{"agentId":"builder-a@session-1","name":"builder-a","model":"sonnet","isActive":true,"joinedAt":`+fmt.Sprint(joined.UnixMilli())+`}`)
@@ -222,8 +224,9 @@ func TestTeammateSinceIsFromItsOwnTranscript(t *testing.T) {
 	put(t, filepath.Join(e.projects, "t-before.jsonl"), rec(ago(5*time.Hour), `,"agentName":"builder-a","teamName":"session-1"`), ago(5*time.Hour))
 	put(t, filepath.Join(e.projects, "t-plain.jsonl"), rec(ago(time.Minute), ""), ago(time.Minute))
 	got := e.agents(Session{})
-	if len(got) != 1 || !got[0].Since.Equal(ago(4*time.Minute).Truncate(time.Millisecond)) {
-		t.Fatalf("teammate: %+v, want since %s", got, ago(4*time.Minute))
+	at := ago(4 * time.Minute).Truncate(time.Millisecond)
+	if len(got) != 1 || got[0].Status != "busy" || !got[0].LastActivity.Equal(at) || !got[0].Since.Equal(at) || got[0].Stuck {
+		t.Fatalf("teammate: %+v, want busy, lastActivity and since %s", got, at)
 	}
 	if b, _ := json.Marshal(got); strings.Contains(string(b), secret) {
 		t.Fatalf("message text served: %s", b)
@@ -236,7 +239,9 @@ func TestTeammateSinceIsFromItsOwnTranscript(t *testing.T) {
 	must(t, err)
 	must(t, h.Close())
 	must(t, os.Chtimes(f, now, now))
-	if got := e.agents(Session{}); len(got) != 1 || !got[0].Since.Equal(ago(time.Second).Truncate(time.Millisecond)) {
+	// found once, then followed: a later record moves lastActivity without
+	// another search; the status did not change, so since stays
+	if got := e.agents(Session{}); len(got) != 1 || !got[0].LastActivity.Equal(ago(time.Second).Truncate(time.Millisecond)) || !got[0].Since.Equal(at) {
 		t.Fatalf("followed: %+v", got)
 	}
 }
@@ -296,12 +301,13 @@ func TestTeamFallbackByCwd(t *testing.T) {
 
 func TestTeamsAreReadAgainOnlyWhenTheConfigChanges(t *testing.T) {
 	e := newEnv(t)
+	put(t, filepath.Join(e.projects, "t-a.jsonl"), rec(ago(2*time.Minute), `,"agentName":"a","teamName":"session-1"`), ago(2*time.Minute))
 	e.team("session-1", "lead-session", ago(time.Hour), lead+`,{"agentId":"a@s","name":"a","model":"m","isActive":false}`)
 	if got := e.agents(Session{}); len(got) != 1 || got[0].Status != "idle" {
 		t.Fatalf("%+v", got)
 	}
 	e.team("session-1", "lead-session", ago(time.Minute), lead+`,{"agentId":"a@s","name":"a","model":"m","isActive":true}`)
-	if got := e.agents(Session{}); len(got) != 1 || got[0].Status != "active" {
+	if got := e.agents(Session{}); len(got) != 1 || got[0].Status != "busy" {
 		t.Fatalf("after the config changed: %+v", got)
 	}
 	put(t, filepath.Join(e.teams, "session-1", "config.json"), "broken", ago(time.Second))
@@ -368,3 +374,74 @@ func TestEndForgetsSearchesByTheGivenTime(t *testing.T) {
 
 // sessionAgent is session.Agent, so the tests read well.
 type sessionAgent = session.Agent
+
+// A teammate of the tmux backend writes its transcript like an in-process one,
+// in the lead's project folder, with agentName and teamName on its records.
+func TestTmuxBackendTeammate(t *testing.T) {
+	e := newEnv(t)
+	joined := ago(time.Hour)
+	e.team("session-1", "lead-session", ago(time.Hour), lead+`,{"agentId":"reviewer@session-1","name":"reviewer","backendType":"tmux","tmuxPaneId":"%3","isActive":true,"joinedAt":`+fmt.Sprint(joined.UnixMilli())+`}`)
+	got := e.agents(Session{})
+	if len(got) != 1 || got[0].Status != "unknown" || !got[0].Stuck {
+		t.Fatalf("no transcript an hour after joining: %+v", got)
+	}
+	put(t, filepath.Join(e.projects, "t-rev.jsonl"), rec(ago(30*time.Second), `,"agentName":"reviewer","teamName":"session-1"`), ago(30*time.Second))
+	e.r.scanned = map[string]time.Time{} // skip the rescan pause
+	got = e.agents(Session{})
+	at := ago(30 * time.Second).Truncate(time.Millisecond)
+	if len(got) != 1 || got[0].Status != "busy" || got[0].Stuck || !got[0].LastActivity.Equal(at) {
+		t.Fatalf("working: %+v", got)
+	}
+	if !got[0].Since.Equal(at) {
+		t.Fatalf("since is the change from unknown to busy, dated by its activity: %+v", got[0])
+	}
+}
+
+func TestStuckAfterFiveMinutesOfSilence(t *testing.T) {
+	cases := []struct {
+		name string
+		a    sessionAgent
+		want bool
+	}{
+		{"busy, active a minute ago", sessionAgent{Status: "busy", LastActivity: ptr(ago(time.Minute))}, false},
+		{"busy, silent six minutes", sessionAgent{Status: "busy", LastActivity: ptr(ago(6 * time.Minute))}, true},
+		{"running, silent six minutes", sessionAgent{Status: "running", LastActivity: ptr(ago(6 * time.Minute))}, true},
+		{"running without activity", sessionAgent{Status: "running", Since: ago(time.Hour)}, false},
+		{"unknown, joined two minutes ago", sessionAgent{Status: "unknown", Since: ago(2 * time.Minute)}, false},
+		{"unknown, joined eleven minutes ago", sessionAgent{Status: "unknown", Since: ago(11 * time.Minute)}, true},
+		{"idle long ago", sessionAgent{Status: "idle", LastActivity: ptr(ago(time.Hour))}, false},
+		{"done long ago", sessionAgent{Status: "done", LastActivity: ptr(ago(time.Hour))}, false},
+	}
+	for _, c := range cases {
+		if got := stuck(now, c.a); got != c.want {
+			t.Errorf("%s: stuck %v, want %v", c.name, got, c.want)
+		}
+	}
+}
+
+// Since is the time of the last status change, not of the last record.
+func TestSinceIsTheLastStatusChange(t *testing.T) {
+	e := newEnv(t)
+	put(t, filepath.Join(e.projects, "t-a.jsonl"), rec(ago(20*time.Minute), `,"agentName":"a","teamName":"session-1"`), ago(20*time.Minute))
+	member := func(active bool) string {
+		return lead + `,{"agentId":"a@s","name":"a","isActive":` + fmt.Sprint(active) + `,"joinedAt":` + fmt.Sprint(ago(time.Hour).UnixMilli()) + `}`
+	}
+	e.team("session-1", "lead-session", ago(30*time.Minute), member(true))
+	first := e.agents(Session{})
+	if len(first) != 1 || first[0].Status != "busy" || !first[0].Since.Equal(ago(20*time.Minute).Truncate(time.Millisecond)) {
+		t.Fatalf("first seen: %+v", first)
+	}
+	// more records while still busy: since stays
+	f := filepath.Join(e.projects, "t-a.jsonl")
+	put(t, f, rec(ago(20*time.Minute), `,"agentName":"a","teamName":"session-1"`)+rec(ago(2*time.Minute), `,"agentName":"a","teamName":"session-1"`), ago(2*time.Minute))
+	if got := e.agents(Session{}); !got[0].Since.Equal(first[0].Since) {
+		t.Fatalf("still busy: %+v", got)
+	}
+	// its turn ends: idle since its last record
+	e.team("session-1", "lead-session", ago(time.Minute), member(false))
+	if got := e.agents(Session{}); got[0].Status != "idle" || !got[0].Since.Equal(ago(2*time.Minute).Truncate(time.Millisecond)) {
+		t.Fatalf("idle: %+v", got)
+	}
+}
+
+func ptr(t time.Time) *time.Time { return &t }

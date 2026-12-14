@@ -9,6 +9,7 @@ import (
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/lipgloss"
 
 	"cc-cockpit/internal/jump"
 	"cc-cockpit/internal/presets"
@@ -528,14 +529,63 @@ func TestNameASession(t *testing.T) {
 	if m.rows[0].Name != "q1 login" {
 		t.Fatalf("after refresh %q", m.rows[0].Name)
 	}
-	// r again starts from the name; clearing it brings back Claude's name.
+	// r again starts from the name; clearing it brings back Claude's own name
+	// (not automatic), and the tmux window follows the row.
+	renamed = nil
 	m, _ = send(m, key("r"))
 	if string(m.input) != "q1 login" {
 		t.Fatalf("input %q", string(m.input))
 	}
 	m, cmd = send(m, tea.KeyMsg{Type: tea.KeyCtrlU}, key("enter"))
-	if _, ok := names["a"]; ok || m.rows[0].Name != "name-a" || cmd != nil {
+	if _, ok := names["a"]; ok || m.rows[0].Name != "name-a" || cmd == nil {
 		t.Fatalf("not cleared: %v %q", names, m.rows[0].Name)
+	}
+	run(m, cmd)
+	if strings.Join(renamed, ",") != "c-a=name-a" {
+		t.Fatalf("window after clear: %v", renamed)
+	}
+}
+
+func TestClearedNameShowsAndRenamesToPreset(t *testing.T) {
+	names := nameStore{"a": "mine"}
+	var renamed []string
+	m := newModel(prios{})
+	m.Names = names
+	m.Presets = func() ([]presets.Preset, []error, error) {
+		return []presets.Preset{{Name: "shop", Folder: "/home/me/web-shop"}, {Name: "shop-2", Folder: "/x/web-shop"}}, nil, nil
+	}
+	m.RenameWindow = func(container, name string) error { renamed = append(renamed, container+"="+name); return nil }
+	a := session.Session{ID: "a", Name: "web-shop-1d", Cwd: "/workspaces/web-shop", Status: session.Idle, ContainerID: "c-a", Since: now}
+	b := session.Session{ID: "b", Name: "web-shop-1d", Cwd: "/workspaces/web-shop", Status: session.Idle, ContainerID: "c-b", Since: now.Add(-time.Minute)}
+	m, _ = send(m, snapMsg{snap: session.Snapshot{Sessions: []session.Session{a, b}}})
+	rowOf := func(id string) session.Session {
+		for _, r := range m.rows {
+			if r.ID == id {
+				return r
+			}
+		}
+		return session.Session{}
+	}
+	if rowOf("a").Name != "mine" || rowOf("b").Name != "shop" {
+		t.Fatalf("rows %q %q", rowOf("a").Name, rowOf("b").Name)
+	}
+	if v := m.View(); strings.Contains(v, "web-shop-1d") {
+		t.Fatalf("automatic name shows:\n%s", v)
+	}
+	m.cursorID = "a"
+	m, cmd := send(m, key("r"), tea.KeyMsg{Type: tea.KeyCtrlU}, key("enter"))
+	if r := rowOf("a"); r.Name != "shop" || r.Named {
+		t.Fatalf("row after clear %+v", r)
+	}
+	run(m, cmd)
+	if strings.Join(renamed, ",") != "c-a=shop" {
+		t.Fatalf("window %v", renamed)
+	}
+	// No presets file: the repo's name.
+	m.Presets = func() ([]presets.Preset, []error, error) { return nil, nil, os.ErrNotExist }
+	m, _ = send(m, snapMsg{snap: session.Snapshot{Sessions: []session.Session{a, b}}})
+	if rowOf("a").Name != "web-shop" {
+		t.Fatalf("no presets: %q", rowOf("a").Name)
 	}
 }
 
@@ -682,5 +732,70 @@ func TestPendingNameExpires(t *testing.T) {
 	t0 = t0.Add(PendingFor)
 	if m, cmd = send(m, snapMsg{snap: snap}); cmd != nil || len(m.pending) != 0 || len(names) != 0 {
 		t.Fatalf("pending %v", m.pending)
+	}
+}
+
+func TestStuckAgentMarker(t *testing.T) {
+	a := sess("a", session.Background, time.Minute)
+	a.Agents = []session.Agent{
+		{Type: "Explore", Kind: "subagent", Status: "running"},
+		{Type: "Plan", Kind: "subagent", Status: "running", Stuck: true},
+		{Type: "worker", Kind: "teammate", Status: "busy", Stuck: true},
+	}
+	b := sess("b", session.Background, time.Minute)
+	b.Agents = []session.Agent{{Type: "Plan", Kind: "subagent", Status: "running", Stuck: true}}
+	c := sess("c", session.Background, time.Minute)
+	c.Agents = []session.Agent{{Type: "Explore", Kind: "subagent", Status: "running"}}
+	m, _ := send(newModel(prios{}), snapMsg{snap: session.Snapshot{Sessions: []session.Session{a, b, c}}})
+	v := m.View()
+	if !strings.Contains(v, "stuck? Plan +1") || !strings.Contains(v, "stuck? Plan\n") {
+		t.Errorf("markers missing:\n%s", v)
+	}
+	if strings.Count(v, "stuck?") != 2 {
+		t.Errorf("want two markers, a session without stuck agents got one:\n%s", v)
+	}
+}
+
+func TestStuckMarkerClipsToWidth(t *testing.T) {
+	a := sess("a", session.Background, time.Minute)
+	a.Agents = []session.Agent{{Type: "a-very-long-agent-type-name", Status: "running", Stuck: true}}
+	m, _ := send(newModel(prios{}), tea.WindowSizeMsg{Width: 120, Height: 30}, snapMsg{snap: session.Snapshot{Sessions: []session.Session{a}}})
+	for _, l := range strings.Split(m.View(), "\n") {
+		if strings.Contains(l, "stuck?") && lipgloss.Width(l) > 120 {
+			t.Errorf("row wider than the terminal (%d): %q", lipgloss.Width(l), l)
+		}
+	}
+	m, _ = send(m, tea.WindowSizeMsg{Width: 40, Height: 30})
+	if strings.Contains(m.View(), "stuck?") {
+		t.Errorf("marker shown with no room left:\n%s", m.View())
+	}
+}
+
+func TestWaitsOn(t *testing.T) {
+	cases := []struct {
+		s    session.Session
+		want string
+	}{
+		{session.Session{Tasks: 1}, "waits on 1 background task"},
+		{session.Session{Tasks: 2}, "waits on 2 background tasks"},
+		{session.Session{Agents: []session.Agent{{Status: "busy"}, {Status: "idle"}}}, "waits on 1 agent"},
+		{session.Session{Tasks: 1, Agents: []session.Agent{{Status: "unknown"}, {Status: "running"}}}, "waits on 1 background task and 2 agents"},
+	}
+	for _, c := range cases {
+		if got := waitsOn(c.s); got != c.want {
+			t.Errorf("%+v: %q, want %q", c.s, got, c.want)
+		}
+	}
+}
+
+func TestRunsTwiceMarker(t *testing.T) {
+	a := sess("a", "unknown", time.Minute)
+	a.Copies = 2
+	b := sess("pid::1184", "unknown", time.Minute)
+	b.Copies, b.CopyOf = 2, "a"
+	c := sess("c", session.Idle, time.Minute)
+	m, _ := send(newModel(prios{}), snapMsg{snap: session.Snapshot{Sessions: []session.Session{a, b, c}}})
+	if v := m.View(); strings.Count(v, "runs twice") != 2 {
+		t.Errorf("want the marker on both copies only:\n%s", v)
 	}
 }

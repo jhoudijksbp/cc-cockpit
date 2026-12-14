@@ -1,0 +1,13169 @@
+[
+{
+"name": "str-0-block",
+"value": {
+"k": ""
+},
+"yaml": "{k: ''}\n"
+},
+{
+"name": "str-0-flow",
+"value": {
+"k": [
+"",
+""
+]
+},
+"yaml": "k: ['', '']\n"
+},
+{
+"name": "str-0-flowmap",
+"value": {
+"k": {
+"a": ""
+}
+},
+"yaml": "k: {a: ''}\n"
+},
+{
+"name": "str-0-key",
+"value": {
+"": 1
+},
+"yaml": "{? '' : 1}\n"
+},
+{
+"name": "str-0-flowkey",
+"value": {
+"k": {
+"": ""
+}
+},
+"yaml": "k: {? '' : ''}\n"
+},
+{
+"name": "str-0-seqmap",
+"value": {
+"links": [
+{
+"url": "",
+"label": ""
+}
+]
+},
+"yaml": "links:\n- {url: '', label: ''}\n"
+},
+{
+"name": "str-0-nested",
+"value": {
+"k": [
+[
+""
+],
+{
+"a": [
+""
+]
+}
+]
+},
+"yaml": "k:\n- ['']\n- a: ['']\n"
+},
+{
+"name": "str-1-block",
+"value": {
+"k": " "
+},
+"yaml": "{k: ' '}\n"
+},
+{
+"name": "str-1-flow",
+"value": {
+"k": [
+" ",
+" "
+]
+},
+"yaml": "k: [' ', ' ']\n"
+},
+{
+"name": "str-1-flowmap",
+"value": {
+"k": {
+"a": " "
+}
+},
+"yaml": "k: {a: ' '}\n"
+},
+{
+"name": "str-1-key",
+"value": {
+" ": 1
+},
+"yaml": "{' ': 1}\n"
+},
+{
+"name": "str-1-flowkey",
+"value": {
+"k": {
+" ": " "
+}
+},
+"yaml": "k: {' ': ' '}\n"
+},
+{
+"name": "str-1-seqmap",
+"value": {
+"links": [
+{
+"url": " ",
+"label": " "
+}
+]
+},
+"yaml": "links:\n- {url: ' ', label: ' '}\n"
+},
+{
+"name": "str-1-nested",
+"value": {
+"k": [
+[
+" "
+],
+{
+"a": [
+" "
+]
+}
+]
+},
+"yaml": "k:\n- [' ']\n- a: [' ']\n"
+},
+{
+"name": "str-2-block",
+"value": {
+"k": "  "
+},
+"yaml": "{k: '  '}\n"
+},
+{
+"name": "str-2-flow",
+"value": {
+"k": [
+"  ",
+"  "
+]
+},
+"yaml": "k: ['  ', '  ']\n"
+},
+{
+"name": "str-2-flowmap",
+"value": {
+"k": {
+"a": "  "
+}
+},
+"yaml": "k: {a: '  '}\n"
+},
+{
+"name": "str-2-key",
+"value": {
+"  ": 1
+},
+"yaml": "{'  ': 1}\n"
+},
+{
+"name": "str-2-flowkey",
+"value": {
+"k": {
+"  ": "  "
+}
+},
+"yaml": "k: {'  ': '  '}\n"
+},
+{
+"name": "str-2-seqmap",
+"value": {
+"links": [
+{
+"url": "  ",
+"label": "  "
+}
+]
+},
+"yaml": "links:\n- {url: '  ', label: '  '}\n"
+},
+{
+"name": "str-2-nested",
+"value": {
+"k": [
+[
+"  "
+],
+{
+"a": [
+"  "
+]
+}
+]
+},
+"yaml": "k:\n- ['  ']\n- a: ['  ']\n"
+},
+{
+"name": "str-3-block",
+"value": {
+"k": "yes"
+},
+"yaml": "{k: 'yes'}\n"
+},
+{
+"name": "str-3-flow",
+"value": {
+"k": [
+"yes",
+"yes"
+]
+},
+"yaml": "k: ['yes', 'yes']\n"
+},
+{
+"name": "str-3-flowmap",
+"value": {
+"k": {
+"a": "yes"
+}
+},
+"yaml": "k: {a: 'yes'}\n"
+},
+{
+"name": "str-3-key",
+"value": {
+"yes": 1
+},
+"yaml": "{'yes': 1}\n"
+},
+{
+"name": "str-3-flowkey",
+"value": {
+"k": {
+"yes": "yes"
+}
+},
+"yaml": "k: {'yes': 'yes'}\n"
+},
+{
+"name": "str-3-seqmap",
+"value": {
+"links": [
+{
+"url": "yes",
+"label": "yes"
+}
+]
+},
+"yaml": "links:\n- {url: 'yes', label: 'yes'}\n"
+},
+{
+"name": "str-3-nested",
+"value": {
+"k": [
+[
+"yes"
+],
+{
+"a": [
+"yes"
+]
+}
+]
+},
+"yaml": "k:\n- ['yes']\n- a: ['yes']\n"
+},
+{
+"name": "str-4-block",
+"value": {
+"k": "Yes"
+},
+"yaml": "{k: 'Yes'}\n"
+},
+{
+"name": "str-4-flow",
+"value": {
+"k": [
+"Yes",
+"Yes"
+]
+},
+"yaml": "k: ['Yes', 'Yes']\n"
+},
+{
+"name": "str-4-flowmap",
+"value": {
+"k": {
+"a": "Yes"
+}
+},
+"yaml": "k: {a: 'Yes'}\n"
+},
+{
+"name": "str-4-key",
+"value": {
+"Yes": 1
+},
+"yaml": "{'Yes': 1}\n"
+},
+{
+"name": "str-4-flowkey",
+"value": {
+"k": {
+"Yes": "Yes"
+}
+},
+"yaml": "k: {'Yes': 'Yes'}\n"
+},
+{
+"name": "str-4-seqmap",
+"value": {
+"links": [
+{
+"url": "Yes",
+"label": "Yes"
+}
+]
+},
+"yaml": "links:\n- {url: 'Yes', label: 'Yes'}\n"
+},
+{
+"name": "str-4-nested",
+"value": {
+"k": [
+[
+"Yes"
+],
+{
+"a": [
+"Yes"
+]
+}
+]
+},
+"yaml": "k:\n- ['Yes']\n- a: ['Yes']\n"
+},
+{
+"name": "str-5-block",
+"value": {
+"k": "YES"
+},
+"yaml": "{k: 'YES'}\n"
+},
+{
+"name": "str-5-flow",
+"value": {
+"k": [
+"YES",
+"YES"
+]
+},
+"yaml": "k: ['YES', 'YES']\n"
+},
+{
+"name": "str-5-flowmap",
+"value": {
+"k": {
+"a": "YES"
+}
+},
+"yaml": "k: {a: 'YES'}\n"
+},
+{
+"name": "str-5-key",
+"value": {
+"YES": 1
+},
+"yaml": "{'YES': 1}\n"
+},
+{
+"name": "str-5-flowkey",
+"value": {
+"k": {
+"YES": "YES"
+}
+},
+"yaml": "k: {'YES': 'YES'}\n"
+},
+{
+"name": "str-5-seqmap",
+"value": {
+"links": [
+{
+"url": "YES",
+"label": "YES"
+}
+]
+},
+"yaml": "links:\n- {url: 'YES', label: 'YES'}\n"
+},
+{
+"name": "str-5-nested",
+"value": {
+"k": [
+[
+"YES"
+],
+{
+"a": [
+"YES"
+]
+}
+]
+},
+"yaml": "k:\n- ['YES']\n- a: ['YES']\n"
+},
+{
+"name": "str-6-block",
+"value": {
+"k": "No"
+},
+"yaml": "{k: 'No'}\n"
+},
+{
+"name": "str-6-flow",
+"value": {
+"k": [
+"No",
+"No"
+]
+},
+"yaml": "k: ['No', 'No']\n"
+},
+{
+"name": "str-6-flowmap",
+"value": {
+"k": {
+"a": "No"
+}
+},
+"yaml": "k: {a: 'No'}\n"
+},
+{
+"name": "str-6-key",
+"value": {
+"No": 1
+},
+"yaml": "{'No': 1}\n"
+},
+{
+"name": "str-6-flowkey",
+"value": {
+"k": {
+"No": "No"
+}
+},
+"yaml": "k: {'No': 'No'}\n"
+},
+{
+"name": "str-6-seqmap",
+"value": {
+"links": [
+{
+"url": "No",
+"label": "No"
+}
+]
+},
+"yaml": "links:\n- {url: 'No', label: 'No'}\n"
+},
+{
+"name": "str-6-nested",
+"value": {
+"k": [
+[
+"No"
+],
+{
+"a": [
+"No"
+]
+}
+]
+},
+"yaml": "k:\n- ['No']\n- a: ['No']\n"
+},
+{
+"name": "str-7-block",
+"value": {
+"k": "no"
+},
+"yaml": "{k: 'no'}\n"
+},
+{
+"name": "str-7-flow",
+"value": {
+"k": [
+"no",
+"no"
+]
+},
+"yaml": "k: ['no', 'no']\n"
+},
+{
+"name": "str-7-flowmap",
+"value": {
+"k": {
+"a": "no"
+}
+},
+"yaml": "k: {a: 'no'}\n"
+},
+{
+"name": "str-7-key",
+"value": {
+"no": 1
+},
+"yaml": "{'no': 1}\n"
+},
+{
+"name": "str-7-flowkey",
+"value": {
+"k": {
+"no": "no"
+}
+},
+"yaml": "k: {'no': 'no'}\n"
+},
+{
+"name": "str-7-seqmap",
+"value": {
+"links": [
+{
+"url": "no",
+"label": "no"
+}
+]
+},
+"yaml": "links:\n- {url: 'no', label: 'no'}\n"
+},
+{
+"name": "str-7-nested",
+"value": {
+"k": [
+[
+"no"
+],
+{
+"a": [
+"no"
+]
+}
+]
+},
+"yaml": "k:\n- ['no']\n- a: ['no']\n"
+},
+{
+"name": "str-8-block",
+"value": {
+"k": "TRUE"
+},
+"yaml": "{k: 'TRUE'}\n"
+},
+{
+"name": "str-8-flow",
+"value": {
+"k": [
+"TRUE",
+"TRUE"
+]
+},
+"yaml": "k: ['TRUE', 'TRUE']\n"
+},
+{
+"name": "str-8-flowmap",
+"value": {
+"k": {
+"a": "TRUE"
+}
+},
+"yaml": "k: {a: 'TRUE'}\n"
+},
+{
+"name": "str-8-key",
+"value": {
+"TRUE": 1
+},
+"yaml": "{'TRUE': 1}\n"
+},
+{
+"name": "str-8-flowkey",
+"value": {
+"k": {
+"TRUE": "TRUE"
+}
+},
+"yaml": "k: {'TRUE': 'TRUE'}\n"
+},
+{
+"name": "str-8-seqmap",
+"value": {
+"links": [
+{
+"url": "TRUE",
+"label": "TRUE"
+}
+]
+},
+"yaml": "links:\n- {url: 'TRUE', label: 'TRUE'}\n"
+},
+{
+"name": "str-8-nested",
+"value": {
+"k": [
+[
+"TRUE"
+],
+{
+"a": [
+"TRUE"
+]
+}
+]
+},
+"yaml": "k:\n- ['TRUE']\n- a: ['TRUE']\n"
+},
+{
+"name": "str-9-block",
+"value": {
+"k": "true"
+},
+"yaml": "{k: 'true'}\n"
+},
+{
+"name": "str-9-flow",
+"value": {
+"k": [
+"true",
+"true"
+]
+},
+"yaml": "k: ['true', 'true']\n"
+},
+{
+"name": "str-9-flowmap",
+"value": {
+"k": {
+"a": "true"
+}
+},
+"yaml": "k: {a: 'true'}\n"
+},
+{
+"name": "str-9-key",
+"value": {
+"true": 1
+},
+"yaml": "{'true': 1}\n"
+},
+{
+"name": "str-9-flowkey",
+"value": {
+"k": {
+"true": "true"
+}
+},
+"yaml": "k: {'true': 'true'}\n"
+},
+{
+"name": "str-9-seqmap",
+"value": {
+"links": [
+{
+"url": "true",
+"label": "true"
+}
+]
+},
+"yaml": "links:\n- {url: 'true', label: 'true'}\n"
+},
+{
+"name": "str-9-nested",
+"value": {
+"k": [
+[
+"true"
+],
+{
+"a": [
+"true"
+]
+}
+]
+},
+"yaml": "k:\n- ['true']\n- a: ['true']\n"
+},
+{
+"name": "str-10-block",
+"value": {
+"k": "False"
+},
+"yaml": "{k: 'False'}\n"
+},
+{
+"name": "str-10-flow",
+"value": {
+"k": [
+"False",
+"False"
+]
+},
+"yaml": "k: ['False', 'False']\n"
+},
+{
+"name": "str-10-flowmap",
+"value": {
+"k": {
+"a": "False"
+}
+},
+"yaml": "k: {a: 'False'}\n"
+},
+{
+"name": "str-10-key",
+"value": {
+"False": 1
+},
+"yaml": "{'False': 1}\n"
+},
+{
+"name": "str-10-flowkey",
+"value": {
+"k": {
+"False": "False"
+}
+},
+"yaml": "k: {'False': 'False'}\n"
+},
+{
+"name": "str-10-seqmap",
+"value": {
+"links": [
+{
+"url": "False",
+"label": "False"
+}
+]
+},
+"yaml": "links:\n- {url: 'False', label: 'False'}\n"
+},
+{
+"name": "str-10-nested",
+"value": {
+"k": [
+[
+"False"
+],
+{
+"a": [
+"False"
+]
+}
+]
+},
+"yaml": "k:\n- ['False']\n- a: ['False']\n"
+},
+{
+"name": "str-11-block",
+"value": {
+"k": "on"
+},
+"yaml": "{k: 'on'}\n"
+},
+{
+"name": "str-11-flow",
+"value": {
+"k": [
+"on",
+"on"
+]
+},
+"yaml": "k: ['on', 'on']\n"
+},
+{
+"name": "str-11-flowmap",
+"value": {
+"k": {
+"a": "on"
+}
+},
+"yaml": "k: {a: 'on'}\n"
+},
+{
+"name": "str-11-key",
+"value": {
+"on": 1
+},
+"yaml": "{'on': 1}\n"
+},
+{
+"name": "str-11-flowkey",
+"value": {
+"k": {
+"on": "on"
+}
+},
+"yaml": "k: {'on': 'on'}\n"
+},
+{
+"name": "str-11-seqmap",
+"value": {
+"links": [
+{
+"url": "on",
+"label": "on"
+}
+]
+},
+"yaml": "links:\n- {url: 'on', label: 'on'}\n"
+},
+{
+"name": "str-11-nested",
+"value": {
+"k": [
+[
+"on"
+],
+{
+"a": [
+"on"
+]
+}
+]
+},
+"yaml": "k:\n- ['on']\n- a: ['on']\n"
+},
+{
+"name": "str-12-block",
+"value": {
+"k": "On"
+},
+"yaml": "{k: 'On'}\n"
+},
+{
+"name": "str-12-flow",
+"value": {
+"k": [
+"On",
+"On"
+]
+},
+"yaml": "k: ['On', 'On']\n"
+},
+{
+"name": "str-12-flowmap",
+"value": {
+"k": {
+"a": "On"
+}
+},
+"yaml": "k: {a: 'On'}\n"
+},
+{
+"name": "str-12-key",
+"value": {
+"On": 1
+},
+"yaml": "{'On': 1}\n"
+},
+{
+"name": "str-12-flowkey",
+"value": {
+"k": {
+"On": "On"
+}
+},
+"yaml": "k: {'On': 'On'}\n"
+},
+{
+"name": "str-12-seqmap",
+"value": {
+"links": [
+{
+"url": "On",
+"label": "On"
+}
+]
+},
+"yaml": "links:\n- {url: 'On', label: 'On'}\n"
+},
+{
+"name": "str-12-nested",
+"value": {
+"k": [
+[
+"On"
+],
+{
+"a": [
+"On"
+]
+}
+]
+},
+"yaml": "k:\n- ['On']\n- a: ['On']\n"
+},
+{
+"name": "str-13-block",
+"value": {
+"k": "off"
+},
+"yaml": "{k: 'off'}\n"
+},
+{
+"name": "str-13-flow",
+"value": {
+"k": [
+"off",
+"off"
+]
+},
+"yaml": "k: ['off', 'off']\n"
+},
+{
+"name": "str-13-flowmap",
+"value": {
+"k": {
+"a": "off"
+}
+},
+"yaml": "k: {a: 'off'}\n"
+},
+{
+"name": "str-13-key",
+"value": {
+"off": 1
+},
+"yaml": "{'off': 1}\n"
+},
+{
+"name": "str-13-flowkey",
+"value": {
+"k": {
+"off": "off"
+}
+},
+"yaml": "k: {'off': 'off'}\n"
+},
+{
+"name": "str-13-seqmap",
+"value": {
+"links": [
+{
+"url": "off",
+"label": "off"
+}
+]
+},
+"yaml": "links:\n- {url: 'off', label: 'off'}\n"
+},
+{
+"name": "str-13-nested",
+"value": {
+"k": [
+[
+"off"
+],
+{
+"a": [
+"off"
+]
+}
+]
+},
+"yaml": "k:\n- ['off']\n- a: ['off']\n"
+},
+{
+"name": "str-14-block",
+"value": {
+"k": "OFF"
+},
+"yaml": "{k: 'OFF'}\n"
+},
+{
+"name": "str-14-flow",
+"value": {
+"k": [
+"OFF",
+"OFF"
+]
+},
+"yaml": "k: ['OFF', 'OFF']\n"
+},
+{
+"name": "str-14-flowmap",
+"value": {
+"k": {
+"a": "OFF"
+}
+},
+"yaml": "k: {a: 'OFF'}\n"
+},
+{
+"name": "str-14-key",
+"value": {
+"OFF": 1
+},
+"yaml": "{'OFF': 1}\n"
+},
+{
+"name": "str-14-flowkey",
+"value": {
+"k": {
+"OFF": "OFF"
+}
+},
+"yaml": "k: {'OFF': 'OFF'}\n"
+},
+{
+"name": "str-14-seqmap",
+"value": {
+"links": [
+{
+"url": "OFF",
+"label": "OFF"
+}
+]
+},
+"yaml": "links:\n- {url: 'OFF', label: 'OFF'}\n"
+},
+{
+"name": "str-14-nested",
+"value": {
+"k": [
+[
+"OFF"
+],
+{
+"a": [
+"OFF"
+]
+}
+]
+},
+"yaml": "k:\n- ['OFF']\n- a: ['OFF']\n"
+},
+{
+"name": "str-15-block",
+"value": {
+"k": "y"
+},
+"yaml": "{k: y}\n"
+},
+{
+"name": "str-15-flow",
+"value": {
+"k": [
+"y",
+"y"
+]
+},
+"yaml": "k: [y, y]\n"
+},
+{
+"name": "str-15-flowmap",
+"value": {
+"k": {
+"a": "y"
+}
+},
+"yaml": "k: {a: y}\n"
+},
+{
+"name": "str-15-key",
+"value": {
+"y": 1
+},
+"yaml": "{y: 1}\n"
+},
+{
+"name": "str-15-flowkey",
+"value": {
+"k": {
+"y": "y"
+}
+},
+"yaml": "k: {y: y}\n"
+},
+{
+"name": "str-15-seqmap",
+"value": {
+"links": [
+{
+"url": "y",
+"label": "y"
+}
+]
+},
+"yaml": "links:\n- {url: y, label: y}\n"
+},
+{
+"name": "str-15-nested",
+"value": {
+"k": [
+[
+"y"
+],
+{
+"a": [
+"y"
+]
+}
+]
+},
+"yaml": "k:\n- [y]\n- a: [y]\n"
+},
+{
+"name": "str-16-block",
+"value": {
+"k": "Y"
+},
+"yaml": "{k: Y}\n"
+},
+{
+"name": "str-16-flow",
+"value": {
+"k": [
+"Y",
+"Y"
+]
+},
+"yaml": "k: [Y, Y]\n"
+},
+{
+"name": "str-16-flowmap",
+"value": {
+"k": {
+"a": "Y"
+}
+},
+"yaml": "k: {a: Y}\n"
+},
+{
+"name": "str-16-key",
+"value": {
+"Y": 1
+},
+"yaml": "{Y: 1}\n"
+},
+{
+"name": "str-16-flowkey",
+"value": {
+"k": {
+"Y": "Y"
+}
+},
+"yaml": "k: {Y: Y}\n"
+},
+{
+"name": "str-16-seqmap",
+"value": {
+"links": [
+{
+"url": "Y",
+"label": "Y"
+}
+]
+},
+"yaml": "links:\n- {url: Y, label: Y}\n"
+},
+{
+"name": "str-16-nested",
+"value": {
+"k": [
+[
+"Y"
+],
+{
+"a": [
+"Y"
+]
+}
+]
+},
+"yaml": "k:\n- [Y]\n- a: [Y]\n"
+},
+{
+"name": "str-17-block",
+"value": {
+"k": "n"
+},
+"yaml": "{k: n}\n"
+},
+{
+"name": "str-17-flow",
+"value": {
+"k": [
+"n",
+"n"
+]
+},
+"yaml": "k: [n, n]\n"
+},
+{
+"name": "str-17-flowmap",
+"value": {
+"k": {
+"a": "n"
+}
+},
+"yaml": "k: {a: n}\n"
+},
+{
+"name": "str-17-key",
+"value": {
+"n": 1
+},
+"yaml": "{n: 1}\n"
+},
+{
+"name": "str-17-flowkey",
+"value": {
+"k": {
+"n": "n"
+}
+},
+"yaml": "k: {n: n}\n"
+},
+{
+"name": "str-17-seqmap",
+"value": {
+"links": [
+{
+"url": "n",
+"label": "n"
+}
+]
+},
+"yaml": "links:\n- {url: n, label: n}\n"
+},
+{
+"name": "str-17-nested",
+"value": {
+"k": [
+[
+"n"
+],
+{
+"a": [
+"n"
+]
+}
+]
+},
+"yaml": "k:\n- [n]\n- a: [n]\n"
+},
+{
+"name": "str-18-block",
+"value": {
+"k": "N"
+},
+"yaml": "{k: N}\n"
+},
+{
+"name": "str-18-flow",
+"value": {
+"k": [
+"N",
+"N"
+]
+},
+"yaml": "k: [N, N]\n"
+},
+{
+"name": "str-18-flowmap",
+"value": {
+"k": {
+"a": "N"
+}
+},
+"yaml": "k: {a: N}\n"
+},
+{
+"name": "str-18-key",
+"value": {
+"N": 1
+},
+"yaml": "{N: 1}\n"
+},
+{
+"name": "str-18-flowkey",
+"value": {
+"k": {
+"N": "N"
+}
+},
+"yaml": "k: {N: N}\n"
+},
+{
+"name": "str-18-seqmap",
+"value": {
+"links": [
+{
+"url": "N",
+"label": "N"
+}
+]
+},
+"yaml": "links:\n- {url: N, label: N}\n"
+},
+{
+"name": "str-18-nested",
+"value": {
+"k": [
+[
+"N"
+],
+{
+"a": [
+"N"
+]
+}
+]
+},
+"yaml": "k:\n- [N]\n- a: [N]\n"
+},
+{
+"name": "str-19-block",
+"value": {
+"k": "null"
+},
+"yaml": "{k: 'null'}\n"
+},
+{
+"name": "str-19-flow",
+"value": {
+"k": [
+"null",
+"null"
+]
+},
+"yaml": "k: ['null', 'null']\n"
+},
+{
+"name": "str-19-flowmap",
+"value": {
+"k": {
+"a": "null"
+}
+},
+"yaml": "k: {a: 'null'}\n"
+},
+{
+"name": "str-19-key",
+"value": {
+"null": 1
+},
+"yaml": "{'null': 1}\n"
+},
+{
+"name": "str-19-flowkey",
+"value": {
+"k": {
+"null": "null"
+}
+},
+"yaml": "k: {'null': 'null'}\n"
+},
+{
+"name": "str-19-seqmap",
+"value": {
+"links": [
+{
+"url": "null",
+"label": "null"
+}
+]
+},
+"yaml": "links:\n- {url: 'null', label: 'null'}\n"
+},
+{
+"name": "str-19-nested",
+"value": {
+"k": [
+[
+"null"
+],
+{
+"a": [
+"null"
+]
+}
+]
+},
+"yaml": "k:\n- ['null']\n- a: ['null']\n"
+},
+{
+"name": "str-20-block",
+"value": {
+"k": "Null"
+},
+"yaml": "{k: 'Null'}\n"
+},
+{
+"name": "str-20-flow",
+"value": {
+"k": [
+"Null",
+"Null"
+]
+},
+"yaml": "k: ['Null', 'Null']\n"
+},
+{
+"name": "str-20-flowmap",
+"value": {
+"k": {
+"a": "Null"
+}
+},
+"yaml": "k: {a: 'Null'}\n"
+},
+{
+"name": "str-20-key",
+"value": {
+"Null": 1
+},
+"yaml": "{'Null': 1}\n"
+},
+{
+"name": "str-20-flowkey",
+"value": {
+"k": {
+"Null": "Null"
+}
+},
+"yaml": "k: {'Null': 'Null'}\n"
+},
+{
+"name": "str-20-seqmap",
+"value": {
+"links": [
+{
+"url": "Null",
+"label": "Null"
+}
+]
+},
+"yaml": "links:\n- {url: 'Null', label: 'Null'}\n"
+},
+{
+"name": "str-20-nested",
+"value": {
+"k": [
+[
+"Null"
+],
+{
+"a": [
+"Null"
+]
+}
+]
+},
+"yaml": "k:\n- ['Null']\n- a: ['Null']\n"
+},
+{
+"name": "str-21-block",
+"value": {
+"k": "NULL"
+},
+"yaml": "{k: 'NULL'}\n"
+},
+{
+"name": "str-21-flow",
+"value": {
+"k": [
+"NULL",
+"NULL"
+]
+},
+"yaml": "k: ['NULL', 'NULL']\n"
+},
+{
+"name": "str-21-flowmap",
+"value": {
+"k": {
+"a": "NULL"
+}
+},
+"yaml": "k: {a: 'NULL'}\n"
+},
+{
+"name": "str-21-key",
+"value": {
+"NULL": 1
+},
+"yaml": "{'NULL': 1}\n"
+},
+{
+"name": "str-21-flowkey",
+"value": {
+"k": {
+"NULL": "NULL"
+}
+},
+"yaml": "k: {'NULL': 'NULL'}\n"
+},
+{
+"name": "str-21-seqmap",
+"value": {
+"links": [
+{
+"url": "NULL",
+"label": "NULL"
+}
+]
+},
+"yaml": "links:\n- {url: 'NULL', label: 'NULL'}\n"
+},
+{
+"name": "str-21-nested",
+"value": {
+"k": [
+[
+"NULL"
+],
+{
+"a": [
+"NULL"
+]
+}
+]
+},
+"yaml": "k:\n- ['NULL']\n- a: ['NULL']\n"
+},
+{
+"name": "str-22-block",
+"value": {
+"k": "~"
+},
+"yaml": "{k: '~'}\n"
+},
+{
+"name": "str-22-flow",
+"value": {
+"k": [
+"~",
+"~"
+]
+},
+"yaml": "k: ['~', '~']\n"
+},
+{
+"name": "str-22-flowmap",
+"value": {
+"k": {
+"a": "~"
+}
+},
+"yaml": "k: {a: '~'}\n"
+},
+{
+"name": "str-22-key",
+"value": {
+"~": 1
+},
+"yaml": "{'~': 1}\n"
+},
+{
+"name": "str-22-flowkey",
+"value": {
+"k": {
+"~": "~"
+}
+},
+"yaml": "k: {'~': '~'}\n"
+},
+{
+"name": "str-22-seqmap",
+"value": {
+"links": [
+{
+"url": "~",
+"label": "~"
+}
+]
+},
+"yaml": "links:\n- {url: '~', label: '~'}\n"
+},
+{
+"name": "str-22-nested",
+"value": {
+"k": [
+[
+"~"
+],
+{
+"a": [
+"~"
+]
+}
+]
+},
+"yaml": "k:\n- ['~']\n- a: ['~']\n"
+},
+{
+"name": "str-23-block",
+"value": {
+"k": "~a"
+},
+"yaml": "{k: ~a}\n"
+},
+{
+"name": "str-23-flow",
+"value": {
+"k": [
+"~a",
+"~a"
+]
+},
+"yaml": "k: [~a, ~a]\n"
+},
+{
+"name": "str-23-flowmap",
+"value": {
+"k": {
+"a": "~a"
+}
+},
+"yaml": "k: {a: ~a}\n"
+},
+{
+"name": "str-23-key",
+"value": {
+"~a": 1
+},
+"yaml": "{~a: 1}\n"
+},
+{
+"name": "str-23-flowkey",
+"value": {
+"k": {
+"~a": "~a"
+}
+},
+"yaml": "k: {~a: ~a}\n"
+},
+{
+"name": "str-23-seqmap",
+"value": {
+"links": [
+{
+"url": "~a",
+"label": "~a"
+}
+]
+},
+"yaml": "links:\n- {url: ~a, label: ~a}\n"
+},
+{
+"name": "str-23-nested",
+"value": {
+"k": [
+[
+"~a"
+],
+{
+"a": [
+"~a"
+]
+}
+]
+},
+"yaml": "k:\n- [~a]\n- a: [~a]\n"
+},
+{
+"name": "str-24-block",
+"value": {
+"k": "123"
+},
+"yaml": "{k: '123'}\n"
+},
+{
+"name": "str-24-flow",
+"value": {
+"k": [
+"123",
+"123"
+]
+},
+"yaml": "k: ['123', '123']\n"
+},
+{
+"name": "str-24-flowmap",
+"value": {
+"k": {
+"a": "123"
+}
+},
+"yaml": "k: {a: '123'}\n"
+},
+{
+"name": "str-24-key",
+"value": {
+"123": 1
+},
+"yaml": "{'123': 1}\n"
+},
+{
+"name": "str-24-flowkey",
+"value": {
+"k": {
+"123": "123"
+}
+},
+"yaml": "k: {'123': '123'}\n"
+},
+{
+"name": "str-24-seqmap",
+"value": {
+"links": [
+{
+"url": "123",
+"label": "123"
+}
+]
+},
+"yaml": "links:\n- {url: '123', label: '123'}\n"
+},
+{
+"name": "str-24-nested",
+"value": {
+"k": [
+[
+"123"
+],
+{
+"a": [
+"123"
+]
+}
+]
+},
+"yaml": "k:\n- ['123']\n- a: ['123']\n"
+},
+{
+"name": "str-25-block",
+"value": {
+"k": "-5"
+},
+"yaml": "{k: '-5'}\n"
+},
+{
+"name": "str-25-flow",
+"value": {
+"k": [
+"-5",
+"-5"
+]
+},
+"yaml": "k: ['-5', '-5']\n"
+},
+{
+"name": "str-25-flowmap",
+"value": {
+"k": {
+"a": "-5"
+}
+},
+"yaml": "k: {a: '-5'}\n"
+},
+{
+"name": "str-25-key",
+"value": {
+"-5": 1
+},
+"yaml": "{'-5': 1}\n"
+},
+{
+"name": "str-25-flowkey",
+"value": {
+"k": {
+"-5": "-5"
+}
+},
+"yaml": "k: {'-5': '-5'}\n"
+},
+{
+"name": "str-25-seqmap",
+"value": {
+"links": [
+{
+"url": "-5",
+"label": "-5"
+}
+]
+},
+"yaml": "links:\n- {url: '-5', label: '-5'}\n"
+},
+{
+"name": "str-25-nested",
+"value": {
+"k": [
+[
+"-5"
+],
+{
+"a": [
+"-5"
+]
+}
+]
+},
+"yaml": "k:\n- ['-5']\n- a: ['-5']\n"
+},
+{
+"name": "str-26-block",
+"value": {
+"k": "+1"
+},
+"yaml": "{k: '+1'}\n"
+},
+{
+"name": "str-26-flow",
+"value": {
+"k": [
+"+1",
+"+1"
+]
+},
+"yaml": "k: ['+1', '+1']\n"
+},
+{
+"name": "str-26-flowmap",
+"value": {
+"k": {
+"a": "+1"
+}
+},
+"yaml": "k: {a: '+1'}\n"
+},
+{
+"name": "str-26-key",
+"value": {
+"+1": 1
+},
+"yaml": "{'+1': 1}\n"
+},
+{
+"name": "str-26-flowkey",
+"value": {
+"k": {
+"+1": "+1"
+}
+},
+"yaml": "k: {'+1': '+1'}\n"
+},
+{
+"name": "str-26-seqmap",
+"value": {
+"links": [
+{
+"url": "+1",
+"label": "+1"
+}
+]
+},
+"yaml": "links:\n- {url: '+1', label: '+1'}\n"
+},
+{
+"name": "str-26-nested",
+"value": {
+"k": [
+[
+"+1"
+],
+{
+"a": [
+"+1"
+]
+}
+]
+},
+"yaml": "k:\n- ['+1']\n- a: ['+1']\n"
+},
+{
+"name": "str-27-block",
+"value": {
+"k": "0"
+},
+"yaml": "{k: '0'}\n"
+},
+{
+"name": "str-27-flow",
+"value": {
+"k": [
+"0",
+"0"
+]
+},
+"yaml": "k: ['0', '0']\n"
+},
+{
+"name": "str-27-flowmap",
+"value": {
+"k": {
+"a": "0"
+}
+},
+"yaml": "k: {a: '0'}\n"
+},
+{
+"name": "str-27-key",
+"value": {
+"0": 1
+},
+"yaml": "{'0': 1}\n"
+},
+{
+"name": "str-27-flowkey",
+"value": {
+"k": {
+"0": "0"
+}
+},
+"yaml": "k: {'0': '0'}\n"
+},
+{
+"name": "str-27-seqmap",
+"value": {
+"links": [
+{
+"url": "0",
+"label": "0"
+}
+]
+},
+"yaml": "links:\n- {url: '0', label: '0'}\n"
+},
+{
+"name": "str-27-nested",
+"value": {
+"k": [
+[
+"0"
+],
+{
+"a": [
+"0"
+]
+}
+]
+},
+"yaml": "k:\n- ['0']\n- a: ['0']\n"
+},
+{
+"name": "str-28-block",
+"value": {
+"k": "-0"
+},
+"yaml": "{k: '-0'}\n"
+},
+{
+"name": "str-28-flow",
+"value": {
+"k": [
+"-0",
+"-0"
+]
+},
+"yaml": "k: ['-0', '-0']\n"
+},
+{
+"name": "str-28-flowmap",
+"value": {
+"k": {
+"a": "-0"
+}
+},
+"yaml": "k: {a: '-0'}\n"
+},
+{
+"name": "str-28-key",
+"value": {
+"-0": 1
+},
+"yaml": "{'-0': 1}\n"
+},
+{
+"name": "str-28-flowkey",
+"value": {
+"k": {
+"-0": "-0"
+}
+},
+"yaml": "k: {'-0': '-0'}\n"
+},
+{
+"name": "str-28-seqmap",
+"value": {
+"links": [
+{
+"url": "-0",
+"label": "-0"
+}
+]
+},
+"yaml": "links:\n- {url: '-0', label: '-0'}\n"
+},
+{
+"name": "str-28-nested",
+"value": {
+"k": [
+[
+"-0"
+],
+{
+"a": [
+"-0"
+]
+}
+]
+},
+"yaml": "k:\n- ['-0']\n- a: ['-0']\n"
+},
+{
+"name": "str-29-block",
+"value": {
+"k": "0x1F"
+},
+"yaml": "{k: '0x1F'}\n"
+},
+{
+"name": "str-29-flow",
+"value": {
+"k": [
+"0x1F",
+"0x1F"
+]
+},
+"yaml": "k: ['0x1F', '0x1F']\n"
+},
+{
+"name": "str-29-flowmap",
+"value": {
+"k": {
+"a": "0x1F"
+}
+},
+"yaml": "k: {a: '0x1F'}\n"
+},
+{
+"name": "str-29-key",
+"value": {
+"0x1F": 1
+},
+"yaml": "{'0x1F': 1}\n"
+},
+{
+"name": "str-29-flowkey",
+"value": {
+"k": {
+"0x1F": "0x1F"
+}
+},
+"yaml": "k: {'0x1F': '0x1F'}\n"
+},
+{
+"name": "str-29-seqmap",
+"value": {
+"links": [
+{
+"url": "0x1F",
+"label": "0x1F"
+}
+]
+},
+"yaml": "links:\n- {url: '0x1F', label: '0x1F'}\n"
+},
+{
+"name": "str-29-nested",
+"value": {
+"k": [
+[
+"0x1F"
+],
+{
+"a": [
+"0x1F"
+]
+}
+]
+},
+"yaml": "k:\n- ['0x1F']\n- a: ['0x1F']\n"
+},
+{
+"name": "str-30-block",
+"value": {
+"k": "0b101"
+},
+"yaml": "{k: '0b101'}\n"
+},
+{
+"name": "str-30-flow",
+"value": {
+"k": [
+"0b101",
+"0b101"
+]
+},
+"yaml": "k: ['0b101', '0b101']\n"
+},
+{
+"name": "str-30-flowmap",
+"value": {
+"k": {
+"a": "0b101"
+}
+},
+"yaml": "k: {a: '0b101'}\n"
+},
+{
+"name": "str-30-key",
+"value": {
+"0b101": 1
+},
+"yaml": "{'0b101': 1}\n"
+},
+{
+"name": "str-30-flowkey",
+"value": {
+"k": {
+"0b101": "0b101"
+}
+},
+"yaml": "k: {'0b101': '0b101'}\n"
+},
+{
+"name": "str-30-seqmap",
+"value": {
+"links": [
+{
+"url": "0b101",
+"label": "0b101"
+}
+]
+},
+"yaml": "links:\n- {url: '0b101', label: '0b101'}\n"
+},
+{
+"name": "str-30-nested",
+"value": {
+"k": [
+[
+"0b101"
+],
+{
+"a": [
+"0b101"
+]
+}
+]
+},
+"yaml": "k:\n- ['0b101']\n- a: ['0b101']\n"
+},
+{
+"name": "str-31-block",
+"value": {
+"k": "1_000"
+},
+"yaml": "{k: '1_000'}\n"
+},
+{
+"name": "str-31-flow",
+"value": {
+"k": [
+"1_000",
+"1_000"
+]
+},
+"yaml": "k: ['1_000', '1_000']\n"
+},
+{
+"name": "str-31-flowmap",
+"value": {
+"k": {
+"a": "1_000"
+}
+},
+"yaml": "k: {a: '1_000'}\n"
+},
+{
+"name": "str-31-key",
+"value": {
+"1_000": 1
+},
+"yaml": "{'1_000': 1}\n"
+},
+{
+"name": "str-31-flowkey",
+"value": {
+"k": {
+"1_000": "1_000"
+}
+},
+"yaml": "k: {'1_000': '1_000'}\n"
+},
+{
+"name": "str-31-seqmap",
+"value": {
+"links": [
+{
+"url": "1_000",
+"label": "1_000"
+}
+]
+},
+"yaml": "links:\n- {url: '1_000', label: '1_000'}\n"
+},
+{
+"name": "str-31-nested",
+"value": {
+"k": [
+[
+"1_000"
+],
+{
+"a": [
+"1_000"
+]
+}
+]
+},
+"yaml": "k:\n- ['1_000']\n- a: ['1_000']\n"
+},
+{
+"name": "str-32-block",
+"value": {
+"k": "0o7"
+},
+"yaml": "{k: 0o7}\n"
+},
+{
+"name": "str-32-flow",
+"value": {
+"k": [
+"0o7",
+"0o7"
+]
+},
+"yaml": "k: [0o7, 0o7]\n"
+},
+{
+"name": "str-32-flowmap",
+"value": {
+"k": {
+"a": "0o7"
+}
+},
+"yaml": "k: {a: 0o7}\n"
+},
+{
+"name": "str-32-key",
+"value": {
+"0o7": 1
+},
+"yaml": "{0o7: 1}\n"
+},
+{
+"name": "str-32-flowkey",
+"value": {
+"k": {
+"0o7": "0o7"
+}
+},
+"yaml": "k: {0o7: 0o7}\n"
+},
+{
+"name": "str-32-seqmap",
+"value": {
+"links": [
+{
+"url": "0o7",
+"label": "0o7"
+}
+]
+},
+"yaml": "links:\n- {url: 0o7, label: 0o7}\n"
+},
+{
+"name": "str-32-nested",
+"value": {
+"k": [
+[
+"0o7"
+],
+{
+"a": [
+"0o7"
+]
+}
+]
+},
+"yaml": "k:\n- [0o7]\n- a: [0o7]\n"
+},
+{
+"name": "str-33-block",
+"value": {
+"k": "017"
+},
+"yaml": "{k: '017'}\n"
+},
+{
+"name": "str-33-flow",
+"value": {
+"k": [
+"017",
+"017"
+]
+},
+"yaml": "k: ['017', '017']\n"
+},
+{
+"name": "str-33-flowmap",
+"value": {
+"k": {
+"a": "017"
+}
+},
+"yaml": "k: {a: '017'}\n"
+},
+{
+"name": "str-33-key",
+"value": {
+"017": 1
+},
+"yaml": "{'017': 1}\n"
+},
+{
+"name": "str-33-flowkey",
+"value": {
+"k": {
+"017": "017"
+}
+},
+"yaml": "k: {'017': '017'}\n"
+},
+{
+"name": "str-33-seqmap",
+"value": {
+"links": [
+{
+"url": "017",
+"label": "017"
+}
+]
+},
+"yaml": "links:\n- {url: '017', label: '017'}\n"
+},
+{
+"name": "str-33-nested",
+"value": {
+"k": [
+[
+"017"
+],
+{
+"a": [
+"017"
+]
+}
+]
+},
+"yaml": "k:\n- ['017']\n- a: ['017']\n"
+},
+{
+"name": "str-34-block",
+"value": {
+"k": "08"
+},
+"yaml": "{k: 08}\n"
+},
+{
+"name": "str-34-flow",
+"value": {
+"k": [
+"08",
+"08"
+]
+},
+"yaml": "k: [08, 08]\n"
+},
+{
+"name": "str-34-flowmap",
+"value": {
+"k": {
+"a": "08"
+}
+},
+"yaml": "k: {a: 08}\n"
+},
+{
+"name": "str-34-key",
+"value": {
+"08": 1
+},
+"yaml": "{08: 1}\n"
+},
+{
+"name": "str-34-flowkey",
+"value": {
+"k": {
+"08": "08"
+}
+},
+"yaml": "k: {08: 08}\n"
+},
+{
+"name": "str-34-seqmap",
+"value": {
+"links": [
+{
+"url": "08",
+"label": "08"
+}
+]
+},
+"yaml": "links:\n- {url: 08, label: 08}\n"
+},
+{
+"name": "str-34-nested",
+"value": {
+"k": [
+[
+"08"
+],
+{
+"a": [
+"08"
+]
+}
+]
+},
+"yaml": "k:\n- [08]\n- a: [08]\n"
+},
+{
+"name": "str-35-block",
+"value": {
+"k": "1.5"
+},
+"yaml": "{k: '1.5'}\n"
+},
+{
+"name": "str-35-flow",
+"value": {
+"k": [
+"1.5",
+"1.5"
+]
+},
+"yaml": "k: ['1.5', '1.5']\n"
+},
+{
+"name": "str-35-flowmap",
+"value": {
+"k": {
+"a": "1.5"
+}
+},
+"yaml": "k: {a: '1.5'}\n"
+},
+{
+"name": "str-35-key",
+"value": {
+"1.5": 1
+},
+"yaml": "{'1.5': 1}\n"
+},
+{
+"name": "str-35-flowkey",
+"value": {
+"k": {
+"1.5": "1.5"
+}
+},
+"yaml": "k: {'1.5': '1.5'}\n"
+},
+{
+"name": "str-35-seqmap",
+"value": {
+"links": [
+{
+"url": "1.5",
+"label": "1.5"
+}
+]
+},
+"yaml": "links:\n- {url: '1.5', label: '1.5'}\n"
+},
+{
+"name": "str-35-nested",
+"value": {
+"k": [
+[
+"1.5"
+],
+{
+"a": [
+"1.5"
+]
+}
+]
+},
+"yaml": "k:\n- ['1.5']\n- a: ['1.5']\n"
+},
+{
+"name": "str-36-block",
+"value": {
+"k": ".5"
+},
+"yaml": "{k: '.5'}\n"
+},
+{
+"name": "str-36-flow",
+"value": {
+"k": [
+".5",
+".5"
+]
+},
+"yaml": "k: ['.5', '.5']\n"
+},
+{
+"name": "str-36-flowmap",
+"value": {
+"k": {
+"a": ".5"
+}
+},
+"yaml": "k: {a: '.5'}\n"
+},
+{
+"name": "str-36-key",
+"value": {
+".5": 1
+},
+"yaml": "{'.5': 1}\n"
+},
+{
+"name": "str-36-flowkey",
+"value": {
+"k": {
+".5": ".5"
+}
+},
+"yaml": "k: {'.5': '.5'}\n"
+},
+{
+"name": "str-36-seqmap",
+"value": {
+"links": [
+{
+"url": ".5",
+"label": ".5"
+}
+]
+},
+"yaml": "links:\n- {url: '.5', label: '.5'}\n"
+},
+{
+"name": "str-36-nested",
+"value": {
+"k": [
+[
+".5"
+],
+{
+"a": [
+".5"
+]
+}
+]
+},
+"yaml": "k:\n- ['.5']\n- a: ['.5']\n"
+},
+{
+"name": "str-37-block",
+"value": {
+"k": "1."
+},
+"yaml": "{k: '1.'}\n"
+},
+{
+"name": "str-37-flow",
+"value": {
+"k": [
+"1.",
+"1."
+]
+},
+"yaml": "k: ['1.', '1.']\n"
+},
+{
+"name": "str-37-flowmap",
+"value": {
+"k": {
+"a": "1."
+}
+},
+"yaml": "k: {a: '1.'}\n"
+},
+{
+"name": "str-37-key",
+"value": {
+"1.": 1
+},
+"yaml": "{'1.': 1}\n"
+},
+{
+"name": "str-37-flowkey",
+"value": {
+"k": {
+"1.": "1."
+}
+},
+"yaml": "k: {'1.': '1.'}\n"
+},
+{
+"name": "str-37-seqmap",
+"value": {
+"links": [
+{
+"url": "1.",
+"label": "1."
+}
+]
+},
+"yaml": "links:\n- {url: '1.', label: '1.'}\n"
+},
+{
+"name": "str-37-nested",
+"value": {
+"k": [
+[
+"1."
+],
+{
+"a": [
+"1."
+]
+}
+]
+},
+"yaml": "k:\n- ['1.']\n- a: ['1.']\n"
+},
+{
+"name": "str-38-block",
+"value": {
+"k": "1e3"
+},
+"yaml": "{k: 1e3}\n"
+},
+{
+"name": "str-38-flow",
+"value": {
+"k": [
+"1e3",
+"1e3"
+]
+},
+"yaml": "k: [1e3, 1e3]\n"
+},
+{
+"name": "str-38-flowmap",
+"value": {
+"k": {
+"a": "1e3"
+}
+},
+"yaml": "k: {a: 1e3}\n"
+},
+{
+"name": "str-38-key",
+"value": {
+"1e3": 1
+},
+"yaml": "{1e3: 1}\n"
+},
+{
+"name": "str-38-flowkey",
+"value": {
+"k": {
+"1e3": "1e3"
+}
+},
+"yaml": "k: {1e3: 1e3}\n"
+},
+{
+"name": "str-38-seqmap",
+"value": {
+"links": [
+{
+"url": "1e3",
+"label": "1e3"
+}
+]
+},
+"yaml": "links:\n- {url: 1e3, label: 1e3}\n"
+},
+{
+"name": "str-38-nested",
+"value": {
+"k": [
+[
+"1e3"
+],
+{
+"a": [
+"1e3"
+]
+}
+]
+},
+"yaml": "k:\n- [1e3]\n- a: [1e3]\n"
+},
+{
+"name": "str-39-block",
+"value": {
+"k": "1e+3"
+},
+"yaml": "{k: 1e+3}\n"
+},
+{
+"name": "str-39-flow",
+"value": {
+"k": [
+"1e+3",
+"1e+3"
+]
+},
+"yaml": "k: [1e+3, 1e+3]\n"
+},
+{
+"name": "str-39-flowmap",
+"value": {
+"k": {
+"a": "1e+3"
+}
+},
+"yaml": "k: {a: 1e+3}\n"
+},
+{
+"name": "str-39-key",
+"value": {
+"1e+3": 1
+},
+"yaml": "{1e+3: 1}\n"
+},
+{
+"name": "str-39-flowkey",
+"value": {
+"k": {
+"1e+3": "1e+3"
+}
+},
+"yaml": "k: {1e+3: 1e+3}\n"
+},
+{
+"name": "str-39-seqmap",
+"value": {
+"links": [
+{
+"url": "1e+3",
+"label": "1e+3"
+}
+]
+},
+"yaml": "links:\n- {url: 1e+3, label: 1e+3}\n"
+},
+{
+"name": "str-39-nested",
+"value": {
+"k": [
+[
+"1e+3"
+],
+{
+"a": [
+"1e+3"
+]
+}
+]
+},
+"yaml": "k:\n- [1e+3]\n- a: [1e+3]\n"
+},
+{
+"name": "str-40-block",
+"value": {
+"k": "1.0e+3"
+},
+"yaml": "{k: '1.0e+3'}\n"
+},
+{
+"name": "str-40-flow",
+"value": {
+"k": [
+"1.0e+3",
+"1.0e+3"
+]
+},
+"yaml": "k: ['1.0e+3', '1.0e+3']\n"
+},
+{
+"name": "str-40-flowmap",
+"value": {
+"k": {
+"a": "1.0e+3"
+}
+},
+"yaml": "k: {a: '1.0e+3'}\n"
+},
+{
+"name": "str-40-key",
+"value": {
+"1.0e+3": 1
+},
+"yaml": "{'1.0e+3': 1}\n"
+},
+{
+"name": "str-40-flowkey",
+"value": {
+"k": {
+"1.0e+3": "1.0e+3"
+}
+},
+"yaml": "k: {'1.0e+3': '1.0e+3'}\n"
+},
+{
+"name": "str-40-seqmap",
+"value": {
+"links": [
+{
+"url": "1.0e+3",
+"label": "1.0e+3"
+}
+]
+},
+"yaml": "links:\n- {url: '1.0e+3', label: '1.0e+3'}\n"
+},
+{
+"name": "str-40-nested",
+"value": {
+"k": [
+[
+"1.0e+3"
+],
+{
+"a": [
+"1.0e+3"
+]
+}
+]
+},
+"yaml": "k:\n- ['1.0e+3']\n- a: ['1.0e+3']\n"
+},
+{
+"name": "str-41-block",
+"value": {
+"k": "-.inf"
+},
+"yaml": "{k: '-.inf'}\n"
+},
+{
+"name": "str-41-flow",
+"value": {
+"k": [
+"-.inf",
+"-.inf"
+]
+},
+"yaml": "k: ['-.inf', '-.inf']\n"
+},
+{
+"name": "str-41-flowmap",
+"value": {
+"k": {
+"a": "-.inf"
+}
+},
+"yaml": "k: {a: '-.inf'}\n"
+},
+{
+"name": "str-41-key",
+"value": {
+"-.inf": 1
+},
+"yaml": "{'-.inf': 1}\n"
+},
+{
+"name": "str-41-flowkey",
+"value": {
+"k": {
+"-.inf": "-.inf"
+}
+},
+"yaml": "k: {'-.inf': '-.inf'}\n"
+},
+{
+"name": "str-41-seqmap",
+"value": {
+"links": [
+{
+"url": "-.inf",
+"label": "-.inf"
+}
+]
+},
+"yaml": "links:\n- {url: '-.inf', label: '-.inf'}\n"
+},
+{
+"name": "str-41-nested",
+"value": {
+"k": [
+[
+"-.inf"
+],
+{
+"a": [
+"-.inf"
+]
+}
+]
+},
+"yaml": "k:\n- ['-.inf']\n- a: ['-.inf']\n"
+},
+{
+"name": "str-42-block",
+"value": {
+"k": ".inf"
+},
+"yaml": "{k: '.inf'}\n"
+},
+{
+"name": "str-42-flow",
+"value": {
+"k": [
+".inf",
+".inf"
+]
+},
+"yaml": "k: ['.inf', '.inf']\n"
+},
+{
+"name": "str-42-flowmap",
+"value": {
+"k": {
+"a": ".inf"
+}
+},
+"yaml": "k: {a: '.inf'}\n"
+},
+{
+"name": "str-42-key",
+"value": {
+".inf": 1
+},
+"yaml": "{'.inf': 1}\n"
+},
+{
+"name": "str-42-flowkey",
+"value": {
+"k": {
+".inf": ".inf"
+}
+},
+"yaml": "k: {'.inf': '.inf'}\n"
+},
+{
+"name": "str-42-seqmap",
+"value": {
+"links": [
+{
+"url": ".inf",
+"label": ".inf"
+}
+]
+},
+"yaml": "links:\n- {url: '.inf', label: '.inf'}\n"
+},
+{
+"name": "str-42-nested",
+"value": {
+"k": [
+[
+".inf"
+],
+{
+"a": [
+".inf"
+]
+}
+]
+},
+"yaml": "k:\n- ['.inf']\n- a: ['.inf']\n"
+},
+{
+"name": "str-43-block",
+"value": {
+"k": ".Inf"
+},
+"yaml": "{k: '.Inf'}\n"
+},
+{
+"name": "str-43-flow",
+"value": {
+"k": [
+".Inf",
+".Inf"
+]
+},
+"yaml": "k: ['.Inf', '.Inf']\n"
+},
+{
+"name": "str-43-flowmap",
+"value": {
+"k": {
+"a": ".Inf"
+}
+},
+"yaml": "k: {a: '.Inf'}\n"
+},
+{
+"name": "str-43-key",
+"value": {
+".Inf": 1
+},
+"yaml": "{'.Inf': 1}\n"
+},
+{
+"name": "str-43-flowkey",
+"value": {
+"k": {
+".Inf": ".Inf"
+}
+},
+"yaml": "k: {'.Inf': '.Inf'}\n"
+},
+{
+"name": "str-43-seqmap",
+"value": {
+"links": [
+{
+"url": ".Inf",
+"label": ".Inf"
+}
+]
+},
+"yaml": "links:\n- {url: '.Inf', label: '.Inf'}\n"
+},
+{
+"name": "str-43-nested",
+"value": {
+"k": [
+[
+".Inf"
+],
+{
+"a": [
+".Inf"
+]
+}
+]
+},
+"yaml": "k:\n- ['.Inf']\n- a: ['.Inf']\n"
+},
+{
+"name": "str-44-block",
+"value": {
+"k": ".nan"
+},
+"yaml": "{k: '.nan'}\n"
+},
+{
+"name": "str-44-flow",
+"value": {
+"k": [
+".nan",
+".nan"
+]
+},
+"yaml": "k: ['.nan', '.nan']\n"
+},
+{
+"name": "str-44-flowmap",
+"value": {
+"k": {
+"a": ".nan"
+}
+},
+"yaml": "k: {a: '.nan'}\n"
+},
+{
+"name": "str-44-key",
+"value": {
+".nan": 1
+},
+"yaml": "{'.nan': 1}\n"
+},
+{
+"name": "str-44-flowkey",
+"value": {
+"k": {
+".nan": ".nan"
+}
+},
+"yaml": "k: {'.nan': '.nan'}\n"
+},
+{
+"name": "str-44-seqmap",
+"value": {
+"links": [
+{
+"url": ".nan",
+"label": ".nan"
+}
+]
+},
+"yaml": "links:\n- {url: '.nan', label: '.nan'}\n"
+},
+{
+"name": "str-44-nested",
+"value": {
+"k": [
+[
+".nan"
+],
+{
+"a": [
+".nan"
+]
+}
+]
+},
+"yaml": "k:\n- ['.nan']\n- a: ['.nan']\n"
+},
+{
+"name": "str-45-block",
+"value": {
+"k": "1:30"
+},
+"yaml": "{k: '1:30'}\n"
+},
+{
+"name": "str-45-flow",
+"value": {
+"k": [
+"1:30",
+"1:30"
+]
+},
+"yaml": "k: ['1:30', '1:30']\n"
+},
+{
+"name": "str-45-flowmap",
+"value": {
+"k": {
+"a": "1:30"
+}
+},
+"yaml": "k: {a: '1:30'}\n"
+},
+{
+"name": "str-45-key",
+"value": {
+"1:30": 1
+},
+"yaml": "{'1:30': 1}\n"
+},
+{
+"name": "str-45-flowkey",
+"value": {
+"k": {
+"1:30": "1:30"
+}
+},
+"yaml": "k: {'1:30': '1:30'}\n"
+},
+{
+"name": "str-45-seqmap",
+"value": {
+"links": [
+{
+"url": "1:30",
+"label": "1:30"
+}
+]
+},
+"yaml": "links:\n- {url: '1:30', label: '1:30'}\n"
+},
+{
+"name": "str-45-nested",
+"value": {
+"k": [
+[
+"1:30"
+],
+{
+"a": [
+"1:30"
+]
+}
+]
+},
+"yaml": "k:\n- ['1:30']\n- a: ['1:30']\n"
+},
+{
+"name": "str-46-block",
+"value": {
+"k": "1:30:00"
+},
+"yaml": "{k: '1:30:00'}\n"
+},
+{
+"name": "str-46-flow",
+"value": {
+"k": [
+"1:30:00",
+"1:30:00"
+]
+},
+"yaml": "k: ['1:30:00', '1:30:00']\n"
+},
+{
+"name": "str-46-flowmap",
+"value": {
+"k": {
+"a": "1:30:00"
+}
+},
+"yaml": "k: {a: '1:30:00'}\n"
+},
+{
+"name": "str-46-key",
+"value": {
+"1:30:00": 1
+},
+"yaml": "{'1:30:00': 1}\n"
+},
+{
+"name": "str-46-flowkey",
+"value": {
+"k": {
+"1:30:00": "1:30:00"
+}
+},
+"yaml": "k: {'1:30:00': '1:30:00'}\n"
+},
+{
+"name": "str-46-seqmap",
+"value": {
+"links": [
+{
+"url": "1:30:00",
+"label": "1:30:00"
+}
+]
+},
+"yaml": "links:\n- {url: '1:30:00', label: '1:30:00'}\n"
+},
+{
+"name": "str-46-nested",
+"value": {
+"k": [
+[
+"1:30:00"
+],
+{
+"a": [
+"1:30:00"
+]
+}
+]
+},
+"yaml": "k:\n- ['1:30:00']\n- a: ['1:30:00']\n"
+},
+{
+"name": "str-47-block",
+"value": {
+"k": "12:30"
+},
+"yaml": "{k: '12:30'}\n"
+},
+{
+"name": "str-47-flow",
+"value": {
+"k": [
+"12:30",
+"12:30"
+]
+},
+"yaml": "k: ['12:30', '12:30']\n"
+},
+{
+"name": "str-47-flowmap",
+"value": {
+"k": {
+"a": "12:30"
+}
+},
+"yaml": "k: {a: '12:30'}\n"
+},
+{
+"name": "str-47-key",
+"value": {
+"12:30": 1
+},
+"yaml": "{'12:30': 1}\n"
+},
+{
+"name": "str-47-flowkey",
+"value": {
+"k": {
+"12:30": "12:30"
+}
+},
+"yaml": "k: {'12:30': '12:30'}\n"
+},
+{
+"name": "str-47-seqmap",
+"value": {
+"links": [
+{
+"url": "12:30",
+"label": "12:30"
+}
+]
+},
+"yaml": "links:\n- {url: '12:30', label: '12:30'}\n"
+},
+{
+"name": "str-47-nested",
+"value": {
+"k": [
+[
+"12:30"
+],
+{
+"a": [
+"12:30"
+]
+}
+]
+},
+"yaml": "k:\n- ['12:30']\n- a: ['12:30']\n"
+},
+{
+"name": "str-48-block",
+"value": {
+"k": "1:30.5"
+},
+"yaml": "{k: '1:30.5'}\n"
+},
+{
+"name": "str-48-flow",
+"value": {
+"k": [
+"1:30.5",
+"1:30.5"
+]
+},
+"yaml": "k: ['1:30.5', '1:30.5']\n"
+},
+{
+"name": "str-48-flowmap",
+"value": {
+"k": {
+"a": "1:30.5"
+}
+},
+"yaml": "k: {a: '1:30.5'}\n"
+},
+{
+"name": "str-48-key",
+"value": {
+"1:30.5": 1
+},
+"yaml": "{'1:30.5': 1}\n"
+},
+{
+"name": "str-48-flowkey",
+"value": {
+"k": {
+"1:30.5": "1:30.5"
+}
+},
+"yaml": "k: {'1:30.5': '1:30.5'}\n"
+},
+{
+"name": "str-48-seqmap",
+"value": {
+"links": [
+{
+"url": "1:30.5",
+"label": "1:30.5"
+}
+]
+},
+"yaml": "links:\n- {url: '1:30.5', label: '1:30.5'}\n"
+},
+{
+"name": "str-48-nested",
+"value": {
+"k": [
+[
+"1:30.5"
+],
+{
+"a": [
+"1:30.5"
+]
+}
+]
+},
+"yaml": "k:\n- ['1:30.5']\n- a: ['1:30.5']\n"
+},
+{
+"name": "str-49-block",
+"value": {
+"k": "2024-01-02"
+},
+"yaml": "{k: '2024-01-02'}\n"
+},
+{
+"name": "str-49-flow",
+"value": {
+"k": [
+"2024-01-02",
+"2024-01-02"
+]
+},
+"yaml": "k: ['2024-01-02', '2024-01-02']\n"
+},
+{
+"name": "str-49-flowmap",
+"value": {
+"k": {
+"a": "2024-01-02"
+}
+},
+"yaml": "k: {a: '2024-01-02'}\n"
+},
+{
+"name": "str-49-key",
+"value": {
+"2024-01-02": 1
+},
+"yaml": "{'2024-01-02': 1}\n"
+},
+{
+"name": "str-49-flowkey",
+"value": {
+"k": {
+"2024-01-02": "2024-01-02"
+}
+},
+"yaml": "k: {'2024-01-02': '2024-01-02'}\n"
+},
+{
+"name": "str-49-seqmap",
+"value": {
+"links": [
+{
+"url": "2024-01-02",
+"label": "2024-01-02"
+}
+]
+},
+"yaml": "links:\n- {url: '2024-01-02', label: '2024-01-02'}\n"
+},
+{
+"name": "str-49-nested",
+"value": {
+"k": [
+[
+"2024-01-02"
+],
+{
+"a": [
+"2024-01-02"
+]
+}
+]
+},
+"yaml": "k:\n- ['2024-01-02']\n- a: ['2024-01-02']\n"
+},
+{
+"name": "str-50-block",
+"value": {
+"k": "2024-01-02 10:00:00"
+},
+"yaml": "{k: '2024-01-02 10:00:00'}\n"
+},
+{
+"name": "str-50-flow",
+"value": {
+"k": [
+"2024-01-02 10:00:00",
+"2024-01-02 10:00:00"
+]
+},
+"yaml": "k: ['2024-01-02 10:00:00', '2024-01-02 10:00:00']\n"
+},
+{
+"name": "str-50-flowmap",
+"value": {
+"k": {
+"a": "2024-01-02 10:00:00"
+}
+},
+"yaml": "k: {a: '2024-01-02 10:00:00'}\n"
+},
+{
+"name": "str-50-key",
+"value": {
+"2024-01-02 10:00:00": 1
+},
+"yaml": "{'2024-01-02 10:00:00': 1}\n"
+},
+{
+"name": "str-50-flowkey",
+"value": {
+"k": {
+"2024-01-02 10:00:00": "2024-01-02 10:00:00"
+}
+},
+"yaml": "k: {'2024-01-02 10:00:00': '2024-01-02 10:00:00'}\n"
+},
+{
+"name": "str-50-seqmap",
+"value": {
+"links": [
+{
+"url": "2024-01-02 10:00:00",
+"label": "2024-01-02 10:00:00"
+}
+]
+},
+"yaml": "links:\n- {url: '2024-01-02 10:00:00', label: '2024-01-02 10:00:00'}\n"
+},
+{
+"name": "str-50-nested",
+"value": {
+"k": [
+[
+"2024-01-02 10:00:00"
+],
+{
+"a": [
+"2024-01-02 10:00:00"
+]
+}
+]
+},
+"yaml": "k:\n- ['2024-01-02 10:00:00']\n- a: ['2024-01-02 10:00:00']\n"
+},
+{
+"name": "str-51-block",
+"value": {
+"k": "2024-01-02T10:00:00Z"
+},
+"yaml": "{k: '2024-01-02T10:00:00Z'}\n"
+},
+{
+"name": "str-51-flow",
+"value": {
+"k": [
+"2024-01-02T10:00:00Z",
+"2024-01-02T10:00:00Z"
+]
+},
+"yaml": "k: ['2024-01-02T10:00:00Z', '2024-01-02T10:00:00Z']\n"
+},
+{
+"name": "str-51-flowmap",
+"value": {
+"k": {
+"a": "2024-01-02T10:00:00Z"
+}
+},
+"yaml": "k: {a: '2024-01-02T10:00:00Z'}\n"
+},
+{
+"name": "str-51-key",
+"value": {
+"2024-01-02T10:00:00Z": 1
+},
+"yaml": "{'2024-01-02T10:00:00Z': 1}\n"
+},
+{
+"name": "str-51-flowkey",
+"value": {
+"k": {
+"2024-01-02T10:00:00Z": "2024-01-02T10:00:00Z"
+}
+},
+"yaml": "k: {'2024-01-02T10:00:00Z': '2024-01-02T10:00:00Z'}\n"
+},
+{
+"name": "str-51-seqmap",
+"value": {
+"links": [
+{
+"url": "2024-01-02T10:00:00Z",
+"label": "2024-01-02T10:00:00Z"
+}
+]
+},
+"yaml": "links:\n- {url: '2024-01-02T10:00:00Z', label: '2024-01-02T10:00:00Z'}\n"
+},
+{
+"name": "str-51-nested",
+"value": {
+"k": [
+[
+"2024-01-02T10:00:00Z"
+],
+{
+"a": [
+"2024-01-02T10:00:00Z"
+]
+}
+]
+},
+"yaml": "k:\n- ['2024-01-02T10:00:00Z']\n- a: ['2024-01-02T10:00:00Z']\n"
+},
+{
+"name": "str-52-block",
+"value": {
+"k": "- a"
+},
+"yaml": "{k: '- a'}\n"
+},
+{
+"name": "str-52-flow",
+"value": {
+"k": [
+"- a",
+"- a"
+]
+},
+"yaml": "k: ['- a', '- a']\n"
+},
+{
+"name": "str-52-flowmap",
+"value": {
+"k": {
+"a": "- a"
+}
+},
+"yaml": "k: {a: '- a'}\n"
+},
+{
+"name": "str-52-key",
+"value": {
+"- a": 1
+},
+"yaml": "{'- a': 1}\n"
+},
+{
+"name": "str-52-flowkey",
+"value": {
+"k": {
+"- a": "- a"
+}
+},
+"yaml": "k: {'- a': '- a'}\n"
+},
+{
+"name": "str-52-seqmap",
+"value": {
+"links": [
+{
+"url": "- a",
+"label": "- a"
+}
+]
+},
+"yaml": "links:\n- {url: '- a', label: '- a'}\n"
+},
+{
+"name": "str-52-nested",
+"value": {
+"k": [
+[
+"- a"
+],
+{
+"a": [
+"- a"
+]
+}
+]
+},
+"yaml": "k:\n- ['- a']\n- a: ['- a']\n"
+},
+{
+"name": "str-53-block",
+"value": {
+"k": "-"
+},
+"yaml": "{k: '-'}\n"
+},
+{
+"name": "str-53-flow",
+"value": {
+"k": [
+"-",
+"-"
+]
+},
+"yaml": "k: ['-', '-']\n"
+},
+{
+"name": "str-53-flowmap",
+"value": {
+"k": {
+"a": "-"
+}
+},
+"yaml": "k: {a: '-'}\n"
+},
+{
+"name": "str-53-key",
+"value": {
+"-": 1
+},
+"yaml": "{'-': 1}\n"
+},
+{
+"name": "str-53-flowkey",
+"value": {
+"k": {
+"-": "-"
+}
+},
+"yaml": "k: {'-': '-'}\n"
+},
+{
+"name": "str-53-seqmap",
+"value": {
+"links": [
+{
+"url": "-",
+"label": "-"
+}
+]
+},
+"yaml": "links:\n- {url: '-', label: '-'}\n"
+},
+{
+"name": "str-53-nested",
+"value": {
+"k": [
+[
+"-"
+],
+{
+"a": [
+"-"
+]
+}
+]
+},
+"yaml": "k:\n- ['-']\n- a: ['-']\n"
+},
+{
+"name": "str-54-block",
+"value": {
+"k": "-a"
+},
+"yaml": "{k: -a}\n"
+},
+{
+"name": "str-54-flow",
+"value": {
+"k": [
+"-a",
+"-a"
+]
+},
+"yaml": "k: [-a, -a]\n"
+},
+{
+"name": "str-54-flowmap",
+"value": {
+"k": {
+"a": "-a"
+}
+},
+"yaml": "k: {a: -a}\n"
+},
+{
+"name": "str-54-key",
+"value": {
+"-a": 1
+},
+"yaml": "{-a: 1}\n"
+},
+{
+"name": "str-54-flowkey",
+"value": {
+"k": {
+"-a": "-a"
+}
+},
+"yaml": "k: {-a: -a}\n"
+},
+{
+"name": "str-54-seqmap",
+"value": {
+"links": [
+{
+"url": "-a",
+"label": "-a"
+}
+]
+},
+"yaml": "links:\n- {url: -a, label: -a}\n"
+},
+{
+"name": "str-54-nested",
+"value": {
+"k": [
+[
+"-a"
+],
+{
+"a": [
+"-a"
+]
+}
+]
+},
+"yaml": "k:\n- [-a]\n- a: [-a]\n"
+},
+{
+"name": "str-55-block",
+"value": {
+"k": "--"
+},
+"yaml": "{k: --}\n"
+},
+{
+"name": "str-55-flow",
+"value": {
+"k": [
+"--",
+"--"
+]
+},
+"yaml": "k: [--, --]\n"
+},
+{
+"name": "str-55-flowmap",
+"value": {
+"k": {
+"a": "--"
+}
+},
+"yaml": "k: {a: --}\n"
+},
+{
+"name": "str-55-key",
+"value": {
+"--": 1
+},
+"yaml": "{--: 1}\n"
+},
+{
+"name": "str-55-flowkey",
+"value": {
+"k": {
+"--": "--"
+}
+},
+"yaml": "k: {--: --}\n"
+},
+{
+"name": "str-55-seqmap",
+"value": {
+"links": [
+{
+"url": "--",
+"label": "--"
+}
+]
+},
+"yaml": "links:\n- {url: --, label: --}\n"
+},
+{
+"name": "str-55-nested",
+"value": {
+"k": [
+[
+"--"
+],
+{
+"a": [
+"--"
+]
+}
+]
+},
+"yaml": "k:\n- [--]\n- a: [--]\n"
+},
+{
+"name": "str-56-block",
+"value": {
+"k": "? a"
+},
+"yaml": "{k: '? a'}\n"
+},
+{
+"name": "str-56-flow",
+"value": {
+"k": [
+"? a",
+"? a"
+]
+},
+"yaml": "k: ['? a', '? a']\n"
+},
+{
+"name": "str-56-flowmap",
+"value": {
+"k": {
+"a": "? a"
+}
+},
+"yaml": "k: {a: '? a'}\n"
+},
+{
+"name": "str-56-key",
+"value": {
+"? a": 1
+},
+"yaml": "{'? a': 1}\n"
+},
+{
+"name": "str-56-flowkey",
+"value": {
+"k": {
+"? a": "? a"
+}
+},
+"yaml": "k: {'? a': '? a'}\n"
+},
+{
+"name": "str-56-seqmap",
+"value": {
+"links": [
+{
+"url": "? a",
+"label": "? a"
+}
+]
+},
+"yaml": "links:\n- {url: '? a', label: '? a'}\n"
+},
+{
+"name": "str-56-nested",
+"value": {
+"k": [
+[
+"? a"
+],
+{
+"a": [
+"? a"
+]
+}
+]
+},
+"yaml": "k:\n- ['? a']\n- a: ['? a']\n"
+},
+{
+"name": "str-57-block",
+"value": {
+"k": "?"
+},
+"yaml": "{k: '?'}\n"
+},
+{
+"name": "str-57-flow",
+"value": {
+"k": [
+"?",
+"?"
+]
+},
+"yaml": "k: ['?', '?']\n"
+},
+{
+"name": "str-57-flowmap",
+"value": {
+"k": {
+"a": "?"
+}
+},
+"yaml": "k: {a: '?'}\n"
+},
+{
+"name": "str-57-key",
+"value": {
+"?": 1
+},
+"yaml": "{'?': 1}\n"
+},
+{
+"name": "str-57-flowkey",
+"value": {
+"k": {
+"?": "?"
+}
+},
+"yaml": "k: {'?': '?'}\n"
+},
+{
+"name": "str-57-seqmap",
+"value": {
+"links": [
+{
+"url": "?",
+"label": "?"
+}
+]
+},
+"yaml": "links:\n- {url: '?', label: '?'}\n"
+},
+{
+"name": "str-57-nested",
+"value": {
+"k": [
+[
+"?"
+],
+{
+"a": [
+"?"
+]
+}
+]
+},
+"yaml": "k:\n- ['?']\n- a: ['?']\n"
+},
+{
+"name": "str-58-block",
+"value": {
+"k": "?a"
+},
+"yaml": "{k: '?a'}\n"
+},
+{
+"name": "str-58-flow",
+"value": {
+"k": [
+"?a",
+"?a"
+]
+},
+"yaml": "k: ['?a', '?a']\n"
+},
+{
+"name": "str-58-flowmap",
+"value": {
+"k": {
+"a": "?a"
+}
+},
+"yaml": "k: {a: '?a'}\n"
+},
+{
+"name": "str-58-key",
+"value": {
+"?a": 1
+},
+"yaml": "{'?a': 1}\n"
+},
+{
+"name": "str-58-flowkey",
+"value": {
+"k": {
+"?a": "?a"
+}
+},
+"yaml": "k: {'?a': '?a'}\n"
+},
+{
+"name": "str-58-seqmap",
+"value": {
+"links": [
+{
+"url": "?a",
+"label": "?a"
+}
+]
+},
+"yaml": "links:\n- {url: '?a', label: '?a'}\n"
+},
+{
+"name": "str-58-nested",
+"value": {
+"k": [
+[
+"?a"
+],
+{
+"a": [
+"?a"
+]
+}
+]
+},
+"yaml": "k:\n- ['?a']\n- a: ['?a']\n"
+},
+{
+"name": "str-59-block",
+"value": {
+"k": ": a"
+},
+"yaml": "{k: ': a'}\n"
+},
+{
+"name": "str-59-flow",
+"value": {
+"k": [
+": a",
+": a"
+]
+},
+"yaml": "k: [': a', ': a']\n"
+},
+{
+"name": "str-59-flowmap",
+"value": {
+"k": {
+"a": ": a"
+}
+},
+"yaml": "k: {a: ': a'}\n"
+},
+{
+"name": "str-59-key",
+"value": {
+": a": 1
+},
+"yaml": "{': a': 1}\n"
+},
+{
+"name": "str-59-flowkey",
+"value": {
+"k": {
+": a": ": a"
+}
+},
+"yaml": "k: {': a': ': a'}\n"
+},
+{
+"name": "str-59-seqmap",
+"value": {
+"links": [
+{
+"url": ": a",
+"label": ": a"
+}
+]
+},
+"yaml": "links:\n- {url: ': a', label: ': a'}\n"
+},
+{
+"name": "str-59-nested",
+"value": {
+"k": [
+[
+": a"
+],
+{
+"a": [
+": a"
+]
+}
+]
+},
+"yaml": "k:\n- [': a']\n- a: [': a']\n"
+},
+{
+"name": "str-60-block",
+"value": {
+"k": ":"
+},
+"yaml": "{k: ':'}\n"
+},
+{
+"name": "str-60-flow",
+"value": {
+"k": [
+":",
+":"
+]
+},
+"yaml": "k: [':', ':']\n"
+},
+{
+"name": "str-60-flowmap",
+"value": {
+"k": {
+"a": ":"
+}
+},
+"yaml": "k: {a: ':'}\n"
+},
+{
+"name": "str-60-key",
+"value": {
+":": 1
+},
+"yaml": "{':': 1}\n"
+},
+{
+"name": "str-60-flowkey",
+"value": {
+"k": {
+":": ":"
+}
+},
+"yaml": "k: {':': ':'}\n"
+},
+{
+"name": "str-60-seqmap",
+"value": {
+"links": [
+{
+"url": ":",
+"label": ":"
+}
+]
+},
+"yaml": "links:\n- {url: ':', label: ':'}\n"
+},
+{
+"name": "str-60-nested",
+"value": {
+"k": [
+[
+":"
+],
+{
+"a": [
+":"
+]
+}
+]
+},
+"yaml": "k:\n- [':']\n- a: [':']\n"
+},
+{
+"name": "str-61-block",
+"value": {
+"k": ":a"
+},
+"yaml": "{k: ':a'}\n"
+},
+{
+"name": "str-61-flow",
+"value": {
+"k": [
+":a",
+":a"
+]
+},
+"yaml": "k: [':a', ':a']\n"
+},
+{
+"name": "str-61-flowmap",
+"value": {
+"k": {
+"a": ":a"
+}
+},
+"yaml": "k: {a: ':a'}\n"
+},
+{
+"name": "str-61-key",
+"value": {
+":a": 1
+},
+"yaml": "{':a': 1}\n"
+},
+{
+"name": "str-61-flowkey",
+"value": {
+"k": {
+":a": ":a"
+}
+},
+"yaml": "k: {':a': ':a'}\n"
+},
+{
+"name": "str-61-seqmap",
+"value": {
+"links": [
+{
+"url": ":a",
+"label": ":a"
+}
+]
+},
+"yaml": "links:\n- {url: ':a', label: ':a'}\n"
+},
+{
+"name": "str-61-nested",
+"value": {
+"k": [
+[
+":a"
+],
+{
+"a": [
+":a"
+]
+}
+]
+},
+"yaml": "k:\n- [':a']\n- a: [':a']\n"
+},
+{
+"name": "str-62-block",
+"value": {
+"k": "a: b"
+},
+"yaml": "{k: 'a: b'}\n"
+},
+{
+"name": "str-62-flow",
+"value": {
+"k": [
+"a: b",
+"a: b"
+]
+},
+"yaml": "k: ['a: b', 'a: b']\n"
+},
+{
+"name": "str-62-flowmap",
+"value": {
+"k": {
+"a": "a: b"
+}
+},
+"yaml": "k: {a: 'a: b'}\n"
+},
+{
+"name": "str-62-key",
+"value": {
+"a: b": 1
+},
+"yaml": "{'a: b': 1}\n"
+},
+{
+"name": "str-62-flowkey",
+"value": {
+"k": {
+"a: b": "a: b"
+}
+},
+"yaml": "k: {'a: b': 'a: b'}\n"
+},
+{
+"name": "str-62-seqmap",
+"value": {
+"links": [
+{
+"url": "a: b",
+"label": "a: b"
+}
+]
+},
+"yaml": "links:\n- {url: 'a: b', label: 'a: b'}\n"
+},
+{
+"name": "str-62-nested",
+"value": {
+"k": [
+[
+"a: b"
+],
+{
+"a": [
+"a: b"
+]
+}
+]
+},
+"yaml": "k:\n- ['a: b']\n- a: ['a: b']\n"
+},
+{
+"name": "str-63-block",
+"value": {
+"k": "a:b"
+},
+"yaml": "{k: 'a:b'}\n"
+},
+{
+"name": "str-63-flow",
+"value": {
+"k": [
+"a:b",
+"a:b"
+]
+},
+"yaml": "k: ['a:b', 'a:b']\n"
+},
+{
+"name": "str-63-flowmap",
+"value": {
+"k": {
+"a": "a:b"
+}
+},
+"yaml": "k: {a: 'a:b'}\n"
+},
+{
+"name": "str-63-key",
+"value": {
+"a:b": 1
+},
+"yaml": "{'a:b': 1}\n"
+},
+{
+"name": "str-63-flowkey",
+"value": {
+"k": {
+"a:b": "a:b"
+}
+},
+"yaml": "k: {'a:b': 'a:b'}\n"
+},
+{
+"name": "str-63-seqmap",
+"value": {
+"links": [
+{
+"url": "a:b",
+"label": "a:b"
+}
+]
+},
+"yaml": "links:\n- {url: 'a:b', label: 'a:b'}\n"
+},
+{
+"name": "str-63-nested",
+"value": {
+"k": [
+[
+"a:b"
+],
+{
+"a": [
+"a:b"
+]
+}
+]
+},
+"yaml": "k:\n- ['a:b']\n- a: ['a:b']\n"
+},
+{
+"name": "str-64-block",
+"value": {
+"k": "a :b"
+},
+"yaml": "{k: 'a :b'}\n"
+},
+{
+"name": "str-64-flow",
+"value": {
+"k": [
+"a :b",
+"a :b"
+]
+},
+"yaml": "k: ['a :b', 'a :b']\n"
+},
+{
+"name": "str-64-flowmap",
+"value": {
+"k": {
+"a": "a :b"
+}
+},
+"yaml": "k: {a: 'a :b'}\n"
+},
+{
+"name": "str-64-key",
+"value": {
+"a :b": 1
+},
+"yaml": "{'a :b': 1}\n"
+},
+{
+"name": "str-64-flowkey",
+"value": {
+"k": {
+"a :b": "a :b"
+}
+},
+"yaml": "k: {'a :b': 'a :b'}\n"
+},
+{
+"name": "str-64-seqmap",
+"value": {
+"links": [
+{
+"url": "a :b",
+"label": "a :b"
+}
+]
+},
+"yaml": "links:\n- {url: 'a :b', label: 'a :b'}\n"
+},
+{
+"name": "str-64-nested",
+"value": {
+"k": [
+[
+"a :b"
+],
+{
+"a": [
+"a :b"
+]
+}
+]
+},
+"yaml": "k:\n- ['a :b']\n- a: ['a :b']\n"
+},
+{
+"name": "str-65-block",
+"value": {
+"k": "a:"
+},
+"yaml": "{k: 'a:'}\n"
+},
+{
+"name": "str-65-flow",
+"value": {
+"k": [
+"a:",
+"a:"
+]
+},
+"yaml": "k: ['a:', 'a:']\n"
+},
+{
+"name": "str-65-flowmap",
+"value": {
+"k": {
+"a": "a:"
+}
+},
+"yaml": "k: {a: 'a:'}\n"
+},
+{
+"name": "str-65-key",
+"value": {
+"a:": 1
+},
+"yaml": "{'a:': 1}\n"
+},
+{
+"name": "str-65-flowkey",
+"value": {
+"k": {
+"a:": "a:"
+}
+},
+"yaml": "k: {'a:': 'a:'}\n"
+},
+{
+"name": "str-65-seqmap",
+"value": {
+"links": [
+{
+"url": "a:",
+"label": "a:"
+}
+]
+},
+"yaml": "links:\n- {url: 'a:', label: 'a:'}\n"
+},
+{
+"name": "str-65-nested",
+"value": {
+"k": [
+[
+"a:"
+],
+{
+"a": [
+"a:"
+]
+}
+]
+},
+"yaml": "k:\n- ['a:']\n- a: ['a:']\n"
+},
+{
+"name": "str-66-block",
+"value": {
+"k": "a: "
+},
+"yaml": "{k: 'a: '}\n"
+},
+{
+"name": "str-66-flow",
+"value": {
+"k": [
+"a: ",
+"a: "
+]
+},
+"yaml": "k: ['a: ', 'a: ']\n"
+},
+{
+"name": "str-66-flowmap",
+"value": {
+"k": {
+"a": "a: "
+}
+},
+"yaml": "k: {a: 'a: '}\n"
+},
+{
+"name": "str-66-key",
+"value": {
+"a: ": 1
+},
+"yaml": "{'a: ': 1}\n"
+},
+{
+"name": "str-66-flowkey",
+"value": {
+"k": {
+"a: ": "a: "
+}
+},
+"yaml": "k: {'a: ': 'a: '}\n"
+},
+{
+"name": "str-66-seqmap",
+"value": {
+"links": [
+{
+"url": "a: ",
+"label": "a: "
+}
+]
+},
+"yaml": "links:\n- {url: 'a: ', label: 'a: '}\n"
+},
+{
+"name": "str-66-nested",
+"value": {
+"k": [
+[
+"a: "
+],
+{
+"a": [
+"a: "
+]
+}
+]
+},
+"yaml": "k:\n- ['a: ']\n- a: ['a: ']\n"
+},
+{
+"name": "str-67-block",
+"value": {
+"k": "a #b"
+},
+"yaml": "{k: 'a #b'}\n"
+},
+{
+"name": "str-67-flow",
+"value": {
+"k": [
+"a #b",
+"a #b"
+]
+},
+"yaml": "k: ['a #b', 'a #b']\n"
+},
+{
+"name": "str-67-flowmap",
+"value": {
+"k": {
+"a": "a #b"
+}
+},
+"yaml": "k: {a: 'a #b'}\n"
+},
+{
+"name": "str-67-key",
+"value": {
+"a #b": 1
+},
+"yaml": "{'a #b': 1}\n"
+},
+{
+"name": "str-67-flowkey",
+"value": {
+"k": {
+"a #b": "a #b"
+}
+},
+"yaml": "k: {'a #b': 'a #b'}\n"
+},
+{
+"name": "str-67-seqmap",
+"value": {
+"links": [
+{
+"url": "a #b",
+"label": "a #b"
+}
+]
+},
+"yaml": "links:\n- {url: 'a #b', label: 'a #b'}\n"
+},
+{
+"name": "str-67-nested",
+"value": {
+"k": [
+[
+"a #b"
+],
+{
+"a": [
+"a #b"
+]
+}
+]
+},
+"yaml": "k:\n- ['a #b']\n- a: ['a #b']\n"
+},
+{
+"name": "str-68-block",
+"value": {
+"k": "a#b"
+},
+"yaml": "{k: a#b}\n"
+},
+{
+"name": "str-68-flow",
+"value": {
+"k": [
+"a#b",
+"a#b"
+]
+},
+"yaml": "k: [a#b, a#b]\n"
+},
+{
+"name": "str-68-flowmap",
+"value": {
+"k": {
+"a": "a#b"
+}
+},
+"yaml": "k: {a: a#b}\n"
+},
+{
+"name": "str-68-key",
+"value": {
+"a#b": 1
+},
+"yaml": "{a#b: 1}\n"
+},
+{
+"name": "str-68-flowkey",
+"value": {
+"k": {
+"a#b": "a#b"
+}
+},
+"yaml": "k: {a#b: a#b}\n"
+},
+{
+"name": "str-68-seqmap",
+"value": {
+"links": [
+{
+"url": "a#b",
+"label": "a#b"
+}
+]
+},
+"yaml": "links:\n- {url: a#b, label: a#b}\n"
+},
+{
+"name": "str-68-nested",
+"value": {
+"k": [
+[
+"a#b"
+],
+{
+"a": [
+"a#b"
+]
+}
+]
+},
+"yaml": "k:\n- [a#b]\n- a: [a#b]\n"
+},
+{
+"name": "str-69-block",
+"value": {
+"k": "#a"
+},
+"yaml": "{k: '#a'}\n"
+},
+{
+"name": "str-69-flow",
+"value": {
+"k": [
+"#a",
+"#a"
+]
+},
+"yaml": "k: ['#a', '#a']\n"
+},
+{
+"name": "str-69-flowmap",
+"value": {
+"k": {
+"a": "#a"
+}
+},
+"yaml": "k: {a: '#a'}\n"
+},
+{
+"name": "str-69-key",
+"value": {
+"#a": 1
+},
+"yaml": "{'#a': 1}\n"
+},
+{
+"name": "str-69-flowkey",
+"value": {
+"k": {
+"#a": "#a"
+}
+},
+"yaml": "k: {'#a': '#a'}\n"
+},
+{
+"name": "str-69-seqmap",
+"value": {
+"links": [
+{
+"url": "#a",
+"label": "#a"
+}
+]
+},
+"yaml": "links:\n- {url: '#a', label: '#a'}\n"
+},
+{
+"name": "str-69-nested",
+"value": {
+"k": [
+[
+"#a"
+],
+{
+"a": [
+"#a"
+]
+}
+]
+},
+"yaml": "k:\n- ['#a']\n- a: ['#a']\n"
+},
+{
+"name": "str-70-block",
+"value": {
+"k": "# a"
+},
+"yaml": "{k: '# a'}\n"
+},
+{
+"name": "str-70-flow",
+"value": {
+"k": [
+"# a",
+"# a"
+]
+},
+"yaml": "k: ['# a', '# a']\n"
+},
+{
+"name": "str-70-flowmap",
+"value": {
+"k": {
+"a": "# a"
+}
+},
+"yaml": "k: {a: '# a'}\n"
+},
+{
+"name": "str-70-key",
+"value": {
+"# a": 1
+},
+"yaml": "{'# a': 1}\n"
+},
+{
+"name": "str-70-flowkey",
+"value": {
+"k": {
+"# a": "# a"
+}
+},
+"yaml": "k: {'# a': '# a'}\n"
+},
+{
+"name": "str-70-seqmap",
+"value": {
+"links": [
+{
+"url": "# a",
+"label": "# a"
+}
+]
+},
+"yaml": "links:\n- {url: '# a', label: '# a'}\n"
+},
+{
+"name": "str-70-nested",
+"value": {
+"k": [
+[
+"# a"
+],
+{
+"a": [
+"# a"
+]
+}
+]
+},
+"yaml": "k:\n- ['# a']\n- a: ['# a']\n"
+},
+{
+"name": "str-71-block",
+"value": {
+"k": ",a"
+},
+"yaml": "{k: ',a'}\n"
+},
+{
+"name": "str-71-flow",
+"value": {
+"k": [
+",a",
+",a"
+]
+},
+"yaml": "k: [',a', ',a']\n"
+},
+{
+"name": "str-71-flowmap",
+"value": {
+"k": {
+"a": ",a"
+}
+},
+"yaml": "k: {a: ',a'}\n"
+},
+{
+"name": "str-71-key",
+"value": {
+",a": 1
+},
+"yaml": "{',a': 1}\n"
+},
+{
+"name": "str-71-flowkey",
+"value": {
+"k": {
+",a": ",a"
+}
+},
+"yaml": "k: {',a': ',a'}\n"
+},
+{
+"name": "str-71-seqmap",
+"value": {
+"links": [
+{
+"url": ",a",
+"label": ",a"
+}
+]
+},
+"yaml": "links:\n- {url: ',a', label: ',a'}\n"
+},
+{
+"name": "str-71-nested",
+"value": {
+"k": [
+[
+",a"
+],
+{
+"a": [
+",a"
+]
+}
+]
+},
+"yaml": "k:\n- [',a']\n- a: [',a']\n"
+},
+{
+"name": "str-72-block",
+"value": {
+"k": "a,b"
+},
+"yaml": "{k: 'a,b'}\n"
+},
+{
+"name": "str-72-flow",
+"value": {
+"k": [
+"a,b",
+"a,b"
+]
+},
+"yaml": "k: ['a,b', 'a,b']\n"
+},
+{
+"name": "str-72-flowmap",
+"value": {
+"k": {
+"a": "a,b"
+}
+},
+"yaml": "k: {a: 'a,b'}\n"
+},
+{
+"name": "str-72-key",
+"value": {
+"a,b": 1
+},
+"yaml": "{'a,b': 1}\n"
+},
+{
+"name": "str-72-flowkey",
+"value": {
+"k": {
+"a,b": "a,b"
+}
+},
+"yaml": "k: {'a,b': 'a,b'}\n"
+},
+{
+"name": "str-72-seqmap",
+"value": {
+"links": [
+{
+"url": "a,b",
+"label": "a,b"
+}
+]
+},
+"yaml": "links:\n- {url: 'a,b', label: 'a,b'}\n"
+},
+{
+"name": "str-72-nested",
+"value": {
+"k": [
+[
+"a,b"
+],
+{
+"a": [
+"a,b"
+]
+}
+]
+},
+"yaml": "k:\n- ['a,b']\n- a: ['a,b']\n"
+},
+{
+"name": "str-73-block",
+"value": {
+"k": "a, b"
+},
+"yaml": "{k: 'a, b'}\n"
+},
+{
+"name": "str-73-flow",
+"value": {
+"k": [
+"a, b",
+"a, b"
+]
+},
+"yaml": "k: ['a, b', 'a, b']\n"
+},
+{
+"name": "str-73-flowmap",
+"value": {
+"k": {
+"a": "a, b"
+}
+},
+"yaml": "k: {a: 'a, b'}\n"
+},
+{
+"name": "str-73-key",
+"value": {
+"a, b": 1
+},
+"yaml": "{'a, b': 1}\n"
+},
+{
+"name": "str-73-flowkey",
+"value": {
+"k": {
+"a, b": "a, b"
+}
+},
+"yaml": "k: {'a, b': 'a, b'}\n"
+},
+{
+"name": "str-73-seqmap",
+"value": {
+"links": [
+{
+"url": "a, b",
+"label": "a, b"
+}
+]
+},
+"yaml": "links:\n- {url: 'a, b', label: 'a, b'}\n"
+},
+{
+"name": "str-73-nested",
+"value": {
+"k": [
+[
+"a, b"
+],
+{
+"a": [
+"a, b"
+]
+}
+]
+},
+"yaml": "k:\n- ['a, b']\n- a: ['a, b']\n"
+},
+{
+"name": "str-74-block",
+"value": {
+"k": "[a]"
+},
+"yaml": "{k: '[a]'}\n"
+},
+{
+"name": "str-74-flow",
+"value": {
+"k": [
+"[a]",
+"[a]"
+]
+},
+"yaml": "k: ['[a]', '[a]']\n"
+},
+{
+"name": "str-74-flowmap",
+"value": {
+"k": {
+"a": "[a]"
+}
+},
+"yaml": "k: {a: '[a]'}\n"
+},
+{
+"name": "str-74-key",
+"value": {
+"[a]": 1
+},
+"yaml": "{'[a]': 1}\n"
+},
+{
+"name": "str-74-flowkey",
+"value": {
+"k": {
+"[a]": "[a]"
+}
+},
+"yaml": "k: {'[a]': '[a]'}\n"
+},
+{
+"name": "str-74-seqmap",
+"value": {
+"links": [
+{
+"url": "[a]",
+"label": "[a]"
+}
+]
+},
+"yaml": "links:\n- {url: '[a]', label: '[a]'}\n"
+},
+{
+"name": "str-74-nested",
+"value": {
+"k": [
+[
+"[a]"
+],
+{
+"a": [
+"[a]"
+]
+}
+]
+},
+"yaml": "k:\n- ['[a]']\n- a: ['[a]']\n"
+},
+{
+"name": "str-75-block",
+"value": {
+"k": "a["
+},
+"yaml": "{k: 'a['}\n"
+},
+{
+"name": "str-75-flow",
+"value": {
+"k": [
+"a[",
+"a["
+]
+},
+"yaml": "k: ['a[', 'a[']\n"
+},
+{
+"name": "str-75-flowmap",
+"value": {
+"k": {
+"a": "a["
+}
+},
+"yaml": "k: {a: 'a['}\n"
+},
+{
+"name": "str-75-key",
+"value": {
+"a[": 1
+},
+"yaml": "{'a[': 1}\n"
+},
+{
+"name": "str-75-flowkey",
+"value": {
+"k": {
+"a[": "a["
+}
+},
+"yaml": "k: {'a[': 'a['}\n"
+},
+{
+"name": "str-75-seqmap",
+"value": {
+"links": [
+{
+"url": "a[",
+"label": "a["
+}
+]
+},
+"yaml": "links:\n- {url: 'a[', label: 'a['}\n"
+},
+{
+"name": "str-75-nested",
+"value": {
+"k": [
+[
+"a["
+],
+{
+"a": [
+"a["
+]
+}
+]
+},
+"yaml": "k:\n- ['a[']\n- a: ['a[']\n"
+},
+{
+"name": "str-76-block",
+"value": {
+"k": "a]"
+},
+"yaml": "{k: 'a]'}\n"
+},
+{
+"name": "str-76-flow",
+"value": {
+"k": [
+"a]",
+"a]"
+]
+},
+"yaml": "k: ['a]', 'a]']\n"
+},
+{
+"name": "str-76-flowmap",
+"value": {
+"k": {
+"a": "a]"
+}
+},
+"yaml": "k: {a: 'a]'}\n"
+},
+{
+"name": "str-76-key",
+"value": {
+"a]": 1
+},
+"yaml": "{'a]': 1}\n"
+},
+{
+"name": "str-76-flowkey",
+"value": {
+"k": {
+"a]": "a]"
+}
+},
+"yaml": "k: {'a]': 'a]'}\n"
+},
+{
+"name": "str-76-seqmap",
+"value": {
+"links": [
+{
+"url": "a]",
+"label": "a]"
+}
+]
+},
+"yaml": "links:\n- {url: 'a]', label: 'a]'}\n"
+},
+{
+"name": "str-76-nested",
+"value": {
+"k": [
+[
+"a]"
+],
+{
+"a": [
+"a]"
+]
+}
+]
+},
+"yaml": "k:\n- ['a]']\n- a: ['a]']\n"
+},
+{
+"name": "str-77-block",
+"value": {
+"k": "{a}"
+},
+"yaml": "{k: '{a}'}\n"
+},
+{
+"name": "str-77-flow",
+"value": {
+"k": [
+"{a}",
+"{a}"
+]
+},
+"yaml": "k: ['{a}', '{a}']\n"
+},
+{
+"name": "str-77-flowmap",
+"value": {
+"k": {
+"a": "{a}"
+}
+},
+"yaml": "k: {a: '{a}'}\n"
+},
+{
+"name": "str-77-key",
+"value": {
+"{a}": 1
+},
+"yaml": "{'{a}': 1}\n"
+},
+{
+"name": "str-77-flowkey",
+"value": {
+"k": {
+"{a}": "{a}"
+}
+},
+"yaml": "k: {'{a}': '{a}'}\n"
+},
+{
+"name": "str-77-seqmap",
+"value": {
+"links": [
+{
+"url": "{a}",
+"label": "{a}"
+}
+]
+},
+"yaml": "links:\n- {url: '{a}', label: '{a}'}\n"
+},
+{
+"name": "str-77-nested",
+"value": {
+"k": [
+[
+"{a}"
+],
+{
+"a": [
+"{a}"
+]
+}
+]
+},
+"yaml": "k:\n- ['{a}']\n- a: ['{a}']\n"
+},
+{
+"name": "str-78-block",
+"value": {
+"k": "a}"
+},
+"yaml": "{k: 'a}'}\n"
+},
+{
+"name": "str-78-flow",
+"value": {
+"k": [
+"a}",
+"a}"
+]
+},
+"yaml": "k: ['a}', 'a}']\n"
+},
+{
+"name": "str-78-flowmap",
+"value": {
+"k": {
+"a": "a}"
+}
+},
+"yaml": "k: {a: 'a}'}\n"
+},
+{
+"name": "str-78-key",
+"value": {
+"a}": 1
+},
+"yaml": "{'a}': 1}\n"
+},
+{
+"name": "str-78-flowkey",
+"value": {
+"k": {
+"a}": "a}"
+}
+},
+"yaml": "k: {'a}': 'a}'}\n"
+},
+{
+"name": "str-78-seqmap",
+"value": {
+"links": [
+{
+"url": "a}",
+"label": "a}"
+}
+]
+},
+"yaml": "links:\n- {url: 'a}', label: 'a}'}\n"
+},
+{
+"name": "str-78-nested",
+"value": {
+"k": [
+[
+"a}"
+],
+{
+"a": [
+"a}"
+]
+}
+]
+},
+"yaml": "k:\n- ['a}']\n- a: ['a}']\n"
+},
+{
+"name": "str-79-block",
+"value": {
+"k": "}"
+},
+"yaml": "{k: '}'}\n"
+},
+{
+"name": "str-79-flow",
+"value": {
+"k": [
+"}",
+"}"
+]
+},
+"yaml": "k: ['}', '}']\n"
+},
+{
+"name": "str-79-flowmap",
+"value": {
+"k": {
+"a": "}"
+}
+},
+"yaml": "k: {a: '}'}\n"
+},
+{
+"name": "str-79-key",
+"value": {
+"}": 1
+},
+"yaml": "{'}': 1}\n"
+},
+{
+"name": "str-79-flowkey",
+"value": {
+"k": {
+"}": "}"
+}
+},
+"yaml": "k: {'}': '}'}\n"
+},
+{
+"name": "str-79-seqmap",
+"value": {
+"links": [
+{
+"url": "}",
+"label": "}"
+}
+]
+},
+"yaml": "links:\n- {url: '}', label: '}'}\n"
+},
+{
+"name": "str-79-nested",
+"value": {
+"k": [
+[
+"}"
+],
+{
+"a": [
+"}"
+]
+}
+]
+},
+"yaml": "k:\n- ['}']\n- a: ['}']\n"
+},
+{
+"name": "str-80-block",
+"value": {
+"k": "&a"
+},
+"yaml": "{k: '&a'}\n"
+},
+{
+"name": "str-80-flow",
+"value": {
+"k": [
+"&a",
+"&a"
+]
+},
+"yaml": "k: ['&a', '&a']\n"
+},
+{
+"name": "str-80-flowmap",
+"value": {
+"k": {
+"a": "&a"
+}
+},
+"yaml": "k: {a: '&a'}\n"
+},
+{
+"name": "str-80-key",
+"value": {
+"&a": 1
+},
+"yaml": "{'&a': 1}\n"
+},
+{
+"name": "str-80-flowkey",
+"value": {
+"k": {
+"&a": "&a"
+}
+},
+"yaml": "k: {'&a': '&a'}\n"
+},
+{
+"name": "str-80-seqmap",
+"value": {
+"links": [
+{
+"url": "&a",
+"label": "&a"
+}
+]
+},
+"yaml": "links:\n- {url: '&a', label: '&a'}\n"
+},
+{
+"name": "str-80-nested",
+"value": {
+"k": [
+[
+"&a"
+],
+{
+"a": [
+"&a"
+]
+}
+]
+},
+"yaml": "k:\n- ['&a']\n- a: ['&a']\n"
+},
+{
+"name": "str-81-block",
+"value": {
+"k": "*a"
+},
+"yaml": "{k: '*a'}\n"
+},
+{
+"name": "str-81-flow",
+"value": {
+"k": [
+"*a",
+"*a"
+]
+},
+"yaml": "k: ['*a', '*a']\n"
+},
+{
+"name": "str-81-flowmap",
+"value": {
+"k": {
+"a": "*a"
+}
+},
+"yaml": "k: {a: '*a'}\n"
+},
+{
+"name": "str-81-key",
+"value": {
+"*a": 1
+},
+"yaml": "{'*a': 1}\n"
+},
+{
+"name": "str-81-flowkey",
+"value": {
+"k": {
+"*a": "*a"
+}
+},
+"yaml": "k: {'*a': '*a'}\n"
+},
+{
+"name": "str-81-seqmap",
+"value": {
+"links": [
+{
+"url": "*a",
+"label": "*a"
+}
+]
+},
+"yaml": "links:\n- {url: '*a', label: '*a'}\n"
+},
+{
+"name": "str-81-nested",
+"value": {
+"k": [
+[
+"*a"
+],
+{
+"a": [
+"*a"
+]
+}
+]
+},
+"yaml": "k:\n- ['*a']\n- a: ['*a']\n"
+},
+{
+"name": "str-82-block",
+"value": {
+"k": "!a"
+},
+"yaml": "{k: '!a'}\n"
+},
+{
+"name": "str-82-flow",
+"value": {
+"k": [
+"!a",
+"!a"
+]
+},
+"yaml": "k: ['!a', '!a']\n"
+},
+{
+"name": "str-82-flowmap",
+"value": {
+"k": {
+"a": "!a"
+}
+},
+"yaml": "k: {a: '!a'}\n"
+},
+{
+"name": "str-82-key",
+"value": {
+"!a": 1
+},
+"yaml": "{'!a': 1}\n"
+},
+{
+"name": "str-82-flowkey",
+"value": {
+"k": {
+"!a": "!a"
+}
+},
+"yaml": "k: {'!a': '!a'}\n"
+},
+{
+"name": "str-82-seqmap",
+"value": {
+"links": [
+{
+"url": "!a",
+"label": "!a"
+}
+]
+},
+"yaml": "links:\n- {url: '!a', label: '!a'}\n"
+},
+{
+"name": "str-82-nested",
+"value": {
+"k": [
+[
+"!a"
+],
+{
+"a": [
+"!a"
+]
+}
+]
+},
+"yaml": "k:\n- ['!a']\n- a: ['!a']\n"
+},
+{
+"name": "str-83-block",
+"value": {
+"k": "!"
+},
+"yaml": "{k: '!'}\n"
+},
+{
+"name": "str-83-flow",
+"value": {
+"k": [
+"!",
+"!"
+]
+},
+"yaml": "k: ['!', '!']\n"
+},
+{
+"name": "str-83-flowmap",
+"value": {
+"k": {
+"a": "!"
+}
+},
+"yaml": "k: {a: '!'}\n"
+},
+{
+"name": "str-83-key",
+"value": {
+"!": 1
+},
+"yaml": "{'!': 1}\n"
+},
+{
+"name": "str-83-flowkey",
+"value": {
+"k": {
+"!": "!"
+}
+},
+"yaml": "k: {'!': '!'}\n"
+},
+{
+"name": "str-83-seqmap",
+"value": {
+"links": [
+{
+"url": "!",
+"label": "!"
+}
+]
+},
+"yaml": "links:\n- {url: '!', label: '!'}\n"
+},
+{
+"name": "str-83-nested",
+"value": {
+"k": [
+[
+"!"
+],
+{
+"a": [
+"!"
+]
+}
+]
+},
+"yaml": "k:\n- ['!']\n- a: ['!']\n"
+},
+{
+"name": "str-84-block",
+"value": {
+"k": "|a"
+},
+"yaml": "{k: '|a'}\n"
+},
+{
+"name": "str-84-flow",
+"value": {
+"k": [
+"|a",
+"|a"
+]
+},
+"yaml": "k: ['|a', '|a']\n"
+},
+{
+"name": "str-84-flowmap",
+"value": {
+"k": {
+"a": "|a"
+}
+},
+"yaml": "k: {a: '|a'}\n"
+},
+{
+"name": "str-84-key",
+"value": {
+"|a": 1
+},
+"yaml": "{'|a': 1}\n"
+},
+{
+"name": "str-84-flowkey",
+"value": {
+"k": {
+"|a": "|a"
+}
+},
+"yaml": "k: {'|a': '|a'}\n"
+},
+{
+"name": "str-84-seqmap",
+"value": {
+"links": [
+{
+"url": "|a",
+"label": "|a"
+}
+]
+},
+"yaml": "links:\n- {url: '|a', label: '|a'}\n"
+},
+{
+"name": "str-84-nested",
+"value": {
+"k": [
+[
+"|a"
+],
+{
+"a": [
+"|a"
+]
+}
+]
+},
+"yaml": "k:\n- ['|a']\n- a: ['|a']\n"
+},
+{
+"name": "str-85-block",
+"value": {
+"k": ">a"
+},
+"yaml": "{k: '>a'}\n"
+},
+{
+"name": "str-85-flow",
+"value": {
+"k": [
+">a",
+">a"
+]
+},
+"yaml": "k: ['>a', '>a']\n"
+},
+{
+"name": "str-85-flowmap",
+"value": {
+"k": {
+"a": ">a"
+}
+},
+"yaml": "k: {a: '>a'}\n"
+},
+{
+"name": "str-85-key",
+"value": {
+">a": 1
+},
+"yaml": "{'>a': 1}\n"
+},
+{
+"name": "str-85-flowkey",
+"value": {
+"k": {
+">a": ">a"
+}
+},
+"yaml": "k: {'>a': '>a'}\n"
+},
+{
+"name": "str-85-seqmap",
+"value": {
+"links": [
+{
+"url": ">a",
+"label": ">a"
+}
+]
+},
+"yaml": "links:\n- {url: '>a', label: '>a'}\n"
+},
+{
+"name": "str-85-nested",
+"value": {
+"k": [
+[
+">a"
+],
+{
+"a": [
+">a"
+]
+}
+]
+},
+"yaml": "k:\n- ['>a']\n- a: ['>a']\n"
+},
+{
+"name": "str-86-block",
+"value": {
+"k": "%a"
+},
+"yaml": "{k: '%a'}\n"
+},
+{
+"name": "str-86-flow",
+"value": {
+"k": [
+"%a",
+"%a"
+]
+},
+"yaml": "k: ['%a', '%a']\n"
+},
+{
+"name": "str-86-flowmap",
+"value": {
+"k": {
+"a": "%a"
+}
+},
+"yaml": "k: {a: '%a'}\n"
+},
+{
+"name": "str-86-key",
+"value": {
+"%a": 1
+},
+"yaml": "{'%a': 1}\n"
+},
+{
+"name": "str-86-flowkey",
+"value": {
+"k": {
+"%a": "%a"
+}
+},
+"yaml": "k: {'%a': '%a'}\n"
+},
+{
+"name": "str-86-seqmap",
+"value": {
+"links": [
+{
+"url": "%a",
+"label": "%a"
+}
+]
+},
+"yaml": "links:\n- {url: '%a', label: '%a'}\n"
+},
+{
+"name": "str-86-nested",
+"value": {
+"k": [
+[
+"%a"
+],
+{
+"a": [
+"%a"
+]
+}
+]
+},
+"yaml": "k:\n- ['%a']\n- a: ['%a']\n"
+},
+{
+"name": "str-87-block",
+"value": {
+"k": "@a"
+},
+"yaml": "{k: '@a'}\n"
+},
+{
+"name": "str-87-flow",
+"value": {
+"k": [
+"@a",
+"@a"
+]
+},
+"yaml": "k: ['@a', '@a']\n"
+},
+{
+"name": "str-87-flowmap",
+"value": {
+"k": {
+"a": "@a"
+}
+},
+"yaml": "k: {a: '@a'}\n"
+},
+{
+"name": "str-87-key",
+"value": {
+"@a": 1
+},
+"yaml": "{'@a': 1}\n"
+},
+{
+"name": "str-87-flowkey",
+"value": {
+"k": {
+"@a": "@a"
+}
+},
+"yaml": "k: {'@a': '@a'}\n"
+},
+{
+"name": "str-87-seqmap",
+"value": {
+"links": [
+{
+"url": "@a",
+"label": "@a"
+}
+]
+},
+"yaml": "links:\n- {url: '@a', label: '@a'}\n"
+},
+{
+"name": "str-87-nested",
+"value": {
+"k": [
+[
+"@a"
+],
+{
+"a": [
+"@a"
+]
+}
+]
+},
+"yaml": "k:\n- ['@a']\n- a: ['@a']\n"
+},
+{
+"name": "str-88-block",
+"value": {
+"k": "@"
+},
+"yaml": "{k: '@'}\n"
+},
+{
+"name": "str-88-flow",
+"value": {
+"k": [
+"@",
+"@"
+]
+},
+"yaml": "k: ['@', '@']\n"
+},
+{
+"name": "str-88-flowmap",
+"value": {
+"k": {
+"a": "@"
+}
+},
+"yaml": "k: {a: '@'}\n"
+},
+{
+"name": "str-88-key",
+"value": {
+"@": 1
+},
+"yaml": "{'@': 1}\n"
+},
+{
+"name": "str-88-flowkey",
+"value": {
+"k": {
+"@": "@"
+}
+},
+"yaml": "k: {'@': '@'}\n"
+},
+{
+"name": "str-88-seqmap",
+"value": {
+"links": [
+{
+"url": "@",
+"label": "@"
+}
+]
+},
+"yaml": "links:\n- {url: '@', label: '@'}\n"
+},
+{
+"name": "str-88-nested",
+"value": {
+"k": [
+[
+"@"
+],
+{
+"a": [
+"@"
+]
+}
+]
+},
+"yaml": "k:\n- ['@']\n- a: ['@']\n"
+},
+{
+"name": "str-89-block",
+"value": {
+"k": "`a"
+},
+"yaml": "{k: '`a'}\n"
+},
+{
+"name": "str-89-flow",
+"value": {
+"k": [
+"`a",
+"`a"
+]
+},
+"yaml": "k: ['`a', '`a']\n"
+},
+{
+"name": "str-89-flowmap",
+"value": {
+"k": {
+"a": "`a"
+}
+},
+"yaml": "k: {a: '`a'}\n"
+},
+{
+"name": "str-89-key",
+"value": {
+"`a": 1
+},
+"yaml": "{'`a': 1}\n"
+},
+{
+"name": "str-89-flowkey",
+"value": {
+"k": {
+"`a": "`a"
+}
+},
+"yaml": "k: {'`a': '`a'}\n"
+},
+{
+"name": "str-89-seqmap",
+"value": {
+"links": [
+{
+"url": "`a",
+"label": "`a"
+}
+]
+},
+"yaml": "links:\n- {url: '`a', label: '`a'}\n"
+},
+{
+"name": "str-89-nested",
+"value": {
+"k": [
+[
+"`a"
+],
+{
+"a": [
+"`a"
+]
+}
+]
+},
+"yaml": "k:\n- ['`a']\n- a: ['`a']\n"
+},
+{
+"name": "str-90-block",
+"value": {
+"k": "'a"
+},
+"yaml": "{k: '''a'}\n"
+},
+{
+"name": "str-90-flow",
+"value": {
+"k": [
+"'a",
+"'a"
+]
+},
+"yaml": "k: ['''a', '''a']\n"
+},
+{
+"name": "str-90-flowmap",
+"value": {
+"k": {
+"a": "'a"
+}
+},
+"yaml": "k: {a: '''a'}\n"
+},
+{
+"name": "str-90-key",
+"value": {
+"'a": 1
+},
+"yaml": "{'''a': 1}\n"
+},
+{
+"name": "str-90-flowkey",
+"value": {
+"k": {
+"'a": "'a"
+}
+},
+"yaml": "k: {'''a': '''a'}\n"
+},
+{
+"name": "str-90-seqmap",
+"value": {
+"links": [
+{
+"url": "'a",
+"label": "'a"
+}
+]
+},
+"yaml": "links:\n- {url: '''a', label: '''a'}\n"
+},
+{
+"name": "str-90-nested",
+"value": {
+"k": [
+[
+"'a"
+],
+{
+"a": [
+"'a"
+]
+}
+]
+},
+"yaml": "k:\n- ['''a']\n- a: ['''a']\n"
+},
+{
+"name": "str-91-block",
+"value": {
+"k": "a'b"
+},
+"yaml": "{k: a'b}\n"
+},
+{
+"name": "str-91-flow",
+"value": {
+"k": [
+"a'b",
+"a'b"
+]
+},
+"yaml": "k: [a'b, a'b]\n"
+},
+{
+"name": "str-91-flowmap",
+"value": {
+"k": {
+"a": "a'b"
+}
+},
+"yaml": "k: {a: a'b}\n"
+},
+{
+"name": "str-91-key",
+"value": {
+"a'b": 1
+},
+"yaml": "{a'b: 1}\n"
+},
+{
+"name": "str-91-flowkey",
+"value": {
+"k": {
+"a'b": "a'b"
+}
+},
+"yaml": "k: {a'b: a'b}\n"
+},
+{
+"name": "str-91-seqmap",
+"value": {
+"links": [
+{
+"url": "a'b",
+"label": "a'b"
+}
+]
+},
+"yaml": "links:\n- {url: a'b, label: a'b}\n"
+},
+{
+"name": "str-91-nested",
+"value": {
+"k": [
+[
+"a'b"
+],
+{
+"a": [
+"a'b"
+]
+}
+]
+},
+"yaml": "k:\n- [a'b]\n- a: [a'b]\n"
+},
+{
+"name": "str-92-block",
+"value": {
+"k": "a'"
+},
+"yaml": "{k: a'}\n"
+},
+{
+"name": "str-92-flow",
+"value": {
+"k": [
+"a'",
+"a'"
+]
+},
+"yaml": "k: [a', a']\n"
+},
+{
+"name": "str-92-flowmap",
+"value": {
+"k": {
+"a": "a'"
+}
+},
+"yaml": "k: {a: a'}\n"
+},
+{
+"name": "str-92-key",
+"value": {
+"a'": 1
+},
+"yaml": "{a': 1}\n"
+},
+{
+"name": "str-92-flowkey",
+"value": {
+"k": {
+"a'": "a'"
+}
+},
+"yaml": "k: {a': a'}\n"
+},
+{
+"name": "str-92-seqmap",
+"value": {
+"links": [
+{
+"url": "a'",
+"label": "a'"
+}
+]
+},
+"yaml": "links:\n- {url: a', label: a'}\n"
+},
+{
+"name": "str-92-nested",
+"value": {
+"k": [
+[
+"a'"
+],
+{
+"a": [
+"a'"
+]
+}
+]
+},
+"yaml": "k:\n- [a']\n- a: [a']\n"
+},
+{
+"name": "str-93-block",
+"value": {
+"k": "'"
+},
+"yaml": "{k: ''''}\n"
+},
+{
+"name": "str-93-flow",
+"value": {
+"k": [
+"'",
+"'"
+]
+},
+"yaml": "k: ['''', '''']\n"
+},
+{
+"name": "str-93-flowmap",
+"value": {
+"k": {
+"a": "'"
+}
+},
+"yaml": "k: {a: ''''}\n"
+},
+{
+"name": "str-93-key",
+"value": {
+"'": 1
+},
+"yaml": "{'''': 1}\n"
+},
+{
+"name": "str-93-flowkey",
+"value": {
+"k": {
+"'": "'"
+}
+},
+"yaml": "k: {'''': ''''}\n"
+},
+{
+"name": "str-93-seqmap",
+"value": {
+"links": [
+{
+"url": "'",
+"label": "'"
+}
+]
+},
+"yaml": "links:\n- {url: '''', label: ''''}\n"
+},
+{
+"name": "str-93-nested",
+"value": {
+"k": [
+[
+"'"
+],
+{
+"a": [
+"'"
+]
+}
+]
+},
+"yaml": "k:\n- ['''']\n- a: ['''']\n"
+},
+{
+"name": "str-94-block",
+"value": {
+"k": "''"
+},
+"yaml": "{k: ''''''}\n"
+},
+{
+"name": "str-94-flow",
+"value": {
+"k": [
+"''",
+"''"
+]
+},
+"yaml": "k: ['''''', '''''']\n"
+},
+{
+"name": "str-94-flowmap",
+"value": {
+"k": {
+"a": "''"
+}
+},
+"yaml": "k: {a: ''''''}\n"
+},
+{
+"name": "str-94-key",
+"value": {
+"''": 1
+},
+"yaml": "{'''''': 1}\n"
+},
+{
+"name": "str-94-flowkey",
+"value": {
+"k": {
+"''": "''"
+}
+},
+"yaml": "k: {'''''': ''''''}\n"
+},
+{
+"name": "str-94-seqmap",
+"value": {
+"links": [
+{
+"url": "''",
+"label": "''"
+}
+]
+},
+"yaml": "links:\n- {url: '''''', label: ''''''}\n"
+},
+{
+"name": "str-94-nested",
+"value": {
+"k": [
+[
+"''"
+],
+{
+"a": [
+"''"
+]
+}
+]
+},
+"yaml": "k:\n- ['''''']\n- a: ['''''']\n"
+},
+{
+"name": "str-95-block",
+"value": {
+"k": "\"a"
+},
+"yaml": "{k: '\"a'}\n"
+},
+{
+"name": "str-95-flow",
+"value": {
+"k": [
+"\"a",
+"\"a"
+]
+},
+"yaml": "k: ['\"a', '\"a']\n"
+},
+{
+"name": "str-95-flowmap",
+"value": {
+"k": {
+"a": "\"a"
+}
+},
+"yaml": "k: {a: '\"a'}\n"
+},
+{
+"name": "str-95-key",
+"value": {
+"\"a": 1
+},
+"yaml": "{'\"a': 1}\n"
+},
+{
+"name": "str-95-flowkey",
+"value": {
+"k": {
+"\"a": "\"a"
+}
+},
+"yaml": "k: {'\"a': '\"a'}\n"
+},
+{
+"name": "str-95-seqmap",
+"value": {
+"links": [
+{
+"url": "\"a",
+"label": "\"a"
+}
+]
+},
+"yaml": "links:\n- {url: '\"a', label: '\"a'}\n"
+},
+{
+"name": "str-95-nested",
+"value": {
+"k": [
+[
+"\"a"
+],
+{
+"a": [
+"\"a"
+]
+}
+]
+},
+"yaml": "k:\n- ['\"a']\n- a: ['\"a']\n"
+},
+{
+"name": "str-96-block",
+"value": {
+"k": "a\"b"
+},
+"yaml": "{k: a\"b}\n"
+},
+{
+"name": "str-96-flow",
+"value": {
+"k": [
+"a\"b",
+"a\"b"
+]
+},
+"yaml": "k: [a\"b, a\"b]\n"
+},
+{
+"name": "str-96-flowmap",
+"value": {
+"k": {
+"a": "a\"b"
+}
+},
+"yaml": "k: {a: a\"b}\n"
+},
+{
+"name": "str-96-key",
+"value": {
+"a\"b": 1
+},
+"yaml": "{a\"b: 1}\n"
+},
+{
+"name": "str-96-flowkey",
+"value": {
+"k": {
+"a\"b": "a\"b"
+}
+},
+"yaml": "k: {a\"b: a\"b}\n"
+},
+{
+"name": "str-96-seqmap",
+"value": {
+"links": [
+{
+"url": "a\"b",
+"label": "a\"b"
+}
+]
+},
+"yaml": "links:\n- {url: a\"b, label: a\"b}\n"
+},
+{
+"name": "str-96-nested",
+"value": {
+"k": [
+[
+"a\"b"
+],
+{
+"a": [
+"a\"b"
+]
+}
+]
+},
+"yaml": "k:\n- [a\"b]\n- a: [a\"b]\n"
+},
+{
+"name": "str-97-block",
+"value": {
+"k": "\""
+},
+"yaml": "{k: '\"'}\n"
+},
+{
+"name": "str-97-flow",
+"value": {
+"k": [
+"\"",
+"\""
+]
+},
+"yaml": "k: ['\"', '\"']\n"
+},
+{
+"name": "str-97-flowmap",
+"value": {
+"k": {
+"a": "\""
+}
+},
+"yaml": "k: {a: '\"'}\n"
+},
+{
+"name": "str-97-key",
+"value": {
+"\"": 1
+},
+"yaml": "{'\"': 1}\n"
+},
+{
+"name": "str-97-flowkey",
+"value": {
+"k": {
+"\"": "\""
+}
+},
+"yaml": "k: {'\"': '\"'}\n"
+},
+{
+"name": "str-97-seqmap",
+"value": {
+"links": [
+{
+"url": "\"",
+"label": "\""
+}
+]
+},
+"yaml": "links:\n- {url: '\"', label: '\"'}\n"
+},
+{
+"name": "str-97-nested",
+"value": {
+"k": [
+[
+"\""
+],
+{
+"a": [
+"\""
+]
+}
+]
+},
+"yaml": "k:\n- ['\"']\n- a: ['\"']\n"
+},
+{
+"name": "str-98-block",
+"value": {
+"k": "\\"
+},
+"yaml": "{k: \\}\n"
+},
+{
+"name": "str-98-flow",
+"value": {
+"k": [
+"\\",
+"\\"
+]
+},
+"yaml": "k: [\\, \\]\n"
+},
+{
+"name": "str-98-flowmap",
+"value": {
+"k": {
+"a": "\\"
+}
+},
+"yaml": "k: {a: \\}\n"
+},
+{
+"name": "str-98-key",
+"value": {
+"\\": 1
+},
+"yaml": "{\\: 1}\n"
+},
+{
+"name": "str-98-flowkey",
+"value": {
+"k": {
+"\\": "\\"
+}
+},
+"yaml": "k: {\\: \\}\n"
+},
+{
+"name": "str-98-seqmap",
+"value": {
+"links": [
+{
+"url": "\\",
+"label": "\\"
+}
+]
+},
+"yaml": "links:\n- {url: \\, label: \\}\n"
+},
+{
+"name": "str-98-nested",
+"value": {
+"k": [
+[
+"\\"
+],
+{
+"a": [
+"\\"
+]
+}
+]
+},
+"yaml": "k:\n- [\\]\n- a: [\\]\n"
+},
+{
+"name": "str-99-block",
+"value": {
+"k": "a\\b"
+},
+"yaml": "{k: a\\b}\n"
+},
+{
+"name": "str-99-flow",
+"value": {
+"k": [
+"a\\b",
+"a\\b"
+]
+},
+"yaml": "k: [a\\b, a\\b]\n"
+},
+{
+"name": "str-99-flowmap",
+"value": {
+"k": {
+"a": "a\\b"
+}
+},
+"yaml": "k: {a: a\\b}\n"
+},
+{
+"name": "str-99-key",
+"value": {
+"a\\b": 1
+},
+"yaml": "{a\\b: 1}\n"
+},
+{
+"name": "str-99-flowkey",
+"value": {
+"k": {
+"a\\b": "a\\b"
+}
+},
+"yaml": "k: {a\\b: a\\b}\n"
+},
+{
+"name": "str-99-seqmap",
+"value": {
+"links": [
+{
+"url": "a\\b",
+"label": "a\\b"
+}
+]
+},
+"yaml": "links:\n- {url: a\\b, label: a\\b}\n"
+},
+{
+"name": "str-99-nested",
+"value": {
+"k": [
+[
+"a\\b"
+],
+{
+"a": [
+"a\\b"
+]
+}
+]
+},
+"yaml": "k:\n- [a\\b]\n- a: [a\\b]\n"
+},
+{
+"name": "str-100-block",
+"value": {
+"k": "---"
+},
+"yaml": "{k: '---'}\n"
+},
+{
+"name": "str-100-flow",
+"value": {
+"k": [
+"---",
+"---"
+]
+},
+"yaml": "k: ['---', '---']\n"
+},
+{
+"name": "str-100-flowmap",
+"value": {
+"k": {
+"a": "---"
+}
+},
+"yaml": "k: {a: '---'}\n"
+},
+{
+"name": "str-100-key",
+"value": {
+"---": 1
+},
+"yaml": "{'---': 1}\n"
+},
+{
+"name": "str-100-flowkey",
+"value": {
+"k": {
+"---": "---"
+}
+},
+"yaml": "k: {'---': '---'}\n"
+},
+{
+"name": "str-100-seqmap",
+"value": {
+"links": [
+{
+"url": "---",
+"label": "---"
+}
+]
+},
+"yaml": "links:\n- {url: '---', label: '---'}\n"
+},
+{
+"name": "str-100-nested",
+"value": {
+"k": [
+[
+"---"
+],
+{
+"a": [
+"---"
+]
+}
+]
+},
+"yaml": "k:\n- ['---']\n- a: ['---']\n"
+},
+{
+"name": "str-101-block",
+"value": {
+"k": "..."
+},
+"yaml": "{k: '...'}\n"
+},
+{
+"name": "str-101-flow",
+"value": {
+"k": [
+"...",
+"..."
+]
+},
+"yaml": "k: ['...', '...']\n"
+},
+{
+"name": "str-101-flowmap",
+"value": {
+"k": {
+"a": "..."
+}
+},
+"yaml": "k: {a: '...'}\n"
+},
+{
+"name": "str-101-key",
+"value": {
+"...": 1
+},
+"yaml": "{'...': 1}\n"
+},
+{
+"name": "str-101-flowkey",
+"value": {
+"k": {
+"...": "..."
+}
+},
+"yaml": "k: {'...': '...'}\n"
+},
+{
+"name": "str-101-seqmap",
+"value": {
+"links": [
+{
+"url": "...",
+"label": "..."
+}
+]
+},
+"yaml": "links:\n- {url: '...', label: '...'}\n"
+},
+{
+"name": "str-101-nested",
+"value": {
+"k": [
+[
+"..."
+],
+{
+"a": [
+"..."
+]
+}
+]
+},
+"yaml": "k:\n- ['...']\n- a: ['...']\n"
+},
+{
+"name": "str-102-block",
+"value": {
+"k": "--- x"
+},
+"yaml": "{k: '--- x'}\n"
+},
+{
+"name": "str-102-flow",
+"value": {
+"k": [
+"--- x",
+"--- x"
+]
+},
+"yaml": "k: ['--- x', '--- x']\n"
+},
+{
+"name": "str-102-flowmap",
+"value": {
+"k": {
+"a": "--- x"
+}
+},
+"yaml": "k: {a: '--- x'}\n"
+},
+{
+"name": "str-102-key",
+"value": {
+"--- x": 1
+},
+"yaml": "{'--- x': 1}\n"
+},
+{
+"name": "str-102-flowkey",
+"value": {
+"k": {
+"--- x": "--- x"
+}
+},
+"yaml": "k: {'--- x': '--- x'}\n"
+},
+{
+"name": "str-102-seqmap",
+"value": {
+"links": [
+{
+"url": "--- x",
+"label": "--- x"
+}
+]
+},
+"yaml": "links:\n- {url: '--- x', label: '--- x'}\n"
+},
+{
+"name": "str-102-nested",
+"value": {
+"k": [
+[
+"--- x"
+],
+{
+"a": [
+"--- x"
+]
+}
+]
+},
+"yaml": "k:\n- ['--- x']\n- a: ['--- x']\n"
+},
+{
+"name": "str-103-block",
+"value": {
+"k": "----"
+},
+"yaml": "{k: '----'}\n"
+},
+{
+"name": "str-103-flow",
+"value": {
+"k": [
+"----",
+"----"
+]
+},
+"yaml": "k: ['----', '----']\n"
+},
+{
+"name": "str-103-flowmap",
+"value": {
+"k": {
+"a": "----"
+}
+},
+"yaml": "k: {a: '----'}\n"
+},
+{
+"name": "str-103-key",
+"value": {
+"----": 1
+},
+"yaml": "{'----': 1}\n"
+},
+{
+"name": "str-103-flowkey",
+"value": {
+"k": {
+"----": "----"
+}
+},
+"yaml": "k: {'----': '----'}\n"
+},
+{
+"name": "str-103-seqmap",
+"value": {
+"links": [
+{
+"url": "----",
+"label": "----"
+}
+]
+},
+"yaml": "links:\n- {url: '----', label: '----'}\n"
+},
+{
+"name": "str-103-nested",
+"value": {
+"k": [
+[
+"----"
+],
+{
+"a": [
+"----"
+]
+}
+]
+},
+"yaml": "k:\n- ['----']\n- a: ['----']\n"
+},
+{
+"name": "str-104-block",
+"value": {
+"k": "-- a"
+},
+"yaml": "{k: -- a}\n"
+},
+{
+"name": "str-104-flow",
+"value": {
+"k": [
+"-- a",
+"-- a"
+]
+},
+"yaml": "k: [-- a, -- a]\n"
+},
+{
+"name": "str-104-flowmap",
+"value": {
+"k": {
+"a": "-- a"
+}
+},
+"yaml": "k: {a: -- a}\n"
+},
+{
+"name": "str-104-key",
+"value": {
+"-- a": 1
+},
+"yaml": "{-- a: 1}\n"
+},
+{
+"name": "str-104-flowkey",
+"value": {
+"k": {
+"-- a": "-- a"
+}
+},
+"yaml": "k: {-- a: -- a}\n"
+},
+{
+"name": "str-104-seqmap",
+"value": {
+"links": [
+{
+"url": "-- a",
+"label": "-- a"
+}
+]
+},
+"yaml": "links:\n- {url: -- a, label: -- a}\n"
+},
+{
+"name": "str-104-nested",
+"value": {
+"k": [
+[
+"-- a"
+],
+{
+"a": [
+"-- a"
+]
+}
+]
+},
+"yaml": "k:\n- [-- a]\n- a: [-- a]\n"
+},
+{
+"name": "str-105-block",
+"value": {
+"k": "a\nb"
+},
+"yaml": "{k: 'a\n\n    b'}\n"
+},
+{
+"name": "str-105-flow",
+"value": {
+"k": [
+"a\nb",
+"a\nb"
+]
+},
+"yaml": "k: ['a\n\n    b', 'a\n\n    b']\n"
+},
+{
+"name": "str-105-flowmap",
+"value": {
+"k": {
+"a": "a\nb"
+}
+},
+"yaml": "k: {a: 'a\n\n    b'}\n"
+},
+{
+"name": "str-105-key",
+"value": {
+"a\nb": 1
+},
+"yaml": "{? 'a\n\n    b' : 1}\n"
+},
+{
+"name": "str-105-flowkey",
+"value": {
+"k": {
+"a\nb": "a\nb"
+}
+},
+"yaml": "k: {? 'a\n\n    b' : 'a\n\n    b'}\n"
+},
+{
+"name": "str-105-seqmap",
+"value": {
+"links": [
+{
+"url": "a\nb",
+"label": "a\nb"
+}
+]
+},
+"yaml": "links:\n- {url: 'a\n\n    b', label: 'a\n\n    b'}\n"
+},
+{
+"name": "str-105-nested",
+"value": {
+"k": [
+[
+"a\nb"
+],
+{
+"a": [
+"a\nb"
+]
+}
+]
+},
+"yaml": "k:\n- ['a\n\n    b']\n- a: ['a\n\n      b']\n"
+},
+{
+"name": "str-106-block",
+"value": {
+"k": "a\n"
+},
+"yaml": "{k: 'a\n\n    '}\n"
+},
+{
+"name": "str-106-flow",
+"value": {
+"k": [
+"a\n",
+"a\n"
+]
+},
+"yaml": "k: ['a\n\n    ', 'a\n\n    ']\n"
+},
+{
+"name": "str-106-flowmap",
+"value": {
+"k": {
+"a": "a\n"
+}
+},
+"yaml": "k: {a: 'a\n\n    '}\n"
+},
+{
+"name": "str-106-key",
+"value": {
+"a\n": 1
+},
+"yaml": "{? 'a\n\n    ' : 1}\n"
+},
+{
+"name": "str-106-flowkey",
+"value": {
+"k": {
+"a\n": "a\n"
+}
+},
+"yaml": "k: {? 'a\n\n    ' : 'a\n\n    '}\n"
+},
+{
+"name": "str-106-seqmap",
+"value": {
+"links": [
+{
+"url": "a\n",
+"label": "a\n"
+}
+]
+},
+"yaml": "links:\n- {url: 'a\n\n    ', label: 'a\n\n    '}\n"
+},
+{
+"name": "str-106-nested",
+"value": {
+"k": [
+[
+"a\n"
+],
+{
+"a": [
+"a\n"
+]
+}
+]
+},
+"yaml": "k:\n- ['a\n\n    ']\n- a: ['a\n\n      ']\n"
+},
+{
+"name": "str-107-block",
+"value": {
+"k": "\na"
+},
+"yaml": "{k: '\n\n    a'}\n"
+},
+{
+"name": "str-107-flow",
+"value": {
+"k": [
+"\na",
+"\na"
+]
+},
+"yaml": "k: ['\n\n    a', '\n\n    a']\n"
+},
+{
+"name": "str-107-flowmap",
+"value": {
+"k": {
+"a": "\na"
+}
+},
+"yaml": "k: {a: '\n\n    a'}\n"
+},
+{
+"name": "str-107-key",
+"value": {
+"\na": 1
+},
+"yaml": "{? '\n\n    a' : 1}\n"
+},
+{
+"name": "str-107-flowkey",
+"value": {
+"k": {
+"\na": "\na"
+}
+},
+"yaml": "k: {? '\n\n    a' : '\n\n    a'}\n"
+},
+{
+"name": "str-107-seqmap",
+"value": {
+"links": [
+{
+"url": "\na",
+"label": "\na"
+}
+]
+},
+"yaml": "links:\n- {url: '\n\n    a', label: '\n\n    a'}\n"
+},
+{
+"name": "str-107-nested",
+"value": {
+"k": [
+[
+"\na"
+],
+{
+"a": [
+"\na"
+]
+}
+]
+},
+"yaml": "k:\n- ['\n\n    a']\n- a: ['\n\n      a']\n"
+},
+{
+"name": "str-108-block",
+"value": {
+"k": "a\n\nb"
+},
+"yaml": "{k: 'a\n\n\n    b'}\n"
+},
+{
+"name": "str-108-flow",
+"value": {
+"k": [
+"a\n\nb",
+"a\n\nb"
+]
+},
+"yaml": "k: ['a\n\n\n    b', 'a\n\n\n    b']\n"
+},
+{
+"name": "str-108-flowmap",
+"value": {
+"k": {
+"a": "a\n\nb"
+}
+},
+"yaml": "k: {a: 'a\n\n\n    b'}\n"
+},
+{
+"name": "str-108-key",
+"value": {
+"a\n\nb": 1
+},
+"yaml": "{? 'a\n\n\n    b' : 1}\n"
+},
+{
+"name": "str-108-flowkey",
+"value": {
+"k": {
+"a\n\nb": "a\n\nb"
+}
+},
+"yaml": "k: {? 'a\n\n\n    b' : 'a\n\n\n    b'}\n"
+},
+{
+"name": "str-108-seqmap",
+"value": {
+"links": [
+{
+"url": "a\n\nb",
+"label": "a\n\nb"
+}
+]
+},
+"yaml": "links:\n- {url: 'a\n\n\n    b', label: 'a\n\n\n    b'}\n"
+},
+{
+"name": "str-108-nested",
+"value": {
+"k": [
+[
+"a\n\nb"
+],
+{
+"a": [
+"a\n\nb"
+]
+}
+]
+},
+"yaml": "k:\n- ['a\n\n\n    b']\n- a: ['a\n\n\n      b']\n"
+},
+{
+"name": "str-109-block",
+"value": {
+"k": "a\n\n"
+},
+"yaml": "{k: 'a\n\n\n    '}\n"
+},
+{
+"name": "str-109-flow",
+"value": {
+"k": [
+"a\n\n",
+"a\n\n"
+]
+},
+"yaml": "k: ['a\n\n\n    ', 'a\n\n\n    ']\n"
+},
+{
+"name": "str-109-flowmap",
+"value": {
+"k": {
+"a": "a\n\n"
+}
+},
+"yaml": "k: {a: 'a\n\n\n    '}\n"
+},
+{
+"name": "str-109-key",
+"value": {
+"a\n\n": 1
+},
+"yaml": "{? 'a\n\n\n    ' : 1}\n"
+},
+{
+"name": "str-109-flowkey",
+"value": {
+"k": {
+"a\n\n": "a\n\n"
+}
+},
+"yaml": "k: {? 'a\n\n\n    ' : 'a\n\n\n    '}\n"
+},
+{
+"name": "str-109-seqmap",
+"value": {
+"links": [
+{
+"url": "a\n\n",
+"label": "a\n\n"
+}
+]
+},
+"yaml": "links:\n- {url: 'a\n\n\n    ', label: 'a\n\n\n    '}\n"
+},
+{
+"name": "str-109-nested",
+"value": {
+"k": [
+[
+"a\n\n"
+],
+{
+"a": [
+"a\n\n"
+]
+}
+]
+},
+"yaml": "k:\n- ['a\n\n\n    ']\n- a: ['a\n\n\n      ']\n"
+},
+{
+"name": "str-110-block",
+"value": {
+"k": "a\n b"
+},
+"yaml": "{k: \"a\\n b\"}\n"
+},
+{
+"name": "str-110-flow",
+"value": {
+"k": [
+"a\n b",
+"a\n b"
+]
+},
+"yaml": "k: [\"a\\n b\", \"a\\n b\"]\n"
+},
+{
+"name": "str-110-flowmap",
+"value": {
+"k": {
+"a": "a\n b"
+}
+},
+"yaml": "k: {a: \"a\\n b\"}\n"
+},
+{
+"name": "str-110-key",
+"value": {
+"a\n b": 1
+},
+"yaml": "{? \"a\\n b\" : 1}\n"
+},
+{
+"name": "str-110-flowkey",
+"value": {
+"k": {
+"a\n b": "a\n b"
+}
+},
+"yaml": "k: {? \"a\\n b\" : \"a\\n b\"}\n"
+},
+{
+"name": "str-110-seqmap",
+"value": {
+"links": [
+{
+"url": "a\n b",
+"label": "a\n b"
+}
+]
+},
+"yaml": "links:\n- {url: \"a\\n b\", label: \"a\\n b\"}\n"
+},
+{
+"name": "str-110-nested",
+"value": {
+"k": [
+[
+"a\n b"
+],
+{
+"a": [
+"a\n b"
+]
+}
+]
+},
+"yaml": "k:\n- [\"a\\n b\"]\n- a: [\"a\\n b\"]\n"
+},
+{
+"name": "str-111-block",
+"value": {
+"k": "a \nb"
+},
+"yaml": "{k: \"a \\nb\"}\n"
+},
+{
+"name": "str-111-flow",
+"value": {
+"k": [
+"a \nb",
+"a \nb"
+]
+},
+"yaml": "k: [\"a \\nb\", \"a \\nb\"]\n"
+},
+{
+"name": "str-111-flowmap",
+"value": {
+"k": {
+"a": "a \nb"
+}
+},
+"yaml": "k: {a: \"a \\nb\"}\n"
+},
+{
+"name": "str-111-key",
+"value": {
+"a \nb": 1
+},
+"yaml": "{? \"a \\nb\" : 1}\n"
+},
+{
+"name": "str-111-flowkey",
+"value": {
+"k": {
+"a \nb": "a \nb"
+}
+},
+"yaml": "k: {? \"a \\nb\" : \"a \\nb\"}\n"
+},
+{
+"name": "str-111-seqmap",
+"value": {
+"links": [
+{
+"url": "a \nb",
+"label": "a \nb"
+}
+]
+},
+"yaml": "links:\n- {url: \"a \\nb\", label: \"a \\nb\"}\n"
+},
+{
+"name": "str-111-nested",
+"value": {
+"k": [
+[
+"a \nb"
+],
+{
+"a": [
+"a \nb"
+]
+}
+]
+},
+"yaml": "k:\n- [\"a \\nb\"]\n- a: [\"a \\nb\"]\n"
+},
+{
+"name": "str-112-block",
+"value": {
+"k": "a\t\nb"
+},
+"yaml": "{k: \"a\\t\\nb\"}\n"
+},
+{
+"name": "str-112-flow",
+"value": {
+"k": [
+"a\t\nb",
+"a\t\nb"
+]
+},
+"yaml": "k: [\"a\\t\\nb\", \"a\\t\\nb\"]\n"
+},
+{
+"name": "str-112-flowmap",
+"value": {
+"k": {
+"a": "a\t\nb"
+}
+},
+"yaml": "k: {a: \"a\\t\\nb\"}\n"
+},
+{
+"name": "str-112-key",
+"value": {
+"a\t\nb": 1
+},
+"yaml": "{? \"a\\t\\nb\" : 1}\n"
+},
+{
+"name": "str-112-flowkey",
+"value": {
+"k": {
+"a\t\nb": "a\t\nb"
+}
+},
+"yaml": "k: {? \"a\\t\\nb\" : \"a\\t\\nb\"}\n"
+},
+{
+"name": "str-112-seqmap",
+"value": {
+"links": [
+{
+"url": "a\t\nb",
+"label": "a\t\nb"
+}
+]
+},
+"yaml": "links:\n- {url: \"a\\t\\nb\", label: \"a\\t\\nb\"}\n"
+},
+{
+"name": "str-112-nested",
+"value": {
+"k": [
+[
+"a\t\nb"
+],
+{
+"a": [
+"a\t\nb"
+]
+}
+]
+},
+"yaml": "k:\n- [\"a\\t\\nb\"]\n- a: [\"a\\t\\nb\"]\n"
+},
+{
+"name": "str-113-block",
+"value": {
+"k": " a"
+},
+"yaml": "{k: ' a'}\n"
+},
+{
+"name": "str-113-flow",
+"value": {
+"k": [
+" a",
+" a"
+]
+},
+"yaml": "k: [' a', ' a']\n"
+},
+{
+"name": "str-113-flowmap",
+"value": {
+"k": {
+"a": " a"
+}
+},
+"yaml": "k: {a: ' a'}\n"
+},
+{
+"name": "str-113-key",
+"value": {
+" a": 1
+},
+"yaml": "{' a': 1}\n"
+},
+{
+"name": "str-113-flowkey",
+"value": {
+"k": {
+" a": " a"
+}
+},
+"yaml": "k: {' a': ' a'}\n"
+},
+{
+"name": "str-113-seqmap",
+"value": {
+"links": [
+{
+"url": " a",
+"label": " a"
+}
+]
+},
+"yaml": "links:\n- {url: ' a', label: ' a'}\n"
+},
+{
+"name": "str-113-nested",
+"value": {
+"k": [
+[
+" a"
+],
+{
+"a": [
+" a"
+]
+}
+]
+},
+"yaml": "k:\n- [' a']\n- a: [' a']\n"
+},
+{
+"name": "str-114-block",
+"value": {
+"k": "a "
+},
+"yaml": "{k: 'a '}\n"
+},
+{
+"name": "str-114-flow",
+"value": {
+"k": [
+"a ",
+"a "
+]
+},
+"yaml": "k: ['a ', 'a ']\n"
+},
+{
+"name": "str-114-flowmap",
+"value": {
+"k": {
+"a": "a "
+}
+},
+"yaml": "k: {a: 'a '}\n"
+},
+{
+"name": "str-114-key",
+"value": {
+"a ": 1
+},
+"yaml": "{'a ': 1}\n"
+},
+{
+"name": "str-114-flowkey",
+"value": {
+"k": {
+"a ": "a "
+}
+},
+"yaml": "k: {'a ': 'a '}\n"
+},
+{
+"name": "str-114-seqmap",
+"value": {
+"links": [
+{
+"url": "a ",
+"label": "a "
+}
+]
+},
+"yaml": "links:\n- {url: 'a ', label: 'a '}\n"
+},
+{
+"name": "str-114-nested",
+"value": {
+"k": [
+[
+"a "
+],
+{
+"a": [
+"a "
+]
+}
+]
+},
+"yaml": "k:\n- ['a ']\n- a: ['a ']\n"
+},
+{
+"name": "str-115-block",
+"value": {
+"k": "a  b"
+},
+"yaml": "{k: a  b}\n"
+},
+{
+"name": "str-115-flow",
+"value": {
+"k": [
+"a  b",
+"a  b"
+]
+},
+"yaml": "k: [a  b, a  b]\n"
+},
+{
+"name": "str-115-flowmap",
+"value": {
+"k": {
+"a": "a  b"
+}
+},
+"yaml": "k: {a: a  b}\n"
+},
+{
+"name": "str-115-key",
+"value": {
+"a  b": 1
+},
+"yaml": "{a  b: 1}\n"
+},
+{
+"name": "str-115-flowkey",
+"value": {
+"k": {
+"a  b": "a  b"
+}
+},
+"yaml": "k: {a  b: a  b}\n"
+},
+{
+"name": "str-115-seqmap",
+"value": {
+"links": [
+{
+"url": "a  b",
+"label": "a  b"
+}
+]
+},
+"yaml": "links:\n- {url: a  b, label: a  b}\n"
+},
+{
+"name": "str-115-nested",
+"value": {
+"k": [
+[
+"a  b"
+],
+{
+"a": [
+"a  b"
+]
+}
+]
+},
+"yaml": "k:\n- [a  b]\n- a: [a  b]\n"
+},
+{
+"name": "str-116-block",
+"value": {
+"k": "\t"
+},
+"yaml": "{k: \"\\t\"}\n"
+},
+{
+"name": "str-116-flow",
+"value": {
+"k": [
+"\t",
+"\t"
+]
+},
+"yaml": "k: [\"\\t\", \"\\t\"]\n"
+},
+{
+"name": "str-116-flowmap",
+"value": {
+"k": {
+"a": "\t"
+}
+},
+"yaml": "k: {a: \"\\t\"}\n"
+},
+{
+"name": "str-116-key",
+"value": {
+"\t": 1
+},
+"yaml": "{\"\\t\": 1}\n"
+},
+{
+"name": "str-116-flowkey",
+"value": {
+"k": {
+"\t": "\t"
+}
+},
+"yaml": "k: {\"\\t\": \"\\t\"}\n"
+},
+{
+"name": "str-116-seqmap",
+"value": {
+"links": [
+{
+"url": "\t",
+"label": "\t"
+}
+]
+},
+"yaml": "links:\n- {url: \"\\t\", label: \"\\t\"}\n"
+},
+{
+"name": "str-116-nested",
+"value": {
+"k": [
+[
+"\t"
+],
+{
+"a": [
+"\t"
+]
+}
+]
+},
+"yaml": "k:\n- [\"\\t\"]\n- a: [\"\\t\"]\n"
+},
+{
+"name": "str-117-block",
+"value": {
+"k": "a\tb"
+},
+"yaml": "{k: \"a\\tb\"}\n"
+},
+{
+"name": "str-117-flow",
+"value": {
+"k": [
+"a\tb",
+"a\tb"
+]
+},
+"yaml": "k: [\"a\\tb\", \"a\\tb\"]\n"
+},
+{
+"name": "str-117-flowmap",
+"value": {
+"k": {
+"a": "a\tb"
+}
+},
+"yaml": "k: {a: \"a\\tb\"}\n"
+},
+{
+"name": "str-117-key",
+"value": {
+"a\tb": 1
+},
+"yaml": "{\"a\\tb\": 1}\n"
+},
+{
+"name": "str-117-flowkey",
+"value": {
+"k": {
+"a\tb": "a\tb"
+}
+},
+"yaml": "k: {\"a\\tb\": \"a\\tb\"}\n"
+},
+{
+"name": "str-117-seqmap",
+"value": {
+"links": [
+{
+"url": "a\tb",
+"label": "a\tb"
+}
+]
+},
+"yaml": "links:\n- {url: \"a\\tb\", label: \"a\\tb\"}\n"
+},
+{
+"name": "str-117-nested",
+"value": {
+"k": [
+[
+"a\tb"
+],
+{
+"a": [
+"a\tb"
+]
+}
+]
+},
+"yaml": "k:\n- [\"a\\tb\"]\n- a: [\"a\\tb\"]\n"
+},
+{
+"name": "str-118-block",
+"value": {
+"k": "\ta"
+},
+"yaml": "{k: \"\\ta\"}\n"
+},
+{
+"name": "str-118-flow",
+"value": {
+"k": [
+"\ta",
+"\ta"
+]
+},
+"yaml": "k: [\"\\ta\", \"\\ta\"]\n"
+},
+{
+"name": "str-118-flowmap",
+"value": {
+"k": {
+"a": "\ta"
+}
+},
+"yaml": "k: {a: \"\\ta\"}\n"
+},
+{
+"name": "str-118-key",
+"value": {
+"\ta": 1
+},
+"yaml": "{\"\\ta\": 1}\n"
+},
+{
+"name": "str-118-flowkey",
+"value": {
+"k": {
+"\ta": "\ta"
+}
+},
+"yaml": "k: {\"\\ta\": \"\\ta\"}\n"
+},
+{
+"name": "str-118-seqmap",
+"value": {
+"links": [
+{
+"url": "\ta",
+"label": "\ta"
+}
+]
+},
+"yaml": "links:\n- {url: \"\\ta\", label: \"\\ta\"}\n"
+},
+{
+"name": "str-118-nested",
+"value": {
+"k": [
+[
+"\ta"
+],
+{
+"a": [
+"\ta"
+]
+}
+]
+},
+"yaml": "k:\n- [\"\\ta\"]\n- a: [\"\\ta\"]\n"
+},
+{
+"name": "str-119-block",
+"value": {
+"k": "é"
+},
+"yaml": "{k: é}\n"
+},
+{
+"name": "str-119-flow",
+"value": {
+"k": [
+"é",
+"é"
+]
+},
+"yaml": "k: [é, é]\n"
+},
+{
+"name": "str-119-flowmap",
+"value": {
+"k": {
+"a": "é"
+}
+},
+"yaml": "k: {a: é}\n"
+},
+{
+"name": "str-119-key",
+"value": {
+"é": 1
+},
+"yaml": "{é: 1}\n"
+},
+{
+"name": "str-119-flowkey",
+"value": {
+"k": {
+"é": "é"
+}
+},
+"yaml": "k: {é: é}\n"
+},
+{
+"name": "str-119-seqmap",
+"value": {
+"links": [
+{
+"url": "é",
+"label": "é"
+}
+]
+},
+"yaml": "links:\n- {url: é, label: é}\n"
+},
+{
+"name": "str-119-nested",
+"value": {
+"k": [
+[
+"é"
+],
+{
+"a": [
+"é"
+]
+}
+]
+},
+"yaml": "k:\n- [é]\n- a: [é]\n"
+},
+{
+"name": "str-120-block",
+"value": {
+"k": "café"
+},
+"yaml": "{k: café}\n"
+},
+{
+"name": "str-120-flow",
+"value": {
+"k": [
+"café",
+"café"
+]
+},
+"yaml": "k: [café, café]\n"
+},
+{
+"name": "str-120-flowmap",
+"value": {
+"k": {
+"a": "café"
+}
+},
+"yaml": "k: {a: café}\n"
+},
+{
+"name": "str-120-key",
+"value": {
+"café": 1
+},
+"yaml": "{café: 1}\n"
+},
+{
+"name": "str-120-flowkey",
+"value": {
+"k": {
+"café": "café"
+}
+},
+"yaml": "k: {café: café}\n"
+},
+{
+"name": "str-120-seqmap",
+"value": {
+"links": [
+{
+"url": "café",
+"label": "café"
+}
+]
+},
+"yaml": "links:\n- {url: café, label: café}\n"
+},
+{
+"name": "str-120-nested",
+"value": {
+"k": [
+[
+"café"
+],
+{
+"a": [
+"café"
+]
+}
+]
+},
+"yaml": "k:\n- [café]\n- a: [café]\n"
+},
+{
+"name": "str-121-block",
+"value": {
+"k": "日本語"
+},
+"yaml": "{k: 日本語}\n"
+},
+{
+"name": "str-121-flow",
+"value": {
+"k": [
+"日本語",
+"日本語"
+]
+},
+"yaml": "k: [日本語, 日本語]\n"
+},
+{
+"name": "str-121-flowmap",
+"value": {
+"k": {
+"a": "日本語"
+}
+},
+"yaml": "k: {a: 日本語}\n"
+},
+{
+"name": "str-121-key",
+"value": {
+"日本語": 1
+},
+"yaml": "{日本語: 1}\n"
+},
+{
+"name": "str-121-flowkey",
+"value": {
+"k": {
+"日本語": "日本語"
+}
+},
+"yaml": "k: {日本語: 日本語}\n"
+},
+{
+"name": "str-121-seqmap",
+"value": {
+"links": [
+{
+"url": "日本語",
+"label": "日本語"
+}
+]
+},
+"yaml": "links:\n- {url: 日本語, label: 日本語}\n"
+},
+{
+"name": "str-121-nested",
+"value": {
+"k": [
+[
+"日本語"
+],
+{
+"a": [
+"日本語"
+]
+}
+]
+},
+"yaml": "k:\n- [日本語]\n- a: [日本語]\n"
+},
+{
+"name": "str-122-block",
+"value": {
+"k": "😀"
+},
+"yaml": "{k: 😀}\n"
+},
+{
+"name": "str-122-flow",
+"value": {
+"k": [
+"😀",
+"😀"
+]
+},
+"yaml": "k: [😀, 😀]\n"
+},
+{
+"name": "str-122-flowmap",
+"value": {
+"k": {
+"a": "😀"
+}
+},
+"yaml": "k: {a: 😀}\n"
+},
+{
+"name": "str-122-key",
+"value": {
+"😀": 1
+},
+"yaml": "{😀: 1}\n"
+},
+{
+"name": "str-122-flowkey",
+"value": {
+"k": {
+"😀": "😀"
+}
+},
+"yaml": "k: {😀: 😀}\n"
+},
+{
+"name": "str-122-seqmap",
+"value": {
+"links": [
+{
+"url": "😀",
+"label": "😀"
+}
+]
+},
+"yaml": "links:\n- {url: 😀, label: 😀}\n"
+},
+{
+"name": "str-122-nested",
+"value": {
+"k": [
+[
+"😀"
+],
+{
+"a": [
+"😀"
+]
+}
+]
+},
+"yaml": "k:\n- [😀]\n- a: [😀]\n"
+},
+{
+"name": "str-123-block",
+"value": {
+"k": "a😀"
+},
+"yaml": "{k: a😀}\n"
+},
+{
+"name": "str-123-flow",
+"value": {
+"k": [
+"a😀",
+"a😀"
+]
+},
+"yaml": "k: [a😀, a😀]\n"
+},
+{
+"name": "str-123-flowmap",
+"value": {
+"k": {
+"a": "a😀"
+}
+},
+"yaml": "k: {a: a😀}\n"
+},
+{
+"name": "str-123-key",
+"value": {
+"a😀": 1
+},
+"yaml": "{a😀: 1}\n"
+},
+{
+"name": "str-123-flowkey",
+"value": {
+"k": {
+"a😀": "a😀"
+}
+},
+"yaml": "k: {a😀: a😀}\n"
+},
+{
+"name": "str-123-seqmap",
+"value": {
+"links": [
+{
+"url": "a😀",
+"label": "a😀"
+}
+]
+},
+"yaml": "links:\n- {url: a😀, label: a😀}\n"
+},
+{
+"name": "str-123-nested",
+"value": {
+"k": [
+[
+"a😀"
+],
+{
+"a": [
+"a😀"
+]
+}
+]
+},
+"yaml": "k:\n- [a😀]\n- a: [a😀]\n"
+},
+{
+"name": "str-124-block",
+"value": {
+"k": ""
+},
+"yaml": "{k: '    '}\n"
+},
+{
+"name": "str-124-flow",
+"value": {
+"k": [
+"",
+""
+]
+},
+"yaml": "k: ['    ', '    ']\n"
+},
+{
+"name": "str-124-flowmap",
+"value": {
+"k": {
+"a": ""
+}
+},
+"yaml": "k: {a: '    '}\n"
+},
+{
+"name": "str-124-key",
+"value": {
+"": 1
+},
+"yaml": "{? '    ' : 1}\n"
+},
+{
+"name": "str-124-flowkey",
+"value": {
+"k": {
+"": ""
+}
+},
+"yaml": "k: {? '    ' : '    '}\n"
+},
+{
+"name": "str-124-seqmap",
+"value": {
+"links": [
+{
+"url": "",
+"label": ""
+}
+]
+},
+"yaml": "links:\n- {url: '    ', label: '    '}\n"
+},
+{
+"name": "str-124-nested",
+"value": {
+"k": [
+[
+""
+],
+{
+"a": [
+""
+]
+}
+]
+},
+"yaml": "k:\n- ['    ']\n- a: ['      ']\n"
+},
+{
+"name": "str-125-block",
+"value": {
+"k": "a b"
+},
+"yaml": "{k: 'a     b'}\n"
+},
+{
+"name": "str-125-flow",
+"value": {
+"k": [
+"a b",
+"a b"
+]
+},
+"yaml": "k: ['a     b', 'a     b']\n"
+},
+{
+"name": "str-125-flowmap",
+"value": {
+"k": {
+"a": "a b"
+}
+},
+"yaml": "k: {a: 'a     b'}\n"
+},
+{
+"name": "str-125-key",
+"value": {
+"a b": 1
+},
+"yaml": "{? 'a     b' : 1}\n"
+},
+{
+"name": "str-125-flowkey",
+"value": {
+"k": {
+"a b": "a b"
+}
+},
+"yaml": "k: {? 'a     b' : 'a     b'}\n"
+},
+{
+"name": "str-125-seqmap",
+"value": {
+"links": [
+{
+"url": "a b",
+"label": "a b"
+}
+]
+},
+"yaml": "links:\n- {url: 'a     b', label: 'a     b'}\n"
+},
+{
+"name": "str-125-nested",
+"value": {
+"k": [
+[
+"a b"
+],
+{
+"a": [
+"a b"
+]
+}
+]
+},
+"yaml": "k:\n- ['a     b']\n- a: ['a       b']\n"
+},
+{
+"name": "str-126-block",
+"value": {
+"k": " "
+},
+"yaml": "{k: '     '}\n"
+},
+{
+"name": "str-126-flow",
+"value": {
+"k": [
+" ",
+" "
+]
+},
+"yaml": "k: ['     ', '     ']\n"
+},
+{
+"name": "str-126-flowmap",
+"value": {
+"k": {
+"a": " "
+}
+},
+"yaml": "k: {a: '     '}\n"
+},
+{
+"name": "str-126-key",
+"value": {
+" ": 1
+},
+"yaml": "{? '     ' : 1}\n"
+},
+{
+"name": "str-126-flowkey",
+"value": {
+"k": {
+" ": " "
+}
+},
+"yaml": "k: {? '     ' : '     '}\n"
+},
+{
+"name": "str-126-seqmap",
+"value": {
+"links": [
+{
+"url": " ",
+"label": " "
+}
+]
+},
+"yaml": "links:\n- {url: '     ', label: '     '}\n"
+},
+{
+"name": "str-126-nested",
+"value": {
+"k": [
+[
+" "
+],
+{
+"a": [
+" "
+]
+}
+]
+},
+"yaml": "k:\n- ['     ']\n- a: ['       ']\n"
+},
+{
+"name": "str-127-block",
+"value": {
+"k": "﻿"
+},
+"yaml": "{k: \"\\uFEFF\"}\n"
+},
+{
+"name": "str-127-flow",
+"value": {
+"k": [
+"﻿",
+"﻿"
+]
+},
+"yaml": "k: [\"\\uFEFF\", \"\\uFEFF\"]\n"
+},
+{
+"name": "str-127-flowmap",
+"value": {
+"k": {
+"a": "﻿"
+}
+},
+"yaml": "k: {a: \"\\uFEFF\"}\n"
+},
+{
+"name": "str-127-key",
+"value": {
+"﻿": 1
+},
+"yaml": "{\"\\uFEFF\": 1}\n"
+},
+{
+"name": "str-127-flowkey",
+"value": {
+"k": {
+"﻿": "﻿"
+}
+},
+"yaml": "k: {\"\\uFEFF\": \"\\uFEFF\"}\n"
+},
+{
+"name": "str-127-seqmap",
+"value": {
+"links": [
+{
+"url": "﻿",
+"label": "﻿"
+}
+]
+},
+"yaml": "links:\n- {url: \"\\uFEFF\", label: \"\\uFEFF\"}\n"
+},
+{
+"name": "str-127-nested",
+"value": {
+"k": [
+[
+"﻿"
+],
+{
+"a": [
+"﻿"
+]
+}
+]
+},
+"yaml": "k:\n- [\"\\uFEFF\"]\n- a: [\"\\uFEFF\"]\n"
+},
+{
+"name": "str-128-block",
+"value": {
+"k": "\u0000"
+},
+"yaml": "{k: \"\\0\"}\n"
+},
+{
+"name": "str-128-flow",
+"value": {
+"k": [
+"\u0000",
+"\u0000"
+]
+},
+"yaml": "k: [\"\\0\", \"\\0\"]\n"
+},
+{
+"name": "str-128-flowmap",
+"value": {
+"k": {
+"a": "\u0000"
+}
+},
+"yaml": "k: {a: \"\\0\"}\n"
+},
+{
+"name": "str-128-key",
+"value": {
+"\u0000": 1
+},
+"yaml": "{\"\\0\": 1}\n"
+},
+{
+"name": "str-128-flowkey",
+"value": {
+"k": {
+"\u0000": "\u0000"
+}
+},
+"yaml": "k: {\"\\0\": \"\\0\"}\n"
+},
+{
+"name": "str-128-seqmap",
+"value": {
+"links": [
+{
+"url": "\u0000",
+"label": "\u0000"
+}
+]
+},
+"yaml": "links:\n- {url: \"\\0\", label: \"\\0\"}\n"
+},
+{
+"name": "str-128-nested",
+"value": {
+"k": [
+[
+"\u0000"
+],
+{
+"a": [
+"\u0000"
+]
+}
+]
+},
+"yaml": "k:\n- [\"\\0\"]\n- a: [\"\\0\"]\n"
+},
+{
+"name": "str-129-block",
+"value": {
+"k": "\u0007"
+},
+"yaml": "{k: \"\\a\"}\n"
+},
+{
+"name": "str-129-flow",
+"value": {
+"k": [
+"\u0007",
+"\u0007"
+]
+},
+"yaml": "k: [\"\\a\", \"\\a\"]\n"
+},
+{
+"name": "str-129-flowmap",
+"value": {
+"k": {
+"a": "\u0007"
+}
+},
+"yaml": "k: {a: \"\\a\"}\n"
+},
+{
+"name": "str-129-key",
+"value": {
+"\u0007": 1
+},
+"yaml": "{\"\\a\": 1}\n"
+},
+{
+"name": "str-129-flowkey",
+"value": {
+"k": {
+"\u0007": "\u0007"
+}
+},
+"yaml": "k: {\"\\a\": \"\\a\"}\n"
+},
+{
+"name": "str-129-seqmap",
+"value": {
+"links": [
+{
+"url": "\u0007",
+"label": "\u0007"
+}
+]
+},
+"yaml": "links:\n- {url: \"\\a\", label: \"\\a\"}\n"
+},
+{
+"name": "str-129-nested",
+"value": {
+"k": [
+[
+"\u0007"
+],
+{
+"a": [
+"\u0007"
+]
+}
+]
+},
+"yaml": "k:\n- [\"\\a\"]\n- a: [\"\\a\"]\n"
+},
+{
+"name": "str-130-block",
+"value": {
+"k": "\u001b"
+},
+"yaml": "{k: \"\\e\"}\n"
+},
+{
+"name": "str-130-flow",
+"value": {
+"k": [
+"\u001b",
+"\u001b"
+]
+},
+"yaml": "k: [\"\\e\", \"\\e\"]\n"
+},
+{
+"name": "str-130-flowmap",
+"value": {
+"k": {
+"a": "\u001b"
+}
+},
+"yaml": "k: {a: \"\\e\"}\n"
+},
+{
+"name": "str-130-key",
+"value": {
+"\u001b": 1
+},
+"yaml": "{\"\\e\": 1}\n"
+},
+{
+"name": "str-130-flowkey",
+"value": {
+"k": {
+"\u001b": "\u001b"
+}
+},
+"yaml": "k: {\"\\e\": \"\\e\"}\n"
+},
+{
+"name": "str-130-seqmap",
+"value": {
+"links": [
+{
+"url": "\u001b",
+"label": "\u001b"
+}
+]
+},
+"yaml": "links:\n- {url: \"\\e\", label: \"\\e\"}\n"
+},
+{
+"name": "str-130-nested",
+"value": {
+"k": [
+[
+"\u001b"
+],
+{
+"a": [
+"\u001b"
+]
+}
+]
+},
+"yaml": "k:\n- [\"\\e\"]\n- a: [\"\\e\"]\n"
+},
+{
+"name": "str-131-block",
+"value": {
+"k": ""
+},
+"yaml": "{k: \"\\x7F\"}\n"
+},
+{
+"name": "str-131-flow",
+"value": {
+"k": [
+"",
+""
+]
+},
+"yaml": "k: [\"\\x7F\", \"\\x7F\"]\n"
+},
+{
+"name": "str-131-flowmap",
+"value": {
+"k": {
+"a": ""
+}
+},
+"yaml": "k: {a: \"\\x7F\"}\n"
+},
+{
+"name": "str-131-key",
+"value": {
+"": 1
+},
+"yaml": "{\"\\x7F\": 1}\n"
+},
+{
+"name": "str-131-flowkey",
+"value": {
+"k": {
+"": ""
+}
+},
+"yaml": "k: {\"\\x7F\": \"\\x7F\"}\n"
+},
+{
+"name": "str-131-seqmap",
+"value": {
+"links": [
+{
+"url": "",
+"label": ""
+}
+]
+},
+"yaml": "links:\n- {url: \"\\x7F\", label: \"\\x7F\"}\n"
+},
+{
+"name": "str-131-nested",
+"value": {
+"k": [
+[
+""
+],
+{
+"a": [
+""
+]
+}
+]
+},
+"yaml": "k:\n- [\"\\x7F\"]\n- a: [\"\\x7F\"]\n"
+},
+{
+"name": "str-132-block",
+"value": {
+"k": " "
+},
+"yaml": "{k:  }\n"
+},
+{
+"name": "str-132-flow",
+"value": {
+"k": [
+" ",
+" "
+]
+},
+"yaml": "k: [ ,  ]\n"
+},
+{
+"name": "str-132-flowmap",
+"value": {
+"k": {
+"a": " "
+}
+},
+"yaml": "k: {a:  }\n"
+},
+{
+"name": "str-132-key",
+"value": {
+" ": 1
+},
+"yaml": "{ : 1}\n"
+},
+{
+"name": "str-132-flowkey",
+"value": {
+"k": {
+" ": " "
+}
+},
+"yaml": "k: { :  }\n"
+},
+{
+"name": "str-132-seqmap",
+"value": {
+"links": [
+{
+"url": " ",
+"label": " "
+}
+]
+},
+"yaml": "links:\n- {url:  , label:  }\n"
+},
+{
+"name": "str-132-nested",
+"value": {
+"k": [
+[
+" "
+],
+{
+"a": [
+" "
+]
+}
+]
+},
+"yaml": "k:\n- [ ]\n- a: [ ]\n"
+},
+{
+"name": "str-133-block",
+"value": {
+"k": "a b"
+},
+"yaml": "{k: a b}\n"
+},
+{
+"name": "str-133-flow",
+"value": {
+"k": [
+"a b",
+"a b"
+]
+},
+"yaml": "k: [a b, a b]\n"
+},
+{
+"name": "str-133-flowmap",
+"value": {
+"k": {
+"a": "a b"
+}
+},
+"yaml": "k: {a: a b}\n"
+},
+{
+"name": "str-133-key",
+"value": {
+"a b": 1
+},
+"yaml": "{a b: 1}\n"
+},
+{
+"name": "str-133-flowkey",
+"value": {
+"k": {
+"a b": "a b"
+}
+},
+"yaml": "k: {a b: a b}\n"
+},
+{
+"name": "str-133-seqmap",
+"value": {
+"links": [
+{
+"url": "a b",
+"label": "a b"
+}
+]
+},
+"yaml": "links:\n- {url: a b, label: a b}\n"
+},
+{
+"name": "str-133-nested",
+"value": {
+"k": [
+[
+"a b"
+],
+{
+"a": [
+"a b"
+]
+}
+]
+},
+"yaml": "k:\n- [a b]\n- a: [a b]\n"
+},
+{
+"name": "str-134-block",
+"value": {
+"k": ""
+},
+"yaml": "{k: \"\\x9F\"}\n"
+},
+{
+"name": "str-134-flow",
+"value": {
+"k": [
+"",
+""
+]
+},
+"yaml": "k: [\"\\x9F\", \"\\x9F\"]\n"
+},
+{
+"name": "str-134-flowmap",
+"value": {
+"k": {
+"a": ""
+}
+},
+"yaml": "k: {a: \"\\x9F\"}\n"
+},
+{
+"name": "str-134-key",
+"value": {
+"": 1
+},
+"yaml": "{\"\\x9F\": 1}\n"
+},
+{
+"name": "str-134-flowkey",
+"value": {
+"k": {
+"": ""
+}
+},
+"yaml": "k: {\"\\x9F\": \"\\x9F\"}\n"
+},
+{
+"name": "str-134-seqmap",
+"value": {
+"links": [
+{
+"url": "",
+"label": ""
+}
+]
+},
+"yaml": "links:\n- {url: \"\\x9F\", label: \"\\x9F\"}\n"
+},
+{
+"name": "str-134-nested",
+"value": {
+"k": [
+[
+""
+],
+{
+"a": [
+""
+]
+}
+]
+},
+"yaml": "k:\n- [\"\\x9F\"]\n- a: [\"\\x9F\"]\n"
+},
+{
+"name": "str-135-block",
+"value": {
+"k": "퟿"
+},
+"yaml": "{k: ퟿}\n"
+},
+{
+"name": "str-135-flow",
+"value": {
+"k": [
+"퟿",
+"퟿"
+]
+},
+"yaml": "k: [퟿, ퟿]\n"
+},
+{
+"name": "str-135-flowmap",
+"value": {
+"k": {
+"a": "퟿"
+}
+},
+"yaml": "k: {a: ퟿}\n"
+},
+{
+"name": "str-135-key",
+"value": {
+"퟿": 1
+},
+"yaml": "{퟿: 1}\n"
+},
+{
+"name": "str-135-flowkey",
+"value": {
+"k": {
+"퟿": "퟿"
+}
+},
+"yaml": "k: {퟿: ퟿}\n"
+},
+{
+"name": "str-135-seqmap",
+"value": {
+"links": [
+{
+"url": "퟿",
+"label": "퟿"
+}
+]
+},
+"yaml": "links:\n- {url: ퟿, label: ퟿}\n"
+},
+{
+"name": "str-135-nested",
+"value": {
+"k": [
+[
+"퟿"
+],
+{
+"a": [
+"퟿"
+]
+}
+]
+},
+"yaml": "k:\n- [퟿]\n- a: [퟿]\n"
+},
+{
+"name": "str-136-block",
+"value": {
+"k": ""
+},
+"yaml": "{k: }\n"
+},
+{
+"name": "str-136-flow",
+"value": {
+"k": [
+"",
+""
+]
+},
+"yaml": "k: [, ]\n"
+},
+{
+"name": "str-136-flowmap",
+"value": {
+"k": {
+"a": ""
+}
+},
+"yaml": "k: {a: }\n"
+},
+{
+"name": "str-136-key",
+"value": {
+"": 1
+},
+"yaml": "{: 1}\n"
+},
+{
+"name": "str-136-flowkey",
+"value": {
+"k": {
+"": ""
+}
+},
+"yaml": "k: {: }\n"
+},
+{
+"name": "str-136-seqmap",
+"value": {
+"links": [
+{
+"url": "",
+"label": ""
+}
+]
+},
+"yaml": "links:\n- {url: , label: }\n"
+},
+{
+"name": "str-136-nested",
+"value": {
+"k": [
+[
+""
+],
+{
+"a": [
+""
+]
+}
+]
+},
+"yaml": "k:\n- []\n- a: []\n"
+},
+{
+"name": "str-137-block",
+"value": {
+"k": "￾"
+},
+"yaml": "{k: \"\\uFFFE\"}\n"
+},
+{
+"name": "str-137-flow",
+"value": {
+"k": [
+"￾",
+"￾"
+]
+},
+"yaml": "k: [\"\\uFFFE\", \"\\uFFFE\"]\n"
+},
+{
+"name": "str-137-flowmap",
+"value": {
+"k": {
+"a": "￾"
+}
+},
+"yaml": "k: {a: \"\\uFFFE\"}\n"
+},
+{
+"name": "str-137-key",
+"value": {
+"￾": 1
+},
+"yaml": "{\"\\uFFFE\": 1}\n"
+},
+{
+"name": "str-137-flowkey",
+"value": {
+"k": {
+"￾": "￾"
+}
+},
+"yaml": "k: {\"\\uFFFE\": \"\\uFFFE\"}\n"
+},
+{
+"name": "str-137-seqmap",
+"value": {
+"links": [
+{
+"url": "￾",
+"label": "￾"
+}
+]
+},
+"yaml": "links:\n- {url: \"\\uFFFE\", label: \"\\uFFFE\"}\n"
+},
+{
+"name": "str-137-nested",
+"value": {
+"k": [
+[
+"￾"
+],
+{
+"a": [
+"￾"
+]
+}
+]
+},
+"yaml": "k:\n- [\"\\uFFFE\"]\n- a: [\"\\uFFFE\"]\n"
+},
+{
+"name": "str-138-block",
+"value": {
+"k": "￿"
+},
+"yaml": "{k: \"\\uFFFF\"}\n"
+},
+{
+"name": "str-138-flow",
+"value": {
+"k": [
+"￿",
+"￿"
+]
+},
+"yaml": "k: [\"\\uFFFF\", \"\\uFFFF\"]\n"
+},
+{
+"name": "str-138-flowmap",
+"value": {
+"k": {
+"a": "￿"
+}
+},
+"yaml": "k: {a: \"\\uFFFF\"}\n"
+},
+{
+"name": "str-138-key",
+"value": {
+"￿": 1
+},
+"yaml": "{\"\\uFFFF\": 1}\n"
+},
+{
+"name": "str-138-flowkey",
+"value": {
+"k": {
+"￿": "￿"
+}
+},
+"yaml": "k: {\"\\uFFFF\": \"\\uFFFF\"}\n"
+},
+{
+"name": "str-138-seqmap",
+"value": {
+"links": [
+{
+"url": "￿",
+"label": "￿"
+}
+]
+},
+"yaml": "links:\n- {url: \"\\uFFFF\", label: \"\\uFFFF\"}\n"
+},
+{
+"name": "str-138-nested",
+"value": {
+"k": [
+[
+"￿"
+],
+{
+"a": [
+"￿"
+]
+}
+]
+},
+"yaml": "k:\n- [\"\\uFFFF\"]\n- a: [\"\\uFFFF\"]\n"
+},
+{
+"name": "str-139-block",
+"value": {
+"k": "􏿾"
+},
+"yaml": "{k: 􏿾}\n"
+},
+{
+"name": "str-139-flow",
+"value": {
+"k": [
+"􏿾",
+"􏿾"
+]
+},
+"yaml": "k: [􏿾, 􏿾]\n"
+},
+{
+"name": "str-139-flowmap",
+"value": {
+"k": {
+"a": "􏿾"
+}
+},
+"yaml": "k: {a: 􏿾}\n"
+},
+{
+"name": "str-139-key",
+"value": {
+"􏿾": 1
+},
+"yaml": "{􏿾: 1}\n"
+},
+{
+"name": "str-139-flowkey",
+"value": {
+"k": {
+"􏿾": "􏿾"
+}
+},
+"yaml": "k: {􏿾: 􏿾}\n"
+},
+{
+"name": "str-139-seqmap",
+"value": {
+"links": [
+{
+"url": "􏿾",
+"label": "􏿾"
+}
+]
+},
+"yaml": "links:\n- {url: 􏿾, label: 􏿾}\n"
+},
+{
+"name": "str-139-nested",
+"value": {
+"k": [
+[
+"􏿾"
+],
+{
+"a": [
+"􏿾"
+]
+}
+]
+},
+"yaml": "k:\n- [􏿾]\n- a: [􏿾]\n"
+},
+{
+"name": "str-140-block",
+"value": {
+"k": "="
+},
+"yaml": "{k: '='}\n"
+},
+{
+"name": "str-140-flow",
+"value": {
+"k": [
+"=",
+"="
+]
+},
+"yaml": "k: ['=', '=']\n"
+},
+{
+"name": "str-140-flowmap",
+"value": {
+"k": {
+"a": "="
+}
+},
+"yaml": "k: {a: '='}\n"
+},
+{
+"name": "str-140-key",
+"value": {
+"=": 1
+},
+"yaml": "{'=': 1}\n"
+},
+{
+"name": "str-140-flowkey",
+"value": {
+"k": {
+"=": "="
+}
+},
+"yaml": "k: {'=': '='}\n"
+},
+{
+"name": "str-140-seqmap",
+"value": {
+"links": [
+{
+"url": "=",
+"label": "="
+}
+]
+},
+"yaml": "links:\n- {url: '=', label: '='}\n"
+},
+{
+"name": "str-140-nested",
+"value": {
+"k": [
+[
+"="
+],
+{
+"a": [
+"="
+]
+}
+]
+},
+"yaml": "k:\n- ['=']\n- a: ['=']\n"
+},
+{
+"name": "str-141-block",
+"value": {
+"k": "<<"
+},
+"yaml": "{k: '<<'}\n"
+},
+{
+"name": "str-141-flow",
+"value": {
+"k": [
+"<<",
+"<<"
+]
+},
+"yaml": "k: ['<<', '<<']\n"
+},
+{
+"name": "str-141-flowmap",
+"value": {
+"k": {
+"a": "<<"
+}
+},
+"yaml": "k: {a: '<<'}\n"
+},
+{
+"name": "str-141-key",
+"value": {
+"<<": 1
+},
+"yaml": "{'<<': 1}\n"
+},
+{
+"name": "str-141-flowkey",
+"value": {
+"k": {
+"<<": "<<"
+}
+},
+"yaml": "k: {'<<': '<<'}\n"
+},
+{
+"name": "str-141-seqmap",
+"value": {
+"links": [
+{
+"url": "<<",
+"label": "<<"
+}
+]
+},
+"yaml": "links:\n- {url: '<<', label: '<<'}\n"
+},
+{
+"name": "str-141-nested",
+"value": {
+"k": [
+[
+"<<"
+],
+{
+"a": [
+"<<"
+]
+}
+]
+},
+"yaml": "k:\n- ['<<']\n- a: ['<<']\n"
+},
+{
+"name": "str-142-block",
+"value": {
+"k": "<"
+},
+"yaml": "{k: <}\n"
+},
+{
+"name": "str-142-flow",
+"value": {
+"k": [
+"<",
+"<"
+]
+},
+"yaml": "k: [<, <]\n"
+},
+{
+"name": "str-142-flowmap",
+"value": {
+"k": {
+"a": "<"
+}
+},
+"yaml": "k: {a: <}\n"
+},
+{
+"name": "str-142-key",
+"value": {
+"<": 1
+},
+"yaml": "{<: 1}\n"
+},
+{
+"name": "str-142-flowkey",
+"value": {
+"k": {
+"<": "<"
+}
+},
+"yaml": "k: {<: <}\n"
+},
+{
+"name": "str-142-seqmap",
+"value": {
+"links": [
+{
+"url": "<",
+"label": "<"
+}
+]
+},
+"yaml": "links:\n- {url: <, label: <}\n"
+},
+{
+"name": "str-142-nested",
+"value": {
+"k": [
+[
+"<"
+],
+{
+"a": [
+"<"
+]
+}
+]
+},
+"yaml": "k:\n- [<]\n- a: [<]\n"
+},
+{
+"name": "str-143-block",
+"value": {
+"k": "a<<"
+},
+"yaml": "{k: a<<}\n"
+},
+{
+"name": "str-143-flow",
+"value": {
+"k": [
+"a<<",
+"a<<"
+]
+},
+"yaml": "k: [a<<, a<<]\n"
+},
+{
+"name": "str-143-flowmap",
+"value": {
+"k": {
+"a": "a<<"
+}
+},
+"yaml": "k: {a: a<<}\n"
+},
+{
+"name": "str-143-key",
+"value": {
+"a<<": 1
+},
+"yaml": "{a<<: 1}\n"
+},
+{
+"name": "str-143-flowkey",
+"value": {
+"k": {
+"a<<": "a<<"
+}
+},
+"yaml": "k: {a<<: a<<}\n"
+},
+{
+"name": "str-143-seqmap",
+"value": {
+"links": [
+{
+"url": "a<<",
+"label": "a<<"
+}
+]
+},
+"yaml": "links:\n- {url: a<<, label: a<<}\n"
+},
+{
+"name": "str-143-nested",
+"value": {
+"k": [
+[
+"a<<"
+],
+{
+"a": [
+"a<<"
+]
+}
+]
+},
+"yaml": "k:\n- [a<<]\n- a: [a<<]\n"
+},
+{
+"name": "str-144-block",
+"value": {
+"k": "http://x"
+},
+"yaml": "{k: 'http://x'}\n"
+},
+{
+"name": "str-144-flow",
+"value": {
+"k": [
+"http://x",
+"http://x"
+]
+},
+"yaml": "k: ['http://x', 'http://x']\n"
+},
+{
+"name": "str-144-flowmap",
+"value": {
+"k": {
+"a": "http://x"
+}
+},
+"yaml": "k: {a: 'http://x'}\n"
+},
+{
+"name": "str-144-key",
+"value": {
+"http://x": 1
+},
+"yaml": "{'http://x': 1}\n"
+},
+{
+"name": "str-144-flowkey",
+"value": {
+"k": {
+"http://x": "http://x"
+}
+},
+"yaml": "k: {'http://x': 'http://x'}\n"
+},
+{
+"name": "str-144-seqmap",
+"value": {
+"links": [
+{
+"url": "http://x",
+"label": "http://x"
+}
+]
+},
+"yaml": "links:\n- {url: 'http://x', label: 'http://x'}\n"
+},
+{
+"name": "str-144-nested",
+"value": {
+"k": [
+[
+"http://x"
+],
+{
+"a": [
+"http://x"
+]
+}
+]
+},
+"yaml": "k:\n- ['http://x']\n- a: ['http://x']\n"
+},
+{
+"name": "str-145-block",
+"value": {
+"k": "https://example.com/a?b=c#d"
+},
+"yaml": "{k: 'https://example.com/a?b=c#d'}\n"
+},
+{
+"name": "str-145-flow",
+"value": {
+"k": [
+"https://example.com/a?b=c#d",
+"https://example.com/a?b=c#d"
+]
+},
+"yaml": "k: ['https://example.com/a?b=c#d', 'https://example.com/a?b=c#d']\n"
+},
+{
+"name": "str-145-flowmap",
+"value": {
+"k": {
+"a": "https://example.com/a?b=c#d"
+}
+},
+"yaml": "k: {a: 'https://example.com/a?b=c#d'}\n"
+},
+{
+"name": "str-145-key",
+"value": {
+"https://example.com/a?b=c#d": 1
+},
+"yaml": "{'https://example.com/a?b=c#d': 1}\n"
+},
+{
+"name": "str-145-flowkey",
+"value": {
+"k": {
+"https://example.com/a?b=c#d": "https://example.com/a?b=c#d"
+}
+},
+"yaml": "k: {'https://example.com/a?b=c#d': 'https://example.com/a?b=c#d'}\n"
+},
+{
+"name": "str-145-seqmap",
+"value": {
+"links": [
+{
+"url": "https://example.com/a?b=c#d",
+"label": "https://example.com/a?b=c#d"
+}
+]
+},
+"yaml": "links:\n- {url: 'https://example.com/a?b=c#d', label: 'https://example.com/a?b=c#d'}\n"
+},
+{
+"name": "str-145-nested",
+"value": {
+"k": [
+[
+"https://example.com/a?b=c#d"
+],
+{
+"a": [
+"https://example.com/a?b=c#d"
+]
+}
+]
+},
+"yaml": "k:\n- ['https://example.com/a?b=c#d']\n- a: ['https://example.com/a?b=c#d']\n"
+},
+{
+"name": "str-146-block",
+"value": {
+"k": "C:\\x"
+},
+"yaml": "{k: 'C:\\x'}\n"
+},
+{
+"name": "str-146-flow",
+"value": {
+"k": [
+"C:\\x",
+"C:\\x"
+]
+},
+"yaml": "k: ['C:\\x', 'C:\\x']\n"
+},
+{
+"name": "str-146-flowmap",
+"value": {
+"k": {
+"a": "C:\\x"
+}
+},
+"yaml": "k: {a: 'C:\\x'}\n"
+},
+{
+"name": "str-146-key",
+"value": {
+"C:\\x": 1
+},
+"yaml": "{'C:\\x': 1}\n"
+},
+{
+"name": "str-146-flowkey",
+"value": {
+"k": {
+"C:\\x": "C:\\x"
+}
+},
+"yaml": "k: {'C:\\x': 'C:\\x'}\n"
+},
+{
+"name": "str-146-seqmap",
+"value": {
+"links": [
+{
+"url": "C:\\x",
+"label": "C:\\x"
+}
+]
+},
+"yaml": "links:\n- {url: 'C:\\x', label: 'C:\\x'}\n"
+},
+{
+"name": "str-146-nested",
+"value": {
+"k": [
+[
+"C:\\x"
+],
+{
+"a": [
+"C:\\x"
+]
+}
+]
+},
+"yaml": "k:\n- ['C:\\x']\n- a: ['C:\\x']\n"
+},
+{
+"name": "str-147-block",
+"value": {
+"k": "key: value #c"
+},
+"yaml": "{k: 'key: value #c'}\n"
+},
+{
+"name": "str-147-flow",
+"value": {
+"k": [
+"key: value #c",
+"key: value #c"
+]
+},
+"yaml": "k: ['key: value #c', 'key: value #c']\n"
+},
+{
+"name": "str-147-flowmap",
+"value": {
+"k": {
+"a": "key: value #c"
+}
+},
+"yaml": "k: {a: 'key: value #c'}\n"
+},
+{
+"name": "str-147-key",
+"value": {
+"key: value #c": 1
+},
+"yaml": "{'key: value #c': 1}\n"
+},
+{
+"name": "str-147-flowkey",
+"value": {
+"k": {
+"key: value #c": "key: value #c"
+}
+},
+"yaml": "k: {'key: value #c': 'key: value #c'}\n"
+},
+{
+"name": "str-147-seqmap",
+"value": {
+"links": [
+{
+"url": "key: value #c",
+"label": "key: value #c"
+}
+]
+},
+"yaml": "links:\n- {url: 'key: value #c', label: 'key: value #c'}\n"
+},
+{
+"name": "str-147-nested",
+"value": {
+"k": [
+[
+"key: value #c"
+],
+{
+"a": [
+"key: value #c"
+]
+}
+]
+},
+"yaml": "k:\n- ['key: value #c']\n- a: ['key: value #c']\n"
+},
+{
+"name": "str-148-block",
+"value": {
+"k": "yes\n"
+},
+"yaml": "{k: 'yes\n\n    '}\n"
+},
+{
+"name": "str-148-flow",
+"value": {
+"k": [
+"yes\n",
+"yes\n"
+]
+},
+"yaml": "k: ['yes\n\n    ', 'yes\n\n    ']\n"
+},
+{
+"name": "str-148-flowmap",
+"value": {
+"k": {
+"a": "yes\n"
+}
+},
+"yaml": "k: {a: 'yes\n\n    '}\n"
+},
+{
+"name": "str-148-key",
+"value": {
+"yes\n": 1
+},
+"yaml": "{? 'yes\n\n    ' : 1}\n"
+},
+{
+"name": "str-148-flowkey",
+"value": {
+"k": {
+"yes\n": "yes\n"
+}
+},
+"yaml": "k: {? 'yes\n\n    ' : 'yes\n\n    '}\n"
+},
+{
+"name": "str-148-seqmap",
+"value": {
+"links": [
+{
+"url": "yes\n",
+"label": "yes\n"
+}
+]
+},
+"yaml": "links:\n- {url: 'yes\n\n    ', label: 'yes\n\n    '}\n"
+},
+{
+"name": "str-148-nested",
+"value": {
+"k": [
+[
+"yes\n"
+],
+{
+"a": [
+"yes\n"
+]
+}
+]
+},
+"yaml": "k:\n- ['yes\n\n    ']\n- a: ['yes\n\n      ']\n"
+},
+{
+"name": "str-149-block",
+"value": {
+"k": "true "
+},
+"yaml": "{k: 'true '}\n"
+},
+{
+"name": "str-149-flow",
+"value": {
+"k": [
+"true ",
+"true "
+]
+},
+"yaml": "k: ['true ', 'true ']\n"
+},
+{
+"name": "str-149-flowmap",
+"value": {
+"k": {
+"a": "true "
+}
+},
+"yaml": "k: {a: 'true '}\n"
+},
+{
+"name": "str-149-key",
+"value": {
+"true ": 1
+},
+"yaml": "{'true ': 1}\n"
+},
+{
+"name": "str-149-flowkey",
+"value": {
+"k": {
+"true ": "true "
+}
+},
+"yaml": "k: {'true ': 'true '}\n"
+},
+{
+"name": "str-149-seqmap",
+"value": {
+"links": [
+{
+"url": "true ",
+"label": "true "
+}
+]
+},
+"yaml": "links:\n- {url: 'true ', label: 'true '}\n"
+},
+{
+"name": "str-149-nested",
+"value": {
+"k": [
+[
+"true "
+],
+{
+"a": [
+"true "
+]
+}
+]
+},
+"yaml": "k:\n- ['true ']\n- a: ['true ']\n"
+},
+{
+"name": "str-150-block",
+"value": {
+"k": "null,"
+},
+"yaml": "{k: 'null,'}\n"
+},
+{
+"name": "str-150-flow",
+"value": {
+"k": [
+"null,",
+"null,"
+]
+},
+"yaml": "k: ['null,', 'null,']\n"
+},
+{
+"name": "str-150-flowmap",
+"value": {
+"k": {
+"a": "null,"
+}
+},
+"yaml": "k: {a: 'null,'}\n"
+},
+{
+"name": "str-150-key",
+"value": {
+"null,": 1
+},
+"yaml": "{'null,': 1}\n"
+},
+{
+"name": "str-150-flowkey",
+"value": {
+"k": {
+"null,": "null,"
+}
+},
+"yaml": "k: {'null,': 'null,'}\n"
+},
+{
+"name": "str-150-seqmap",
+"value": {
+"links": [
+{
+"url": "null,",
+"label": "null,"
+}
+]
+},
+"yaml": "links:\n- {url: 'null,', label: 'null,'}\n"
+},
+{
+"name": "str-150-nested",
+"value": {
+"k": [
+[
+"null,"
+],
+{
+"a": [
+"null,"
+]
+}
+]
+},
+"yaml": "k:\n- ['null,']\n- a: ['null,']\n"
+},
+{
+"name": "str-151-block",
+"value": {
+"k": "[]"
+},
+"yaml": "{k: '[]'}\n"
+},
+{
+"name": "str-151-flow",
+"value": {
+"k": [
+"[]",
+"[]"
+]
+},
+"yaml": "k: ['[]', '[]']\n"
+},
+{
+"name": "str-151-flowmap",
+"value": {
+"k": {
+"a": "[]"
+}
+},
+"yaml": "k: {a: '[]'}\n"
+},
+{
+"name": "str-151-key",
+"value": {
+"[]": 1
+},
+"yaml": "{'[]': 1}\n"
+},
+{
+"name": "str-151-flowkey",
+"value": {
+"k": {
+"[]": "[]"
+}
+},
+"yaml": "k: {'[]': '[]'}\n"
+},
+{
+"name": "str-151-seqmap",
+"value": {
+"links": [
+{
+"url": "[]",
+"label": "[]"
+}
+]
+},
+"yaml": "links:\n- {url: '[]', label: '[]'}\n"
+},
+{
+"name": "str-151-nested",
+"value": {
+"k": [
+[
+"[]"
+],
+{
+"a": [
+"[]"
+]
+}
+]
+},
+"yaml": "k:\n- ['[]']\n- a: ['[]']\n"
+},
+{
+"name": "str-152-block",
+"value": {
+"k": "{}"
+},
+"yaml": "{k: '{}'}\n"
+},
+{
+"name": "str-152-flow",
+"value": {
+"k": [
+"{}",
+"{}"
+]
+},
+"yaml": "k: ['{}', '{}']\n"
+},
+{
+"name": "str-152-flowmap",
+"value": {
+"k": {
+"a": "{}"
+}
+},
+"yaml": "k: {a: '{}'}\n"
+},
+{
+"name": "str-152-key",
+"value": {
+"{}": 1
+},
+"yaml": "{'{}': 1}\n"
+},
+{
+"name": "str-152-flowkey",
+"value": {
+"k": {
+"{}": "{}"
+}
+},
+"yaml": "k: {'{}': '{}'}\n"
+},
+{
+"name": "str-152-seqmap",
+"value": {
+"links": [
+{
+"url": "{}",
+"label": "{}"
+}
+]
+},
+"yaml": "links:\n- {url: '{}', label: '{}'}\n"
+},
+{
+"name": "str-152-nested",
+"value": {
+"k": [
+[
+"{}"
+],
+{
+"a": [
+"{}"
+]
+}
+]
+},
+"yaml": "k:\n- ['{}']\n- a: ['{}']\n"
+},
+{
+"name": "str-153-block",
+"value": {
+"k": "٣"
+},
+"yaml": "{k: ٣}\n"
+},
+{
+"name": "str-153-flow",
+"value": {
+"k": [
+"٣",
+"٣"
+]
+},
+"yaml": "k: [٣, ٣]\n"
+},
+{
+"name": "str-153-flowmap",
+"value": {
+"k": {
+"a": "٣"
+}
+},
+"yaml": "k: {a: ٣}\n"
+},
+{
+"name": "str-153-key",
+"value": {
+"٣": 1
+},
+"yaml": "{٣: 1}\n"
+},
+{
+"name": "str-153-flowkey",
+"value": {
+"k": {
+"٣": "٣"
+}
+},
+"yaml": "k: {٣: ٣}\n"
+},
+{
+"name": "str-153-seqmap",
+"value": {
+"links": [
+{
+"url": "٣",
+"label": "٣"
+}
+]
+},
+"yaml": "links:\n- {url: ٣, label: ٣}\n"
+},
+{
+"name": "str-153-nested",
+"value": {
+"k": [
+[
+"٣"
+],
+{
+"a": [
+"٣"
+]
+}
+]
+},
+"yaml": "k:\n- [٣]\n- a: [٣]\n"
+},
+{
+"name": "str-154-block",
+"value": {
+"k": "1,000"
+},
+"yaml": "{k: '1,000'}\n"
+},
+{
+"name": "str-154-flow",
+"value": {
+"k": [
+"1,000",
+"1,000"
+]
+},
+"yaml": "k: ['1,000', '1,000']\n"
+},
+{
+"name": "str-154-flowmap",
+"value": {
+"k": {
+"a": "1,000"
+}
+},
+"yaml": "k: {a: '1,000'}\n"
+},
+{
+"name": "str-154-key",
+"value": {
+"1,000": 1
+},
+"yaml": "{'1,000': 1}\n"
+},
+{
+"name": "str-154-flowkey",
+"value": {
+"k": {
+"1,000": "1,000"
+}
+},
+"yaml": "k: {'1,000': '1,000'}\n"
+},
+{
+"name": "str-154-seqmap",
+"value": {
+"links": [
+{
+"url": "1,000",
+"label": "1,000"
+}
+]
+},
+"yaml": "links:\n- {url: '1,000', label: '1,000'}\n"
+},
+{
+"name": "str-154-nested",
+"value": {
+"k": [
+[
+"1,000"
+],
+{
+"a": [
+"1,000"
+]
+}
+]
+},
+"yaml": "k:\n- ['1,000']\n- a: ['1,000']\n"
+},
+{
+"name": "str-155-block",
+"value": {
+"k": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+},
+"yaml": "{k: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa}\n"
+},
+{
+"name": "str-155-flow",
+"value": {
+"k": [
+"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+]
+},
+"yaml": "k: [aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa]\n"
+},
+{
+"name": "str-155-flowmap",
+"value": {
+"k": {
+"a": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+}
+},
+"yaml": "k: {a: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa}\n"
+},
+{
+"name": "str-155-key",
+"value": {
+"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": 1
+},
+"yaml": "{? aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa : 1}\n"
+},
+{
+"name": "str-155-flowkey",
+"value": {
+"k": {
+"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+}
+},
+"yaml": "k: {? aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa : aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa}\n"
+},
+{
+"name": "str-155-seqmap",
+"value": {
+"links": [
+{
+"url": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+"label": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+}
+]
+},
+"yaml": "links:\n- {url: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, label: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa}\n"
+},
+{
+"name": "str-155-nested",
+"value": {
+"k": [
+[
+"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+],
+{
+"a": [
+"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+]
+}
+]
+},
+"yaml": "k:\n- [aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa]\n- a: [aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa]\n"
+},
+{
+"name": "str-156-block",
+"value": {
+"k": "word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word "
+},
+"yaml": "{k: 'word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word '}\n"
+},
+{
+"name": "str-156-flow",
+"value": {
+"k": [
+"word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word ",
+"word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word "
+]
+},
+"yaml": "k: ['word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word ', 'word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word ']\n"
+},
+{
+"name": "str-156-flowmap",
+"value": {
+"k": {
+"a": "word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word "
+}
+},
+"yaml": "k: {a: 'word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word '}\n"
+},
+{
+"name": "str-156-key",
+"value": {
+"word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word ": 1
+},
+"yaml": "{? 'word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word ' : 1}\n"
+},
+{
+"name": "str-156-flowkey",
+"value": {
+"k": {
+"word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word ": "word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word "
+}
+},
+"yaml": "k: {? 'word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word ' : 'word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word '}\n"
+},
+{
+"name": "str-156-seqmap",
+"value": {
+"links": [
+{
+"url": "word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word ",
+"label": "word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word "
+}
+]
+},
+"yaml": "links:\n- {url: 'word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word ', label: 'word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word '}\n"
+},
+{
+"name": "str-156-nested",
+"value": {
+"k": [
+[
+"word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word "
+],
+{
+"a": [
+"word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word "
+]
+}
+]
+},
+"yaml": "k:\n- ['word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word ']\n- a: ['word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word ']\n"
+},
+{
+"name": "str-157-block",
+"value": {
+"k": "x: yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy"
+},
+"yaml": "{k: 'x: yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy'}\n"
+},
+{
+"name": "str-157-flow",
+"value": {
+"k": [
+"x: yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+"x: yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy"
+]
+},
+"yaml": "k: ['x: yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy', 'x: yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy']\n"
+},
+{
+"name": "str-157-flowmap",
+"value": {
+"k": {
+"a": "x: yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy"
+}
+},
+"yaml": "k: {a: 'x: yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy'}\n"
+},
+{
+"name": "str-157-key",
+"value": {
+"x: yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy": 1
+},
+"yaml": "{? 'x: yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy' : 1}\n"
+},
+{
+"name": "str-157-flowkey",
+"value": {
+"k": {
+"x: yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy": "x: yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy"
+}
+},
+"yaml": "k: {? 'x: yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy' : 'x: yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy'}\n"
+},
+{
+"name": "str-157-seqmap",
+"value": {
+"links": [
+{
+"url": "x: yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+"label": "x: yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy"
+}
+]
+},
+"yaml": "links:\n- {url: 'x: yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy', label: 'x: yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy'}\n"
+},
+{
+"name": "str-157-nested",
+"value": {
+"k": [
+[
+"x: yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy"
+],
+{
+"a": [
+"x: yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy"
+]
+}
+]
+},
+"yaml": "k:\n- ['x: yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy']\n- a: ['x: yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy']\n"
+},
+{
+"name": "str-158-block",
+"value": {
+"k": "line1\nline2\nline3"
+},
+"yaml": "{k: 'line1\n\n    line2\n\n    line3'}\n"
+},
+{
+"name": "str-158-flow",
+"value": {
+"k": [
+"line1\nline2\nline3",
+"line1\nline2\nline3"
+]
+},
+"yaml": "k: ['line1\n\n    line2\n\n    line3', 'line1\n\n    line2\n\n    line3']\n"
+},
+{
+"name": "str-158-flowmap",
+"value": {
+"k": {
+"a": "line1\nline2\nline3"
+}
+},
+"yaml": "k: {a: 'line1\n\n    line2\n\n    line3'}\n"
+},
+{
+"name": "str-158-key",
+"value": {
+"line1\nline2\nline3": 1
+},
+"yaml": "{? 'line1\n\n    line2\n\n    line3' : 1}\n"
+},
+{
+"name": "str-158-flowkey",
+"value": {
+"k": {
+"line1\nline2\nline3": "line1\nline2\nline3"
+}
+},
+"yaml": "k: {? 'line1\n\n    line2\n\n    line3' : 'line1\n\n    line2\n\n    line3'}\n"
+},
+{
+"name": "str-158-seqmap",
+"value": {
+"links": [
+{
+"url": "line1\nline2\nline3",
+"label": "line1\nline2\nline3"
+}
+]
+},
+"yaml": "links:\n- {url: 'line1\n\n    line2\n\n    line3', label: 'line1\n\n    line2\n\n    line3'}\n"
+},
+{
+"name": "str-158-nested",
+"value": {
+"k": [
+[
+"line1\nline2\nline3"
+],
+{
+"a": [
+"line1\nline2\nline3"
+]
+}
+]
+},
+"yaml": "k:\n- ['line1\n\n    line2\n\n    line3']\n- a: ['line1\n\n      line2\n\n      line3']\n"
+},
+{
+"name": "str-159-block",
+"value": {
+"k": "tab\there"
+},
+"yaml": "{k: \"tab\\there\"}\n"
+},
+{
+"name": "str-159-flow",
+"value": {
+"k": [
+"tab\there",
+"tab\there"
+]
+},
+"yaml": "k: [\"tab\\there\", \"tab\\there\"]\n"
+},
+{
+"name": "str-159-flowmap",
+"value": {
+"k": {
+"a": "tab\there"
+}
+},
+"yaml": "k: {a: \"tab\\there\"}\n"
+},
+{
+"name": "str-159-key",
+"value": {
+"tab\there": 1
+},
+"yaml": "{\"tab\\there\": 1}\n"
+},
+{
+"name": "str-159-flowkey",
+"value": {
+"k": {
+"tab\there": "tab\there"
+}
+},
+"yaml": "k: {\"tab\\there\": \"tab\\there\"}\n"
+},
+{
+"name": "str-159-seqmap",
+"value": {
+"links": [
+{
+"url": "tab\there",
+"label": "tab\there"
+}
+]
+},
+"yaml": "links:\n- {url: \"tab\\there\", label: \"tab\\there\"}\n"
+},
+{
+"name": "str-159-nested",
+"value": {
+"k": [
+[
+"tab\there"
+],
+{
+"a": [
+"tab\there"
+]
+}
+]
+},
+"yaml": "k:\n- [\"tab\\there\"]\n- a: [\"tab\\there\"]\n"
+},
+{
+"name": "str-160-block",
+"value": {
+"k": "a\rb"
+},
+"yaml": "{k: \"a\\rb\"}\n"
+},
+{
+"name": "str-160-flow",
+"value": {
+"k": [
+"a\rb",
+"a\rb"
+]
+},
+"yaml": "k: [\"a\\rb\", \"a\\rb\"]\n"
+},
+{
+"name": "str-160-flowmap",
+"value": {
+"k": {
+"a": "a\rb"
+}
+},
+"yaml": "k: {a: \"a\\rb\"}\n"
+},
+{
+"name": "str-160-key",
+"value": {
+"a\rb": 1
+},
+"yaml": "{\"a\\rb\": 1}\n"
+},
+{
+"name": "str-160-flowkey",
+"value": {
+"k": {
+"a\rb": "a\rb"
+}
+},
+"yaml": "k: {\"a\\rb\": \"a\\rb\"}\n"
+},
+{
+"name": "str-160-seqmap",
+"value": {
+"links": [
+{
+"url": "a\rb",
+"label": "a\rb"
+}
+]
+},
+"yaml": "links:\n- {url: \"a\\rb\", label: \"a\\rb\"}\n"
+},
+{
+"name": "str-160-nested",
+"value": {
+"k": [
+[
+"a\rb"
+],
+{
+"a": [
+"a\rb"
+]
+}
+]
+},
+"yaml": "k:\n- [\"a\\rb\"]\n- a: [\"a\\rb\"]\n"
+},
+{
+"name": "str-161-block",
+"value": {
+"k": "a\r\nb"
+},
+"yaml": "{k: \"a\\r\\nb\"}\n"
+},
+{
+"name": "str-161-flow",
+"value": {
+"k": [
+"a\r\nb",
+"a\r\nb"
+]
+},
+"yaml": "k: [\"a\\r\\nb\", \"a\\r\\nb\"]\n"
+},
+{
+"name": "str-161-flowmap",
+"value": {
+"k": {
+"a": "a\r\nb"
+}
+},
+"yaml": "k: {a: \"a\\r\\nb\"}\n"
+},
+{
+"name": "str-161-key",
+"value": {
+"a\r\nb": 1
+},
+"yaml": "{? \"a\\r\\nb\" : 1}\n"
+},
+{
+"name": "str-161-flowkey",
+"value": {
+"k": {
+"a\r\nb": "a\r\nb"
+}
+},
+"yaml": "k: {? \"a\\r\\nb\" : \"a\\r\\nb\"}\n"
+},
+{
+"name": "str-161-seqmap",
+"value": {
+"links": [
+{
+"url": "a\r\nb",
+"label": "a\r\nb"
+}
+]
+},
+"yaml": "links:\n- {url: \"a\\r\\nb\", label: \"a\\r\\nb\"}\n"
+},
+{
+"name": "str-161-nested",
+"value": {
+"k": [
+[
+"a\r\nb"
+],
+{
+"a": [
+"a\r\nb"
+]
+}
+]
+},
+"yaml": "k:\n- [\"a\\r\\nb\"]\n- a: [\"a\\r\\nb\"]\n"
+},
+{
+"name": "str-162-block",
+"value": {
+"k": "Fix the invoice export"
+},
+"yaml": "{k: Fix the invoice export}\n"
+},
+{
+"name": "str-162-flow",
+"value": {
+"k": [
+"Fix the invoice export",
+"Fix the invoice export"
+]
+},
+"yaml": "k: [Fix the invoice export, Fix the invoice export]\n"
+},
+{
+"name": "str-162-flowmap",
+"value": {
+"k": {
+"a": "Fix the invoice export"
+}
+},
+"yaml": "k: {a: Fix the invoice export}\n"
+},
+{
+"name": "str-162-key",
+"value": {
+"Fix the invoice export": 1
+},
+"yaml": "{Fix the invoice export: 1}\n"
+},
+{
+"name": "str-162-flowkey",
+"value": {
+"k": {
+"Fix the invoice export": "Fix the invoice export"
+}
+},
+"yaml": "k: {Fix the invoice export: Fix the invoice export}\n"
+},
+{
+"name": "str-162-seqmap",
+"value": {
+"links": [
+{
+"url": "Fix the invoice export",
+"label": "Fix the invoice export"
+}
+]
+},
+"yaml": "links:\n- {url: Fix the invoice export, label: Fix the invoice export}\n"
+},
+{
+"name": "str-162-nested",
+"value": {
+"k": [
+[
+"Fix the invoice export"
+],
+{
+"a": [
+"Fix the invoice export"
+]
+}
+]
+},
+"yaml": "k:\n- [Fix the invoice export]\n- a: [Fix the invoice export]\n"
+},
+{
+"name": "str-163-block",
+"value": {
+"k": "(Jan) Send the list (due 2026-12-15)"
+},
+"yaml": "{k: (Jan) Send the list (due 2026-12-15)}\n"
+},
+{
+"name": "str-163-flow",
+"value": {
+"k": [
+"(Jan) Send the list (due 2026-12-15)",
+"(Jan) Send the list (due 2026-12-15)"
+]
+},
+"yaml": "k: [(Jan) Send the list (due 2026-12-15), (Jan) Send the list (due 2026-12-15)]\n"
+},
+{
+"name": "str-163-flowmap",
+"value": {
+"k": {
+"a": "(Jan) Send the list (due 2026-12-15)"
+}
+},
+"yaml": "k: {a: (Jan) Send the list (due 2026-12-15)}\n"
+},
+{
+"name": "str-163-key",
+"value": {
+"(Jan) Send the list (due 2026-12-15)": 1
+},
+"yaml": "{(Jan) Send the list (due 2026-12-15): 1}\n"
+},
+{
+"name": "str-163-flowkey",
+"value": {
+"k": {
+"(Jan) Send the list (due 2026-12-15)": "(Jan) Send the list (due 2026-12-15)"
+}
+},
+"yaml": "k: {(Jan) Send the list (due 2026-12-15): (Jan) Send the list (due 2026-12-15)}\n"
+},
+{
+"name": "str-163-seqmap",
+"value": {
+"links": [
+{
+"url": "(Jan) Send the list (due 2026-12-15)",
+"label": "(Jan) Send the list (due 2026-12-15)"
+}
+]
+},
+"yaml": "links:\n- {url: (Jan) Send the list (due 2026-12-15), label: (Jan) Send the list (due 2026-12-15)}\n"
+},
+{
+"name": "str-163-nested",
+"value": {
+"k": [
+[
+"(Jan) Send the list (due 2026-12-15)"
+],
+{
+"a": [
+"(Jan) Send the list (due 2026-12-15)"
+]
+}
+]
+},
+"yaml": "k:\n- [(Jan) Send the list (due 2026-12-15)]\n- a: [(Jan) Send the list (due 2026-12-15)]\n"
+},
+{
+"name": "str-164-block",
+"value": {
+"k": "Review PR #12 (waiting on Sam)"
+},
+"yaml": "{k: 'Review PR #12 (waiting on Sam)'}\n"
+},
+{
+"name": "str-164-flow",
+"value": {
+"k": [
+"Review PR #12 (waiting on Sam)",
+"Review PR #12 (waiting on Sam)"
+]
+},
+"yaml": "k: ['Review PR #12 (waiting on Sam)', 'Review PR #12 (waiting on Sam)']\n"
+},
+{
+"name": "str-164-flowmap",
+"value": {
+"k": {
+"a": "Review PR #12 (waiting on Sam)"
+}
+},
+"yaml": "k: {a: 'Review PR #12 (waiting on Sam)'}\n"
+},
+{
+"name": "str-164-key",
+"value": {
+"Review PR #12 (waiting on Sam)": 1
+},
+"yaml": "{'Review PR #12 (waiting on Sam)': 1}\n"
+},
+{
+"name": "str-164-flowkey",
+"value": {
+"k": {
+"Review PR #12 (waiting on Sam)": "Review PR #12 (waiting on Sam)"
+}
+},
+"yaml": "k: {'Review PR #12 (waiting on Sam)': 'Review PR #12 (waiting on Sam)'}\n"
+},
+{
+"name": "str-164-seqmap",
+"value": {
+"links": [
+{
+"url": "Review PR #12 (waiting on Sam)",
+"label": "Review PR #12 (waiting on Sam)"
+}
+]
+},
+"yaml": "links:\n- {url: 'Review PR #12 (waiting on Sam)', label: 'Review PR #12 (waiting on Sam)'}\n"
+},
+{
+"name": "str-164-nested",
+"value": {
+"k": [
+[
+"Review PR #12 (waiting on Sam)"
+],
+{
+"a": [
+"Review PR #12 (waiting on Sam)"
+]
+}
+]
+},
+"yaml": "k:\n- ['Review PR #12 (waiting on Sam)']\n- a: ['Review PR #12 (waiting on Sam)']\n"
+},
+{
+"name": "str-165-block",
+"value": {
+"k": "Billing API"
+},
+"yaml": "{k: Billing API}\n"
+},
+{
+"name": "str-165-flow",
+"value": {
+"k": [
+"Billing API",
+"Billing API"
+]
+},
+"yaml": "k: [Billing API, Billing API]\n"
+},
+{
+"name": "str-165-flowmap",
+"value": {
+"k": {
+"a": "Billing API"
+}
+},
+"yaml": "k: {a: Billing API}\n"
+},
+{
+"name": "str-165-key",
+"value": {
+"Billing API": 1
+},
+"yaml": "{Billing API: 1}\n"
+},
+{
+"name": "str-165-flowkey",
+"value": {
+"k": {
+"Billing API": "Billing API"
+}
+},
+"yaml": "k: {Billing API: Billing API}\n"
+},
+{
+"name": "str-165-seqmap",
+"value": {
+"links": [
+{
+"url": "Billing API",
+"label": "Billing API"
+}
+]
+},
+"yaml": "links:\n- {url: Billing API, label: Billing API}\n"
+},
+{
+"name": "str-165-nested",
+"value": {
+"k": [
+[
+"Billing API"
+],
+{
+"a": [
+"Billing API"
+]
+}
+]
+},
+"yaml": "k:\n- [Billing API]\n- a: [Billing API]\n"
+},
+{
+"name": "str-166-block",
+"value": {
+"k": "Shop checkout"
+},
+"yaml": "{k: Shop checkout}\n"
+},
+{
+"name": "str-166-flow",
+"value": {
+"k": [
+"Shop checkout",
+"Shop checkout"
+]
+},
+"yaml": "k: [Shop checkout, Shop checkout]\n"
+},
+{
+"name": "str-166-flowmap",
+"value": {
+"k": {
+"a": "Shop checkout"
+}
+},
+"yaml": "k: {a: Shop checkout}\n"
+},
+{
+"name": "str-166-key",
+"value": {
+"Shop checkout": 1
+},
+"yaml": "{Shop checkout: 1}\n"
+},
+{
+"name": "str-166-flowkey",
+"value": {
+"k": {
+"Shop checkout": "Shop checkout"
+}
+},
+"yaml": "k: {Shop checkout: Shop checkout}\n"
+},
+{
+"name": "str-166-seqmap",
+"value": {
+"links": [
+{
+"url": "Shop checkout",
+"label": "Shop checkout"
+}
+]
+},
+"yaml": "links:\n- {url: Shop checkout, label: Shop checkout}\n"
+},
+{
+"name": "str-166-nested",
+"value": {
+"k": [
+[
+"Shop checkout"
+],
+{
+"a": [
+"Shop checkout"
+]
+}
+]
+},
+"yaml": "k:\n- [Shop checkout]\n- a: [Shop checkout]\n"
+},
+{
+"name": "str-167-block",
+"value": {
+"k": "https://example.com/org/repo/-/merge_requests/12"
+},
+"yaml": "{k: 'https://example.com/org/repo/-/merge_requests/12'}\n"
+},
+{
+"name": "str-167-flow",
+"value": {
+"k": [
+"https://example.com/org/repo/-/merge_requests/12",
+"https://example.com/org/repo/-/merge_requests/12"
+]
+},
+"yaml": "k: ['https://example.com/org/repo/-/merge_requests/12', 'https://example.com/org/repo/-/merge_requests/12']\n"
+},
+{
+"name": "str-167-flowmap",
+"value": {
+"k": {
+"a": "https://example.com/org/repo/-/merge_requests/12"
+}
+},
+"yaml": "k: {a: 'https://example.com/org/repo/-/merge_requests/12'}\n"
+},
+{
+"name": "str-167-key",
+"value": {
+"https://example.com/org/repo/-/merge_requests/12": 1
+},
+"yaml": "{'https://example.com/org/repo/-/merge_requests/12': 1}\n"
+},
+{
+"name": "str-167-flowkey",
+"value": {
+"k": {
+"https://example.com/org/repo/-/merge_requests/12": "https://example.com/org/repo/-/merge_requests/12"
+}
+},
+"yaml": "k: {'https://example.com/org/repo/-/merge_requests/12': 'https://example.com/org/repo/-/merge_requests/12'}\n"
+},
+{
+"name": "str-167-seqmap",
+"value": {
+"links": [
+{
+"url": "https://example.com/org/repo/-/merge_requests/12",
+"label": "https://example.com/org/repo/-/merge_requests/12"
+}
+]
+},
+"yaml": "links:\n- {url: 'https://example.com/org/repo/-/merge_requests/12', label: 'https://example.com/org/repo/-/merge_requests/12'}\n"
+},
+{
+"name": "str-167-nested",
+"value": {
+"k": [
+[
+"https://example.com/org/repo/-/merge_requests/12"
+],
+{
+"a": [
+"https://example.com/org/repo/-/merge_requests/12"
+]
+}
+]
+},
+"yaml": "k:\n- ['https://example.com/org/repo/-/merge_requests/12']\n- a: ['https://example.com/org/repo/-/merge_requests/12']\n"
+},
+{
+"name": "str-168-block",
+"value": {
+"k": "Slack channel"
+},
+"yaml": "{k: Slack channel}\n"
+},
+{
+"name": "str-168-flow",
+"value": {
+"k": [
+"Slack channel",
+"Slack channel"
+]
+},
+"yaml": "k: [Slack channel, Slack channel]\n"
+},
+{
+"name": "str-168-flowmap",
+"value": {
+"k": {
+"a": "Slack channel"
+}
+},
+"yaml": "k: {a: Slack channel}\n"
+},
+{
+"name": "str-168-key",
+"value": {
+"Slack channel": 1
+},
+"yaml": "{Slack channel: 1}\n"
+},
+{
+"name": "str-168-flowkey",
+"value": {
+"k": {
+"Slack channel": "Slack channel"
+}
+},
+"yaml": "k: {Slack channel: Slack channel}\n"
+},
+{
+"name": "str-168-seqmap",
+"value": {
+"links": [
+{
+"url": "Slack channel",
+"label": "Slack channel"
+}
+]
+},
+"yaml": "links:\n- {url: Slack channel, label: Slack channel}\n"
+},
+{
+"name": "str-168-nested",
+"value": {
+"k": [
+[
+"Slack channel"
+],
+{
+"a": [
+"Slack channel"
+]
+}
+]
+},
+"yaml": "k:\n- [Slack channel]\n- a: [Slack channel]\n"
+},
+{
+"name": "str-169-block",
+"value": {
+"k": "5d3f0a7e-9c1b-4e52-8a46-0b7e1c2d3f90"
+},
+"yaml": "{k: 5d3f0a7e-9c1b-4e52-8a46-0b7e1c2d3f90}\n"
+},
+{
+"name": "str-169-flow",
+"value": {
+"k": [
+"5d3f0a7e-9c1b-4e52-8a46-0b7e1c2d3f90",
+"5d3f0a7e-9c1b-4e52-8a46-0b7e1c2d3f90"
+]
+},
+"yaml": "k: [5d3f0a7e-9c1b-4e52-8a46-0b7e1c2d3f90, 5d3f0a7e-9c1b-4e52-8a46-0b7e1c2d3f90]\n"
+},
+{
+"name": "str-169-flowmap",
+"value": {
+"k": {
+"a": "5d3f0a7e-9c1b-4e52-8a46-0b7e1c2d3f90"
+}
+},
+"yaml": "k: {a: 5d3f0a7e-9c1b-4e52-8a46-0b7e1c2d3f90}\n"
+},
+{
+"name": "str-169-key",
+"value": {
+"5d3f0a7e-9c1b-4e52-8a46-0b7e1c2d3f90": 1
+},
+"yaml": "{5d3f0a7e-9c1b-4e52-8a46-0b7e1c2d3f90: 1}\n"
+},
+{
+"name": "str-169-flowkey",
+"value": {
+"k": {
+"5d3f0a7e-9c1b-4e52-8a46-0b7e1c2d3f90": "5d3f0a7e-9c1b-4e52-8a46-0b7e1c2d3f90"
+}
+},
+"yaml": "k: {5d3f0a7e-9c1b-4e52-8a46-0b7e1c2d3f90: 5d3f0a7e-9c1b-4e52-8a46-0b7e1c2d3f90}\n"
+},
+{
+"name": "str-169-seqmap",
+"value": {
+"links": [
+{
+"url": "5d3f0a7e-9c1b-4e52-8a46-0b7e1c2d3f90",
+"label": "5d3f0a7e-9c1b-4e52-8a46-0b7e1c2d3f90"
+}
+]
+},
+"yaml": "links:\n- {url: 5d3f0a7e-9c1b-4e52-8a46-0b7e1c2d3f90, label: 5d3f0a7e-9c1b-4e52-8a46-0b7e1c2d3f90}\n"
+},
+{
+"name": "str-169-nested",
+"value": {
+"k": [
+[
+"5d3f0a7e-9c1b-4e52-8a46-0b7e1c2d3f90"
+],
+{
+"a": [
+"5d3f0a7e-9c1b-4e52-8a46-0b7e1c2d3f90"
+]
+}
+]
+},
+"yaml": "k:\n- [5d3f0a7e-9c1b-4e52-8a46-0b7e1c2d3f90]\n- a: [5d3f0a7e-9c1b-4e52-8a46-0b7e1c2d3f90]\n"
+},
+{
+"name": "str-170-block",
+"value": {
+"k": "12345678"
+},
+"yaml": "{k: '12345678'}\n"
+},
+{
+"name": "str-170-flow",
+"value": {
+"k": [
+"12345678",
+"12345678"
+]
+},
+"yaml": "k: ['12345678', '12345678']\n"
+},
+{
+"name": "str-170-flowmap",
+"value": {
+"k": {
+"a": "12345678"
+}
+},
+"yaml": "k: {a: '12345678'}\n"
+},
+{
+"name": "str-170-key",
+"value": {
+"12345678": 1
+},
+"yaml": "{'12345678': 1}\n"
+},
+{
+"name": "str-170-flowkey",
+"value": {
+"k": {
+"12345678": "12345678"
+}
+},
+"yaml": "k: {'12345678': '12345678'}\n"
+},
+{
+"name": "str-170-seqmap",
+"value": {
+"links": [
+{
+"url": "12345678",
+"label": "12345678"
+}
+]
+},
+"yaml": "links:\n- {url: '12345678', label: '12345678'}\n"
+},
+{
+"name": "str-170-nested",
+"value": {
+"k": [
+[
+"12345678"
+],
+{
+"a": [
+"12345678"
+]
+}
+]
+},
+"yaml": "k:\n- ['12345678']\n- a: ['12345678']\n"
+},
+{
+"name": "str-171-block",
+"value": {
+"k": "1e5"
+},
+"yaml": "{k: 1e5}\n"
+},
+{
+"name": "str-171-flow",
+"value": {
+"k": [
+"1e5",
+"1e5"
+]
+},
+"yaml": "k: [1e5, 1e5]\n"
+},
+{
+"name": "str-171-flowmap",
+"value": {
+"k": {
+"a": "1e5"
+}
+},
+"yaml": "k: {a: 1e5}\n"
+},
+{
+"name": "str-171-key",
+"value": {
+"1e5": 1
+},
+"yaml": "{1e5: 1}\n"
+},
+{
+"name": "str-171-flowkey",
+"value": {
+"k": {
+"1e5": "1e5"
+}
+},
+"yaml": "k: {1e5: 1e5}\n"
+},
+{
+"name": "str-171-seqmap",
+"value": {
+"links": [
+{
+"url": "1e5",
+"label": "1e5"
+}
+]
+},
+"yaml": "links:\n- {url: 1e5, label: 1e5}\n"
+},
+{
+"name": "str-171-nested",
+"value": {
+"k": [
+[
+"1e5"
+],
+{
+"a": [
+"1e5"
+]
+}
+]
+},
+"yaml": "k:\n- [1e5]\n- a: [1e5]\n"
+},
+{
+"name": "str-172-block",
+"value": {
+"k": "0x"
+},
+"yaml": "{k: 0x}\n"
+},
+{
+"name": "str-172-flow",
+"value": {
+"k": [
+"0x",
+"0x"
+]
+},
+"yaml": "k: [0x, 0x]\n"
+},
+{
+"name": "str-172-flowmap",
+"value": {
+"k": {
+"a": "0x"
+}
+},
+"yaml": "k: {a: 0x}\n"
+},
+{
+"name": "str-172-key",
+"value": {
+"0x": 1
+},
+"yaml": "{0x: 1}\n"
+},
+{
+"name": "str-172-flowkey",
+"value": {
+"k": {
+"0x": "0x"
+}
+},
+"yaml": "k: {0x: 0x}\n"
+},
+{
+"name": "str-172-seqmap",
+"value": {
+"links": [
+{
+"url": "0x",
+"label": "0x"
+}
+]
+},
+"yaml": "links:\n- {url: 0x, label: 0x}\n"
+},
+{
+"name": "str-172-nested",
+"value": {
+"k": [
+[
+"0x"
+],
+{
+"a": [
+"0x"
+]
+}
+]
+},
+"yaml": "k:\n- [0x]\n- a: [0x]\n"
+},
+{
+"name": "str-173-block",
+"value": {
+"k": "e"
+},
+"yaml": "{k: e}\n"
+},
+{
+"name": "str-173-flow",
+"value": {
+"k": [
+"e",
+"e"
+]
+},
+"yaml": "k: [e, e]\n"
+},
+{
+"name": "str-173-flowmap",
+"value": {
+"k": {
+"a": "e"
+}
+},
+"yaml": "k: {a: e}\n"
+},
+{
+"name": "str-173-key",
+"value": {
+"e": 1
+},
+"yaml": "{e: 1}\n"
+},
+{
+"name": "str-173-flowkey",
+"value": {
+"k": {
+"e": "e"
+}
+},
+"yaml": "k: {e: e}\n"
+},
+{
+"name": "str-173-seqmap",
+"value": {
+"links": [
+{
+"url": "e",
+"label": "e"
+}
+]
+},
+"yaml": "links:\n- {url: e, label: e}\n"
+},
+{
+"name": "str-173-nested",
+"value": {
+"k": [
+[
+"e"
+],
+{
+"a": [
+"e"
+]
+}
+]
+},
+"yaml": "k:\n- [e]\n- a: [e]\n"
+},
+{
+"name": "str-174-block",
+"value": {
+"k": "E"
+},
+"yaml": "{k: E}\n"
+},
+{
+"name": "str-174-flow",
+"value": {
+"k": [
+"E",
+"E"
+]
+},
+"yaml": "k: [E, E]\n"
+},
+{
+"name": "str-174-flowmap",
+"value": {
+"k": {
+"a": "E"
+}
+},
+"yaml": "k: {a: E}\n"
+},
+{
+"name": "str-174-key",
+"value": {
+"E": 1
+},
+"yaml": "{E: 1}\n"
+},
+{
+"name": "str-174-flowkey",
+"value": {
+"k": {
+"E": "E"
+}
+},
+"yaml": "k: {E: E}\n"
+},
+{
+"name": "str-174-seqmap",
+"value": {
+"links": [
+{
+"url": "E",
+"label": "E"
+}
+]
+},
+"yaml": "links:\n- {url: E, label: E}\n"
+},
+{
+"name": "str-174-nested",
+"value": {
+"k": [
+[
+"E"
+],
+{
+"a": [
+"E"
+]
+}
+]
+},
+"yaml": "k:\n- [E]\n- a: [E]\n"
+},
+{
+"name": "str-175-block",
+"value": {
+"k": "t"
+},
+"yaml": "{k: t}\n"
+},
+{
+"name": "str-175-flow",
+"value": {
+"k": [
+"t",
+"t"
+]
+},
+"yaml": "k: [t, t]\n"
+},
+{
+"name": "str-175-flowmap",
+"value": {
+"k": {
+"a": "t"
+}
+},
+"yaml": "k: {a: t}\n"
+},
+{
+"name": "str-175-key",
+"value": {
+"t": 1
+},
+"yaml": "{t: 1}\n"
+},
+{
+"name": "str-175-flowkey",
+"value": {
+"k": {
+"t": "t"
+}
+},
+"yaml": "k: {t: t}\n"
+},
+{
+"name": "str-175-seqmap",
+"value": {
+"links": [
+{
+"url": "t",
+"label": "t"
+}
+]
+},
+"yaml": "links:\n- {url: t, label: t}\n"
+},
+{
+"name": "str-175-nested",
+"value": {
+"k": [
+[
+"t"
+],
+{
+"a": [
+"t"
+]
+}
+]
+},
+"yaml": "k:\n- [t]\n- a: [t]\n"
+},
+{
+"name": "str-176-block",
+"value": {
+"k": "T"
+},
+"yaml": "{k: T}\n"
+},
+{
+"name": "str-176-flow",
+"value": {
+"k": [
+"T",
+"T"
+]
+},
+"yaml": "k: [T, T]\n"
+},
+{
+"name": "str-176-flowmap",
+"value": {
+"k": {
+"a": "T"
+}
+},
+"yaml": "k: {a: T}\n"
+},
+{
+"name": "str-176-key",
+"value": {
+"T": 1
+},
+"yaml": "{T: 1}\n"
+},
+{
+"name": "str-176-flowkey",
+"value": {
+"k": {
+"T": "T"
+}
+},
+"yaml": "k: {T: T}\n"
+},
+{
+"name": "str-176-seqmap",
+"value": {
+"links": [
+{
+"url": "T",
+"label": "T"
+}
+]
+},
+"yaml": "links:\n- {url: T, label: T}\n"
+},
+{
+"name": "str-176-nested",
+"value": {
+"k": [
+[
+"T"
+],
+{
+"a": [
+"T"
+]
+}
+]
+},
+"yaml": "k:\n- [T]\n- a: [T]\n"
+},
+{
+"name": "str-177-block",
+"value": {
+"k": "f"
+},
+"yaml": "{k: f}\n"
+},
+{
+"name": "str-177-flow",
+"value": {
+"k": [
+"f",
+"f"
+]
+},
+"yaml": "k: [f, f]\n"
+},
+{
+"name": "str-177-flowmap",
+"value": {
+"k": {
+"a": "f"
+}
+},
+"yaml": "k: {a: f}\n"
+},
+{
+"name": "str-177-key",
+"value": {
+"f": 1
+},
+"yaml": "{f: 1}\n"
+},
+{
+"name": "str-177-flowkey",
+"value": {
+"k": {
+"f": "f"
+}
+},
+"yaml": "k: {f: f}\n"
+},
+{
+"name": "str-177-seqmap",
+"value": {
+"links": [
+{
+"url": "f",
+"label": "f"
+}
+]
+},
+"yaml": "links:\n- {url: f, label: f}\n"
+},
+{
+"name": "str-177-nested",
+"value": {
+"k": [
+[
+"f"
+],
+{
+"a": [
+"f"
+]
+}
+]
+},
+"yaml": "k:\n- [f]\n- a: [f]\n"
+},
+{
+"name": "str-178-block",
+"value": {
+"k": "F"
+},
+"yaml": "{k: F}\n"
+},
+{
+"name": "str-178-flow",
+"value": {
+"k": [
+"F",
+"F"
+]
+},
+"yaml": "k: [F, F]\n"
+},
+{
+"name": "str-178-flowmap",
+"value": {
+"k": {
+"a": "F"
+}
+},
+"yaml": "k: {a: F}\n"
+},
+{
+"name": "str-178-key",
+"value": {
+"F": 1
+},
+"yaml": "{F: 1}\n"
+},
+{
+"name": "str-178-flowkey",
+"value": {
+"k": {
+"F": "F"
+}
+},
+"yaml": "k: {F: F}\n"
+},
+{
+"name": "str-178-seqmap",
+"value": {
+"links": [
+{
+"url": "F",
+"label": "F"
+}
+]
+},
+"yaml": "links:\n- {url: F, label: F}\n"
+},
+{
+"name": "str-178-nested",
+"value": {
+"k": [
+[
+"F"
+],
+{
+"a": [
+"F"
+]
+}
+]
+},
+"yaml": "k:\n- [F]\n- a: [F]\n"
+},
+{
+"name": "other-0",
+"value": {
+"k": null,
+"l": [
+null,
+null
+],
+"m": {
+"a": null
+}
+},
+"yaml": "k: null\nl: [null, null]\nm: {a: null}\n"
+},
+{
+"name": "other-1",
+"value": {
+"k": true,
+"l": [
+true,
+true
+],
+"m": {
+"a": true
+}
+},
+"yaml": "k: true\nl: [true, true]\nm: {a: true}\n"
+},
+{
+"name": "other-2",
+"value": {
+"k": false,
+"l": [
+false,
+false
+],
+"m": {
+"a": false
+}
+},
+"yaml": "k: false\nl: [false, false]\nm: {a: false}\n"
+},
+{
+"name": "other-3",
+"value": {
+"k": 0,
+"l": [
+0,
+0
+],
+"m": {
+"a": 0
+}
+},
+"yaml": "k: 0\nl: [0, 0]\nm: {a: 0}\n"
+},
+{
+"name": "other-4",
+"value": {
+"k": 1,
+"l": [
+1,
+1
+],
+"m": {
+"a": 1
+}
+},
+"yaml": "k: 1\nl: [1, 1]\nm: {a: 1}\n"
+},
+{
+"name": "other-5",
+"value": {
+"k": -5,
+"l": [
+-5,
+-5
+],
+"m": {
+"a": -5
+}
+},
+"yaml": "k: -5\nl: [-5, -5]\nm: {a: -5}\n"
+},
+{
+"name": "other-6",
+"value": {
+"k": 100000000000000000000,
+"l": [
+100000000000000000000,
+100000000000000000000
+],
+"m": {
+"a": 100000000000000000000
+}
+},
+"yaml": "k: 100000000000000000000\nl: [100000000000000000000, 100000000000000000000]\nm: {a: 100000000000000000000}\n"
+},
+{
+"name": "other-7",
+"value": {
+"k": 1.5,
+"l": [
+1.5,
+1.5
+],
+"m": {
+"a": 1.5
+}
+},
+"yaml": "k: 1.5\nl: [1.5, 1.5]\nm: {a: 1.5}\n"
+},
+{
+"name": "other-8",
+"value": {
+"k": 0.1,
+"l": [
+0.1,
+0.1
+],
+"m": {
+"a": 0.1
+}
+},
+"yaml": "k: 0.1\nl: [0.1, 0.1]\nm: {a: 0.1}\n"
+},
+{
+"name": "other-9",
+"value": {
+"k": -0.5,
+"l": [
+-0.5,
+-0.5
+],
+"m": {
+"a": -0.5
+}
+},
+"yaml": "k: -0.5\nl: [-0.5, -0.5]\nm: {a: -0.5}\n"
+},
+{
+"name": "other-10",
+"value": {
+"k": 100.0,
+"l": [
+100.0,
+100.0
+],
+"m": {
+"a": 100.0
+}
+},
+"yaml": "k: 100.0\nl: [100.0, 100.0]\nm: {a: 100.0}\n"
+},
+{
+"name": "other-11",
+"value": {
+"k": 1e-05,
+"l": [
+1e-05,
+1e-05
+],
+"m": {
+"a": 1e-05
+}
+},
+"yaml": "k: 1.0e-05\nl: [1.0e-05, 1.0e-05]\nm: {a: 1.0e-05}\n"
+},
+{
+"name": "other-12",
+"value": {
+"k": 1e+16,
+"l": [
+1e+16,
+1e+16
+],
+"m": {
+"a": 1e+16
+}
+},
+"yaml": "k: 1.0e+16\nl: [1.0e+16, 1.0e+16]\nm: {a: 1.0e+16}\n"
+},
+{
+"name": "other-13",
+"value": {
+"k": 1e+22,
+"l": [
+1e+22,
+1e+22
+],
+"m": {
+"a": 1e+22
+}
+},
+"yaml": "k: 1.0e+22\nl: [1.0e+22, 1.0e+22]\nm: {a: 1.0e+22}\n"
+},
+{
+"name": "other-14",
+"value": {
+"k": 123456789.123,
+"l": [
+123456789.123,
+123456789.123
+],
+"m": {
+"a": 123456789.123
+}
+},
+"yaml": "k: 123456789.123\nl: [123456789.123, 123456789.123]\nm: {a: 123456789.123}\n"
+},
+{
+"name": "other-15",
+"value": {
+"k": 0.0001,
+"l": [
+0.0001,
+0.0001
+],
+"m": {
+"a": 0.0001
+}
+},
+"yaml": "k: 0.0001\nl: [0.0001, 0.0001]\nm: {a: 0.0001}\n"
+},
+{
+"name": "other-16",
+"value": {
+"k": 1.2345678901234568e+16,
+"l": [
+1.2345678901234568e+16,
+1.2345678901234568e+16
+],
+"m": {
+"a": 1.2345678901234568e+16
+}
+},
+"yaml": "k: 1.2345678901234568e+16\nl: [1.2345678901234568e+16, 1.2345678901234568e+16]\nm: {a: 1.2345678901234568e+16}\n"
+},
+{
+"name": "other-17",
+"value": {
+"k": 5e-324,
+"l": [
+5e-324,
+5e-324
+],
+"m": {
+"a": 5e-324
+}
+},
+"yaml": "k: 5.0e-324\nl: [5.0e-324, 5.0e-324]\nm: {a: 5.0e-324}\n"
+},
+{
+"name": "empty",
+"value": {
+"a": [],
+"b": {},
+"c": [
+[]
+],
+"d": [
+{}
+],
+"e": {
+"x": []
+}
+},
+"yaml": "a: []\nb: {}\nc:\n- []\nd:\n- {}\ne:\n  x: []\n"
+},
+{
+"name": "nested-lists",
+"value": {
+"a": [
+[
+1,
+2
+],
+[
+3
+]
+],
+"b": [
+[
+[
+1
+]
+]
+],
+"c": [
+[],
+[
+[]
+]
+]
+},
+"yaml": "a:\n- [1, 2]\n- [3]\nb:\n- - [1]\nc:\n- []\n- - []\n"
+},
+{
+"name": "list-of-dicts",
+"value": {
+"links": [
+{
+"url": "https://example.com/x",
+"label": "X",
+"kind": "link"
+},
+{
+"url": "u",
+"label": "y"
+}
+]
+},
+"yaml": "links:\n- {url: 'https://example.com/x', label: X, kind: link}\n- {url: u, label: y}\n"
+},
+{
+"name": "dict-in-dict",
+"value": {
+"a": {
+"b": {
+"c": 1
+}
+},
+"d": {
+"e": "f"
+}
+},
+"yaml": "a:\n  b: {c: 1}\nd: {e: f}\n"
+},
+{
+"name": "dict-with-list",
+"value": {
+"a": {
+"b": [
+1,
+2
+],
+"c": "d"
+},
+"e": [
+{
+"f": [
+1,
+{
+"g": 2
+}
+]
+}
+]
+},
+"yaml": "a:\n  b: [1, 2]\n  c: d\ne:\n- f:\n  - 1\n  - {g: 2}\n"
+},
+{
+"name": "list-of-dicts-nested",
+"value": {
+"a": [
+{
+"b": {
+"c": [
+1,
+2
+]
+},
+"d": 1
+},
+{
+"e": [
+{
+"f": 1
+}
+]
+}
+]
+},
+"yaml": "a:\n- b:\n    c: [1, 2]\n  d: 1\n- e:\n  - {f: 1}\n"
+},
+{
+"name": "deep",
+"value": {
+"a": [
+{
+"b": [
+{
+"c": [
+{
+"d": 1
+}
+]
+}
+]
+}
+]
+},
+"yaml": "a:\n- b:\n  - c:\n    - {d: 1}\n"
+},
+{
+"name": "list-of-list-of-dict",
+"value": {
+"a": [
+[
+{
+"b": 1
+}
+],
+[
+{
+"c": [
+1
+]
+}
+]
+]
+},
+"yaml": "a:\n- - {b: 1}\n- - c: [1]\n"
+},
+{
+"name": "unit",
+"value": {
+"name": "Shop checkout",
+"kind": "customer",
+"parents": [],
+"priority": 3,
+"status": "active",
+"ongoing": true,
+"repos": [
+"shop-checkout",
+"shop-infra"
+],
+"sessions": [
+"5d3f0a7e-9c1b-4e52-8a46-0b7e1c2d3f90"
+],
+"task_sessions": {
+"5d3f0a7e-9c1b-4e52-8a46-0b7e1c2d3f90": "Fix the invoice export"
+},
+"links": [
+{
+"url": "https://github.com/acme/shop/pull/12",
+"label": "shop#12",
+"kind": "github-pr"
+}
+],
+"launch": {
+"folders": [
+"/workspaces/shop-checkout"
+],
+"flags": [
+"--yolo"
+]
+},
+"tags": [
+"context-unit"
+]
+},
+"yaml": "name: Shop checkout\nkind: customer\nparents: []\npriority: 3\nstatus: active\nongoing: true\nrepos: [shop-checkout, shop-infra]\nsessions: [5d3f0a7e-9c1b-4e52-8a46-0b7e1c2d3f90]\ntask_sessions: {5d3f0a7e-9c1b-4e52-8a46-0b7e1c2d3f90: Fix the invoice export}\nlinks:\n- {url: 'https://github.com/acme/shop/pull/12', label: shop#12, kind: github-pr}\nlaunch:\n  folders: [/workspaces/shop-checkout]\n  flags: [--yolo]\ntags: [context-unit]\n"
+},
+{
+"name": "unit-unicode",
+"value": {
+"name": "Café ☕ naïve — 日本語",
+"kind": "task",
+"parents": [
+"billing-api"
+],
+"priority": 12,
+"status": "parked",
+"repos": [],
+"sessions": [],
+"tags": [
+"context-unit"
+]
+},
+"yaml": "name: Café ☕ naïve — 日本語\nkind: task\nparents: [billing-api]\npriority: 12\nstatus: parked\nrepos: []\nsessions: []\ntags: [context-unit]\n"
+},
+{
+"name": "unit-quoted-name",
+"value": {
+"name": "Billing API: v2 #3",
+"kind": "task",
+"parents": [],
+"priority": 1,
+"status": "active",
+"repos": [],
+"sessions": [],
+"tags": [
+"context-unit"
+]
+},
+"yaml": "name: 'Billing API: v2 #3'\nkind: task\nparents: []\npriority: 1\nstatus: active\nrepos: []\nsessions: []\ntags: [context-unit]\n"
+},
+{
+"name": "unknown-keys",
+"value": {
+"zeta": 1,
+"alpha": {
+"x": [
+1,
+2
+]
+},
+"name": "N",
+"extra": [
+null,
+"a b"
+],
+"when": "2026-01-01"
+},
+"yaml": "zeta: 1\nalpha:\n  x: [1, 2]\nname: N\nextra: [null, a b]\nwhen: '2026-01-01'\n"
+},
+{
+"name": "src-keys-types",
+"source": "1: a\nnull: c\n2.5: d\n'3': e\n",
+"yaml": "{1: a, null: c, 2.5: d, '3': e}\n"
+},
+{
+"name": "src-comments-dropped",
+"source": "# lead\nname: A   # trailing\nkind: task\n# mid\nrepos:\n  - x   # in list\n  - y\n",
+"yaml": "name: A\nkind: task\nrepos: [x, y]\n"
+},
+{
+"name": "src-block-lists",
+"source": "name: A\nrepos:\n- a\n- b\nsessions:\n  - c\n",
+"yaml": "name: A\nrepos: [a, b]\nsessions: [c]\n"
+},
+{
+"name": "src-flow-multiline",
+"source": "name: A\nrepos: [a,\n  b,\n  c]\n",
+"yaml": "name: A\nrepos: [a, b, c]\n"
+},
+{
+"name": "src-block-scalar-literal",
+"source": "name: A\nnote: |\n  line1\n  line2\n",
+"yaml": "{name: A, note: 'line1\n\n    line2\n\n    '}\n"
+},
+{
+"name": "src-block-scalar-folded",
+"source": "name: A\nnote: >\n  line1\n  line2\n\n  line3\n",
+"yaml": "{name: A, note: 'line1 line2\n\n    line3\n\n    '}\n"
+},
+{
+"name": "src-block-scalar-strip",
+"source": "name: A\nnote: |-\n  line1\n  line2\n",
+"yaml": "{name: A, note: 'line1\n\n    line2'}\n"
+},
+{
+"name": "src-block-scalar-keep",
+"source": "name: A\nnote: |+\n  line1\n\n",
+"yaml": "{name: A, note: 'line1\n\n\n    '}\n"
+},
+{
+"name": "src-double-quoted-escapes",
+"source": "name: \"a\\tb\\nc\\u00e9\\x41\\\\ \\\" \\0\"\n",
+"yaml": "{name: \"a\\tb\\ncéA\\\\ \\\" \\0\"}\n"
+},
+{
+"name": "src-single-quoted-multiline",
+"source": "name: 'a\n  b\n\n  c'\n",
+"yaml": "{name: 'a b\n\n    c'}\n"
+},
+{
+"name": "src-plain-multiline",
+"source": "name: a\n  b\n  c\n",
+"yaml": "{name: a b c}\n"
+},
+{
+"name": "src-implicit-types",
+"source": "a: yes\nb: No\nc: on\nd: Off\ne: ~\nf:\ng: null\nh: 0x1f\ni: 017\nj: 1_000\nk: 1:30\nl: 1.5\nm: .inf\nn: -.inf\no: 1e3\np: 1.0e+3\n",
+"yaml": "{a: true, b: false, c: true, d: false, e: null, f: null, g: null, h: 31, i: 15, j: 1000, k: 90, l: 1.5, m: .inf, n: -.inf, o: 1e3, p: 1000.0}\n"
+},
+{
+"name": "src-timestamps",
+"source": "a: 2026-01-02\nb: 2026-1-2 3:04:05\nc: 2026-01-02T03:04:05Z\nd: 2026-01-02 03:04:05.5 +01:00\ne: 2026-01-02 03:04:05 -5\nf: 2026-01-02T03:04:05.123456789\n",
+"yaml": "{a: 2026-01-02, b: !!timestamp '2026-01-02 03:04:05', c: !!timestamp '2026-01-02 03:04:05+00:00', d: !!timestamp '2026-01-02 03:04:05.500000+01:00', e: !!timestamp '2026-01-02 03:04:05-05:00', f: !!timestamp '2026-01-02 03:04:05.123456'}\n"
+},
+{
+"name": "src-floats",
+"source": "a: 1e-05\nb: 1.0e+16\nc: 0.5\nd: .5\ne: 3.\nf: 1_0.5\ng: 12345678901234567890.0\nh: 0.00001\ni: 100.0\n",
+"yaml": "{a: 1e-05, b: 1.0e+16, c: 0.5, d: 0.5, e: 3.0, f: 10.5, g: 1.2345678901234567e+19, h: 1.0e-05, i: 100.0}\n"
+},
+{
+"name": "src-big-ints",
+"source": "a: 123456789012345678901234567890\nb: -0\nc: +5\nd: 0b101\ne: 0x_ff\n",
+"yaml": "{a: 123456789012345678901234567890, b: 0, c: 5, d: 5, e: 255}\n"
+},
+{
+"name": "src-dup-keys",
+"source": "a: 1\nb: 2\na: 3\n",
+"yaml": "{a: 3, b: 2}\n"
+},
+{
+"name": "src-empty-values",
+"source": "a:\nb: ''\nc: \"\"\nd: ~\ne: []\nf: {}\n",
+"yaml": "a: null\nb: ''\nc: ''\nd: null\ne: []\nf: {}\n"
+},
+{
+"name": "src-nested-flow-source",
+"source": "a: {b: [1, 2], c: {d: e}}\nf: [{g: 1}, {h: [2]}]\n",
+"yaml": "a:\n  b: [1, 2]\n  c: {d: e}\nf:\n- {g: 1}\n- h: [2]\n"
+},
+{
+"name": "src-quoted-keys",
+"source": "'a b': 1\n\"c: d\": 2\n'': 3\n'1': 4\n",
+"yaml": "{a b: 1, 'c: d': 2, ? '' : 3, '1': 4}\n"
+},
+{
+"name": "src-long-key",
+"source": "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk: v\n",
+"yaml": "{? kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk : v}\n"
+},
+{
+"name": "src-tab-in-value",
+"source": "a: \"x\\ty\"\n",
+"yaml": "{a: \"x\\ty\"}\n"
+},
+{
+"name": "src-yaml-document-markers",
+"source": "name: '---'\nb: '...'\nc: '--- a'\n",
+"yaml": "{name: '---', b: '...', c: '--- a'}\n"
+},
+{
+"name": "src-unicode",
+"source": "name: Café ☕\nb: \"日本語\"\nc: '😀'\nd: \"\\U0001F600\"\n",
+"yaml": "{name: Café ☕, b: 日本語, c: 😀, d: 😀}\n"
+},
+{
+"name": "src-empty",
+"source": "",
+"yaml": "{}\n"
+},
+{
+"name": "src-only-comment",
+"source": "# nothing\n",
+"yaml": "{}\n"
+},
+{
+"name": "src-template",
+"source": "name:\nkind: customer          # customer | task\nparents: []             # zero or more\npriority: 5\nstatus: active\n# ongoing: true\nrepos: []\nsessions: []\ntags: [context-unit]\n",
+"yaml": "name: null\nkind: customer\nparents: []\npriority: 5\nstatus: active\nrepos: []\nsessions: []\ntags: [context-unit]\n"
+}
+]

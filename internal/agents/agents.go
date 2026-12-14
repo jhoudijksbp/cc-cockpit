@@ -109,8 +109,15 @@ type Reader struct {
 	idents  map[string]*identEntry // transcript path -> who wrote it
 	found   map[string]string      // team + "\x00" + member -> the teammate's transcript
 	scanned map[string]time.Time   // project folder + team -> last search
+	states  map[string]*seen       // agent ID -> its status and when that was set
 	touched map[string]bool
 	teams   []*team
+}
+
+// seen is an agent's status in the previous pass, and since when it holds.
+type seen struct {
+	status string
+	since  time.Time
 }
 
 // Begin reads the teams once for a pass over all sessions.
@@ -118,6 +125,7 @@ func (r *Reader) Begin(teamsDir string) {
 	if r.metas == nil {
 		r.metas, r.tails, r.configs = map[string]*metaEntry{}, map[string]*tailEntry{}, map[string]*team{}
 		r.idents, r.found, r.scanned = map[string]*identEntry{}, map[string]string{}, map[string]time.Time{}
+		r.states = map[string]*seen{}
 	}
 	r.touched = map[string]bool{}
 	r.teams = r.teams[:0]
@@ -176,6 +184,11 @@ func (r *Reader) End(now time.Time) {
 			delete(r.found, k)
 		}
 	}
+	for id := range r.states {
+		if !r.touched["agent\x00"+id] {
+			delete(r.states, id)
+		}
+	}
 	for k, at := range r.scanned {
 		if now.Sub(at) > time.Hour {
 			delete(r.scanned, k)
@@ -202,8 +215,12 @@ func (r *Reader) For(now time.Time, s Session) []session.Agent {
 	if t := r.teamOf(now, s); t != nil {
 		out = append(out, r.teammates(now, t, s.Transcript)...)
 	}
+	for i := range out {
+		r.settle(&out[i])
+		out[i].Stuck = stuck(now, out[i])
+	}
 	rank := func(a session.Agent) int {
-		if a.Status == "running" || a.Status == "active" {
+		if session.Working(a.Status) {
 			return 0
 		}
 		return 1
@@ -218,6 +235,52 @@ func (r *Reader) For(now time.Time, s Session) []session.Agent {
 		return out[i].ID < out[j].ID
 	})
 	return out
+}
+
+// settle keeps Since at the time the agent's status last changed. On entry
+// Since holds the guess from the files, used when the agent is first seen; a
+// change seen later is dated by the agent's last activity when that is newer
+// than the previous change, else by the guess.
+func (r *Reader) settle(a *session.Agent) {
+	key := a.Kind + "\x00" + a.ID
+	r.touched["agent\x00"+key] = true
+	prev := r.states[key]
+	switch {
+	case prev == nil:
+	case prev.status == a.Status:
+		a.Since = prev.since
+	case a.LastActivity != nil && a.LastActivity.After(prev.since):
+		a.Since = *a.LastActivity
+	case a.Since.Before(prev.since):
+		a.Since = prev.since
+	}
+	r.states[key] = &seen{status: a.Status, since: a.Since}
+}
+
+// stuck: a working agent that has been silent for longer than StuckAfter,
+// counted from its last activity, or for an unknown one from Since (when it
+// joined). A running subagent always has activity: its task is its first record.
+func stuck(now time.Time, a session.Agent) bool {
+	if !session.Working(a.Status) {
+		return false
+	}
+	var last time.Time
+	switch {
+	case a.LastActivity != nil:
+		last = *a.LastActivity
+	case a.Status == "unknown":
+		last = a.Since
+	default:
+		return false
+	}
+	return now.Sub(last) > session.StuckAfter
+}
+
+func activity(t time.Time) *time.Time {
+	if t.IsZero() {
+		return nil
+	}
+	return &t
 }
 
 // subagents lists <session>/subagents/agent-<id>.meta.json: those not finished,
@@ -245,22 +308,28 @@ func (r *Reader) subagents(now time.Time, transcript string) []session.Agent {
 			r.metas[p] = e
 		}
 		id := strings.TrimSuffix(strings.TrimPrefix(filepath.Base(p), "agent-"), ".meta.json")
-		since := r.lastTimestamp(strings.TrimSuffix(p, ".meta.json") + ".jsonl")
-		if since.IsZero() {
-			since = e.mod
+		last := r.lastTimestamp(strings.TrimSuffix(p, ".meta.json") + ".jsonl")
+		heard := last
+		if heard.IsZero() {
+			heard = e.mod
 		}
-		age := now.Sub(since)
+		age := now.Sub(heard)
 		status := "running"
-		if e.val.Finished {
+		switch {
+		case e.val.Finished:
 			status = "done"
 			if age > doneWindow {
 				continue
 			}
-		} else if age > staleAfter {
+		case age > staleAfter:
 			continue
+		case last.IsZero():
+			status = "unknown"
 		}
+		// The meta file is written when the subagent starts and when it
+		// finishes: the best guess of its last status change.
 		out = append(out, session.Agent{ID: id, Kind: "subagent", Type: e.val.AgentType,
-			Description: e.val.Description, Status: status, Since: since})
+			Description: e.val.Description, Status: status, Since: e.mod, LastActivity: activity(last)})
 	}
 	return out
 }
@@ -308,23 +377,30 @@ func (r *Reader) teammates(now time.Time, t *team, transcript string) []session.
 		if m.isLead() {
 			continue
 		}
-		status := "idle"
-		if m.IsActive != nil && *m.IsActive {
-			status = "active"
+		joined := t.mod
+		if m.JoinedAt > 0 {
+			joined = time.UnixMilli(m.JoinedAt)
 		}
-		since := r.lastTimestamp(r.teammateTranscript(now, t, m, transcript))
-		if since.IsZero() && m.JoinedAt > 0 {
-			since = time.UnixMilli(m.JoinedAt)
+		last := r.lastTimestamp(r.teammateTranscript(now, t, m, transcript))
+		if !last.IsZero() && m.JoinedAt > 0 && last.Before(joined) {
+			last = time.Time{} // from an earlier member of that name
 		}
-		if since.IsZero() {
-			since = t.mod
+		// Joined but nothing written since: not idle, unknown (it may hang on
+		// its first request). A tmux-backend teammate writes its transcript
+		// like an in-process one, in the lead's project folder.
+		status, since := "unknown", joined
+		if !last.IsZero() {
+			status, since = "idle", last
+			if m.IsActive != nil && *m.IsActive {
+				status = "busy"
+			}
 		}
 		id := m.AgentID
 		if id == "" {
 			id = m.Name + "@" + t.Name
 		}
 		out = append(out, session.Agent{ID: id, Kind: "teammate", Type: m.Name, Description: m.Model,
-			Status: status, Since: since})
+			Status: status, Since: since, LastActivity: activity(last)})
 	}
 	return out
 }

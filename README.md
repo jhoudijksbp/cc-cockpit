@@ -50,7 +50,7 @@ In every tmux window, the status bar counts both: `⚑ ● 2 waiting · ✓ 1 yo
   says busy gives way to a transcript that shows the turn ended later. A file that says waiting
   or idle always wins.
 - `cockpit` on the Mac shows the list in the `inbox` window, the count in the status bar, and finds
-  the tmux pane in which a session's container was started. The preview is tmux's own copy of
+  the tmux pane (or Ghostty tab) in which a session's container was started. The preview is tmux's own copy of
   that pane: what is on your screen there, nothing more.
 - Your priorities are stored on the Mac in `~/.config/cc-cockpit/priorities.json`, the names you
   give in `~/.config/cc-cockpit/names.json`. Nothing in the sessions or in claude-docker changes.
@@ -62,7 +62,7 @@ The design and its reasons: [`openspec/`](openspec/).
 - macOS with Docker (Docker Desktop, or Colima with `docker-buildx`)
 - tmux 3.2 or newer: `brew install tmux`
 - claude-docker on your PATH
-- Your sessions run in tmux (one `claude-docker` per pane or window)
+- Your sessions run in tmux (one `claude-docker` per pane or window), or in Ghostty tabs
 
 No Go is needed: `install.sh` builds everything in Docker.
 
@@ -95,16 +95,16 @@ not there.
 |---|---|
 | `prefix i` | go to the `inbox` window (replaces tmux's default `prefix i`, window info) |
 | `↑` `↓` (or `k` `j`) | move |
-| `Enter` | go to that session's pane; the inbox stays as it is for the way back |
+| `Enter` | go to that session: its tmux pane, or its Ghostty tab when it does not run in tmux; the inbox stays as it is for the way back |
 | `p` | open or close the preview: the last lines of the selected session's pane, under the list |
 | `n` | start a new task: choose a preset and type a name; claude-docker starts in a new window with that name, and the session gets it once it shows up. An empty name keeps Claude's, and the window is named after the preset |
 | `e` | open your presets in your editor; when you close it, the new preset is selected: `Enter` starts it |
-| `r` | give the selected session a name of your own, or change it; an empty name gives back Claude's |
+| `r` | give the selected session a name of your own, or change it; an empty name gives back the preset's name (or the repo's, without a preset), and the tmux window follows |
 | `1` … `9` | set the priority to P1 … P9 (P1 matters most; new sessions are P2) |
 | `q` | close the inbox window (`prefix i` brings it back) |
 | `cockpit window` | the same as `prefix i`, from a shell |
 | `cockpit status` | the status bar line |
-| `cockpit jump <session-id>` | go to a session from a shell |
+| `cockpit jump <session-id>` | go to a session from a shell: its tmux pane, or its Ghostty tab |
 
 The order: waiting first, then your turn (idle), then waiting on background tasks, then busy; within each, P1 first, then the longest
 in that state.
@@ -147,6 +147,15 @@ whether it is active, each with the time of its last record. Subagents show whil
 for ten minutes after they finish. The feed finds them in the volume it already reads, never
 reading message text.
 
+`stuck?` (red, on the page and in the inbox) marks a working agent that has been silent for over
+5 minutes. It is a question, not a verdict: a long tool call is silent too. A session with a stuck
+agent stays under **Needs you** instead of **Agents at work**.
+
+`runs twice` (red) marks a conversation that runs in two processes at once, for example after
+`claude --continue` in a folder where it was still running. Both write the same history, and
+nothing tells which copy works, so each copy is its own row (a click goes to its own tab) with
+state `unknown`. Close the one you don't use.
+
 `cockpit feed --teams <dir>` says where Claude Code keeps its teams (default `/h/teams`; empty
 turns teammates off). `install.sh` mounts the whole volume at `/h`, so nothing changes there. A
 session continued with `--continue` can lead a team that still names the earlier session; the
@@ -159,7 +168,7 @@ When a P1 session starts waiting or finishes its turn, macOS shows a notificatio
 title, state and repository: once per wait, and again only after the session has worked in
 between. Sessions that already waited when cc-cockpit started do not notify. With
 `terminal-notifier` installed (`brew install terminal-notifier`), a click brings Ghostty to the
-front at that session; without it the notification still shows, without the click.
+front at that session (its tmux pane, or its Ghostty tab outside tmux); without it the notification still shows, without the click.
 
 A click runs `cockpit open <session>`, outside tmux, and writes what came of it to
 `~/.local/state/cc-cockpit/click.log`. Nothing there after a click means macOS did not run the
@@ -176,23 +185,34 @@ about is kept in `~/.local/state/cc-cockpit/`.
 
 ### Presets
 
-`n` starts what you list in `~/.config/cc-cockpit/presets`, one per line: a name, a folder, and
-the claude-docker options you want, separated by spaces. `#` starts a comment. `e`, in the list
+`n` starts what you list in `~/.config/cc-cockpit/presets`, one per line: an optional name, a
+folder, and the claude-docker options you want, separated by spaces. `#` starts a comment. `e`, in the list
 or in the presets, opens that file in your editor (`$VISUAL`, else `$EDITOR`, else `vi`, as your
 shell sets them), and creates it with an example when it is missing.
 
 ```
-# name   folder                              claude-docker options
-shop     ~/Projects/webshop                  --gh
-cockpit  ~/Projects/ai_adoption/cc-cockpit
+# name           folder                              claude-docker options
+shop             ~/Projects/webshop                  --gh
+cockpit          ~/Projects/ai_adoption/cc-cockpit
+billing fixes    ~/Projects/billing-api              --gh
+                 ~/Projects/web-shop                 --yolo --gh
+api              ./api
 ```
+
+The folder is the first word that starts with `/`, `~` or `.`. Everything before it is the name:
+one word, several words (`billing fixes`) or none. A preset without a name shows as its folder's
+name and its options (`web-shop --yolo --gh`), and its tmux window is named that. A relative
+folder must start with `./` or `../`. A name cannot start with `/`, `~`, `.` or `#`. Folders with
+spaces are not supported yet. A file from before this format still works: a line in which no word
+looks like a path reads as name, then folder.
 
 The new window opens your own shell in that folder and types `claude-docker <folder> <options>`
 there, so your PATH applies and the window stays when the session ends: read its last output, or
 press arrow-up and Enter to start it again.
 
 Optionally, `env` lines set a variable for claude-docker at every start: `env *` for all presets,
-`env <name>` for one, which wins over `*` for the same variable. The rest of the line is shell
+`env <name>` for one, which wins over `*` for the same variable. A name with spaces goes in double
+quotes (`env "billing fixes" …`); a preset without a name only gets `env *`. The rest of the line is shell
 code, typed as written before the command. Handy for a short-lived token, fetched fresh for each
 session: with `--gh`, claude-docker takes `GH_TOKEN` before `gh auth token` and gives it only to
 its auth proxy, never to the agent.
@@ -200,11 +220,88 @@ its auth proxy, never to the agent.
 ```
 env *     GH_TOKEN=$(my-token-tool personal)
 env shop  GH_TOKEN=$(my-token-tool work)
+env "billing fixes"  GH_TOKEN=$(my-token-tool work)
 ```
 
 The window of `shop` then shows `GH_TOKEN=$(my-token-tool work) claude-docker … --gh`: you see
 which token it started with, not the token itself, and the variable holds for that command only.
 The token is read once, at the start; a session that outlives it loses GitHub.
+
+### Web page
+
+For the mouse: the same sessions, priorities and names as the inbox, in a browser.
+
+```bash
+cockpit web
+```
+
+Open <http://127.0.0.1:47233>. It listens on this machine only. Start it by hand; nothing starts
+it for you.
+
+The page shows the live sessions in one card per preset, the card with the most urgent session
+first. A session that matches no preset sits in a card named after its repository, marked auto.
+A session belongs to the preset whose folder has the same base name as its repository; presets
+on one folder share a card (`shop / shop-gh`). Each row has the same details as the inbox. The
+page refreshes every 2 seconds, and stops while its tab is hidden.
+
+| Mouse or key | What it does |
+|---|---|
+| click a row, or `Enter` | go to the session: its tmux pane (and Ghostty comes to the front), or its Ghostty tab when it does not run in tmux; a failure shows on the row |
+| `n`, or the New session button | start a session: a preset, or a launch of a running session that no preset covers |
+| `e`, or the Presets button | add, change and delete presets and `env` lines |
+| click the `P` badge, or `1` … `9` | set the priority |
+| click the pencil, or `r` | give the session a name (`Enter` saves, `Esc` cancels, empty gives back the preset's name, or the repo's); its tmux window follows |
+| `↑` `↓` (or `k` `j`) | move |
+
+Priorities and names are the inbox's: change one in either place and the other shows it.
+
+**New session** lists your presets (the name large, folder and options small), and under them
+"From running sessions": the launches of sessions that run now and that no preset covers, each
+with a Save as preset button. `↑` `↓` (or `j` `k`) move, `Enter` starts, `Esc` closes. An optional
+name goes to the new session once it shows up (within 10 minutes). The page starts only a preset of your
+file or one of those launches, never another command.
+
+Where it opens is the `terminal` setting in `~/.config/cc-cockpit/config`:
+
+```
+terminal=tmux       # default: a new tmux window, as the inbox does
+terminal=ghostty    # a new Ghostty tab in the preset's folder
+```
+
+The setting is for the page. The inbox lives in tmux, so its `n` always opens a tmux window.
+
+**Presets** edits the same file as `e` in the inbox. A change touches one line; your comments and
+other lines stay as they are. If the file changed since the page read it (you edited it in an
+editor), the page says so, reloads it and writes nothing. An `env` line is shell code that runs at
+every start, so saving a new or changed one first shows the exact line in a dialog on the Mac:
+Cancel (the default) saves nothing, Save saves. Without an answer in two minutes nothing is saved.
+A preset change asks the same way in two cases only: a preset with `env` lines of its own gets
+another name or folder (its token would go along), or it gets an extra folder among its options
+(claude-docker mounts it in the container). Adding a flag such as `--gh` asks nothing.
+Deleting one asks nothing.
+
+Going to a Ghostty tab needs Ghostty's AppleScript support, and macOS may ask once for permission
+to control it.
+
+To embed the page in another site on your machine, add its script and styles and a mount
+element, and tell the server which site may call it:
+
+```html
+<link rel="stylesheet" href="http://127.0.0.1:47233/cockpit.css">
+<script src="http://127.0.0.1:47233/cockpit.js"></script>
+<div data-cc-cockpit data-helper="http://127.0.0.1:47233"></div>
+```
+
+```bash
+cockpit web --origin http://127.0.0.1:8000
+```
+
+`--origin` can be given more than once and must match the site exactly. Without it the server
+refuses calls from other sites. `--listen` changes the address, but only a loopback one is
+accepted. The page keeps its keys to itself: it takes `n` and `e` from the host site, and leaves `p`
+alone, so the host keeps that.
+
+Not there yet: the preview, context units and tasks.
 
 ### Clickable links
 
@@ -224,6 +321,67 @@ terminal can. Two things are needed:
 
 In Ghostty, open a link with `cmd`-click; when tmux has `mouse on`, `cmd`-`shift`-click.
 
+### Context units
+
+`cockpit web` can group the live sessions by context unit: a piece of work (a project, an area such
+as "Coaching") kept as a Markdown file with YAML frontmatter in one folder. Point it at the folder
+with `units=<dir>` in `~/.config/cc-cockpit/config` (`~` is expanded) or `cockpit web --units <dir>`
+(the flag wins). Without a folder nothing changes and `GET /state` has `"units": null`.
+
+It reads the folder on every `/state` and shows, per unit, its priority (position among the projects; ongoing areas have none), open
+tasks (`- [ ]` items in the body, with optional `(Owner)`, `(waiting on Name)` and `(due YYYY-MM-DD)`),
+links and live sessions; sessions of parked units are listed apart, sessions whose repo several
+active units claim go to "Which unit?", and a repo in no unit gets its own group. Frontmatter keys:
+`name` (required), `kind`, `parents`, `priority`, `status` (active, parked, closed), `ongoing`,
+`repos` (folders under `/workspaces`), `sessions`, `task_sessions` and `links`. Files that cannot be
+read are skipped and listed under `errors`.
+
+The page can also change units: reorder (priority), rename, merge, park, unpark, delete and create
+a unit, mark it ongoing, add, remove and rename links, add, tick, edit and reorder tasks, move a
+session to a unit and link a session to a task (`POST /units/order`, `/units/rename`, `/units/merge`,
+`/units/park`, `/units/unpark`, `/units/delete`, `/units/new`, `/units/ongoing`, `/units/links/*`,
+`/units/tasks/*`, `/sessions/move`, `/sessions/task`; each answers `{ok, state}` or `{ok: false,
+reason}`). Only the frontmatter is rewritten, in the Python helper's format (PyYAML style, same key
+order), so both can write the same files; the body is only touched to add, tick, edit or reorder
+task lines. New units come from `unit_template=<file>` in the config (default `templates/unit.md`
+two folders above the units folder, else a built-in body). The routes answer 404 without a folder.
+
+**Presets per unit.** A unit lists the presets it starts sessions from with `presets: [shop, "web-shop --yolo"]`
+(a preset's name, or its label when it has none). `GET /presets?unit=<key>` adds `unit: {key, presets,
+other, launch}` to the answer: the unit's presets first, in its order, then the rest, and the unit's
+old `launch:` key (`{folders, flags}` or `{cwd, args}`) as a suggestion that can be started from that unit.
+`POST /sessions/new` takes `unit` (a group key; an auto group becomes a unit file), `task` (`{line, raw}`
+of one of its open tasks) and `prompt` (the first message, at most 4000 characters). The unit and the
+task are checked before anything opens; the session that shows up in the new pane or tab goes to the
+unit's `sessions` and is linked to the task (`task_sessions`). The prompt does not go into the typed
+line (macOS cuts a line typed into a new tab at 1024 bytes): it is written to a private file in
+`$TMPDIR/cc-cockpit-prompts/` that the shell reads and removes. `POST /presets/save` with `unit` adds
+the saved preset to the unit's `presets`.
+
+**History and resume.** With `history=<file>` in the config (`~` expanded; the Python helper's
+`.cockpit-sessions.json` has the same format, so both can write it, the last writer wins), `cockpit web`
+remembers the sessions it sees live: title, unit, how their launcher was started. It does so every 30
+seconds, also while no page is open, and keeps them 14 days. Each unit group in `/state` then has
+`recent: [{id, title, endedAt, task, resumable}]`, the ended sessions (not seen for 90 seconds) newest
+first, at most 8. `POST /sessions/resume {id}` opens a new tmux window or Ghostty tab with
+`claude-docker <folders> <flags> -- --resume <id>`; the session goes back to its unit and task. A
+session is resumable when its launcher was seen, else when its unit has an old `launch:` or a preset
+whose main folder is the session's repo. Folders must be inside your home folder. A session is
+resumed at most once a minute.
+
+**Sync now.** `sync_command=<shell command>` in the config adds `sync` to `/state`
+(`{running, lastRun, result, error, mr, next}`) and `POST /sync/now`, which runs the command with `sh -c`
+and a 5 minute timeout. The last line of its output is the result; when that line is JSON
+`{"result": "...", "mr": {"iid": 12, "url": "https://..."}}` the result and the merge request come
+from it. There is no schedule (`next` is null): the command runs when you click.
+
+**Sessions in containers.** `/unit-tasks` in a Claude session reads and changes the task list of that
+session's unit through `GET /session/tasks?id=<session id>` and `POST /session/tasks/add`,
+`/session/tasks/done`, `/session/tasks/update`. These routes refuse any request with an `Origin` header
+(a browser always sends one, so no web page can call them) and accept the Host `host.docker.internal`
+next to the local ones; the session must be live in the feed and in a unit with a file. Bodies and
+limits are the Python helper's (20 tasks, 50 changes).
+
 ## Uninstall
 
 ```bash
@@ -242,8 +400,8 @@ config stay.
 | `⚑ ?` in the status bar, or "feed not reachable" | `docker ps --filter name=cc-cockpit-feed`; `docker logs cc-cockpit-feed`; is Docker running? |
 | The inbox is empty but sessions run | Were they started with `--ephemeral`? Those do not use the shared volume. |
 | "liveness unknown" at the top | The feed cannot see the Docker VM's processes; ended sessions may show. Run `sh scripts/probe.sh` and share the output. |
-| "Cannot jump there: this session does not run in a tmux pane" | The session was started outside tmux, or before tmux was started. |
-| "Cannot jump there: more than one tmux pane..." | Two sessions started in the same seconds; switch by hand. |
+| "Cannot jump there: this session does not run in a tmux pane or a Ghostty tab I can find" | The session was started in another terminal, or its terminal is closed. |
+| "Cannot jump there: more than one terminal..." | Two sessions started in the same seconds; switch by hand. |
 | A click on a P1 notification does nothing | `cat ~/.local/state/cc-cockpit/click.log`: an error is why the jump failed; no line means macOS did not run the click. |
 | Links in Claude Code cannot be clicked | See [Clickable links](#clickable-links): both steps, and a fresh tmux client and session. |
 | Something else | `sh scripts/probe.sh` checks, read-only, every link the cockpit relies on. |

@@ -169,29 +169,29 @@ func TestCustomTitleLastOneWins(t *testing.T) {
 	var r Reader
 	ls := []string{
 		`{"type":"user","message":{"content":"` + secret + `"}}`,
-		`{"type":"ai-title","aiTitle":"Geldmaat AI and innovation story","sessionId":"s1"}`,
+		`{"type":"ai-title","aiTitle":"Shop checkout redesign story","sessionId":"s1"}`,
 	}
 	write(t, dir, ls...)
 	st, _ := r.Stats(dir, "s1")
-	if st.Title != "Geldmaat AI and innovation story" || st.CustomTitle != "" {
+	if st.Title != "Shop checkout redesign story" || st.CustomTitle != "" {
 		t.Fatalf("before /name: %+v", st)
 	}
-	ls = append(ls, `{"type":"custom-title","customTitle":"Gatekeeper","sessionId":"s1"}`)
+	ls = append(ls, `{"type":"custom-title","customTitle":"Release gate","sessionId":"s1"}`)
 	write(t, dir, ls...)
 	st, _ = r.Stats(dir, "s1")
-	if st.CustomTitle != "Gatekeeper" || st.Title != "Geldmaat AI and innovation story" {
+	if st.CustomTitle != "Release gate" || st.Title != "Shop checkout redesign story" {
 		t.Fatalf("after /name: %+v", st)
 	}
-	ls = append(ls, `{"type":"custom-title","customTitle":"Gatekeeper 2","sessionId":"s1"}`,
+	ls = append(ls, `{"type":"custom-title","customTitle":"Release gate 2","sessionId":"s1"}`,
 		`{"type":"custom-title","customTitle":"","sessionId":"s1"}`, // an empty one changes nothing
 		`{"type":"ai-title","aiTitle":"Another title","sessionId":"s1"}`)
 	write(t, dir, ls...)
 	st, _ = r.Stats(dir, "s1")
-	if st.CustomTitle != "Gatekeeper 2" || st.Title != "Another title" {
+	if st.CustomTitle != "Release gate 2" || st.Title != "Another title" {
 		t.Fatalf("last one wins: %+v", st)
 	}
 	b, _ := json.Marshal(st)
-	if !strings.Contains(string(b), `"customTitle":"Gatekeeper 2"`) || strings.Contains(string(b), secret) {
+	if !strings.Contains(string(b), `"customTitle":"Release gate 2"`) || strings.Contains(string(b), secret) {
 		t.Fatalf("served: %s", b)
 	}
 	if b, _ := json.Marshal(Stats{}); strings.Contains(string(b), "customTitle") {

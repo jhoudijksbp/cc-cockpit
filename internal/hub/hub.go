@@ -31,7 +31,13 @@ func Window(r jump.Runner, self string) error {
 // its shell when the session ends. Launch returns the window's pane, by which
 // the inbox finds the session that starts there.
 func Launch(r jump.Runner, p presets.Preset, name string) (pane string, err error) {
-	window := p.Name
+	return LaunchTail(r, p, name, "")
+}
+
+// LaunchTail is Launch with tail typed after the command (for example
+// `-- --resume <id>`); tail is shell code the caller has checked.
+func LaunchTail(r jump.Runner, p presets.Preset, name, tail string) (pane string, err error) {
+	window := p.Label()
 	if name != "" {
 		window = name
 	}
@@ -43,7 +49,7 @@ func Launch(r jump.Runner, p presets.Preset, name string) (pane string, err erro
 	if pane == "" {
 		return "", errors.New("tmux did not say which window it opened")
 	}
-	if _, err = r.Run("tmux", "send-keys", "-t", pane, Command(p), "Enter"); err != nil {
+	if _, err = r.Run("tmux", "send-keys", "-t", pane, CommandTail(p, tail), "Enter"); err != nil {
 		return "", err
 	}
 	return pane, nil
@@ -88,9 +94,19 @@ func Command(p presets.Preset) string {
 	return strings.Join(words, " ")
 }
 
+// CommandTail is Command followed by tail (shell code, checked by the caller).
+func CommandTail(p presets.Preset, tail string) string {
+	if tail == "" {
+		return Command(p)
+	}
+	return Command(p) + " " + tail
+}
+
 // quote makes a word safe for a POSIX shell; plain words stay as they are.
+// A word that starts with "=" is quoted too: zsh expands `=cmd` to the
+// command's path.
 func quote(s string) string {
-	if s != "" && strings.Trim(s, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_./=:@,+%") == "" {
+	if s != "" && s[0] != '=' && strings.Trim(s, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_./=:@,+%") == "" {
 		return s
 	}
 	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"

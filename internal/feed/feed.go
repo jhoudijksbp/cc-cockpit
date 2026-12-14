@@ -109,11 +109,18 @@ func (f *Feed) Refresh() {
 		for _, p := range unfiled {
 			// No file at all, for instance after the session that wrote
 			// it ended: shown only when the process tells its session.
-			if id := f.sessionOf(p); id != "" && !has(snap.Sessions, id) {
+			id := f.sessionOf(p)
+			switch {
+			case id == "":
+			case !has(snap.Sessions, id):
 				snap.Sessions = append(snap.Sessions, session.Session{
 					ID: id, PID: p.Key.NSPID, ContainerID: p.Container, Liveness: session.Live, Since: snap.GeneratedAt,
 				})
 				fromTranscript[id] = true
+			default:
+				// Another process (with a file) already runs this session:
+				// a copy. Kept, never dropped: it may be the one that works.
+				snap.Sessions = append(snap.Sessions, copyRow(id, p.Container, p.Key.NSPID, snap.GeneratedAt))
 			}
 		}
 		for _, g := range shared {
@@ -138,12 +145,15 @@ func (f *Feed) Refresh() {
 		} else {
 			preferNewerTranscript(s)
 		}
-		inBackground(s)
 	}
+	markCopies(&snap)
 	// After fromStats: a session without a state file only gets its cwd from
 	// the transcript there, and the team fallback matches on that cwd.
 	if f.ProjectsDir != "" {
 		f.attachAgents(&snap, now())
+	}
+	for i := range snap.Sessions {
+		inBackground(&snap.Sessions[i])
 	}
 	f.mu.Lock()
 	f.snap, f.err = snap, err
@@ -262,7 +272,9 @@ func (f *Feed) sharedSessions(snap session.Snapshot, g Group, fromTranscript map
 		case s.ID == "" && p.Key == key && fileSession != nil && !claimed[g.File.SessionID]:
 			s = *fileSession
 		}
-		if s.ID == "" || has(out, s.ID) {
+		if s.ID != "" && has(out, s.ID) {
+			s = copyRow(s.ID, p.Container, p.Key.NSPID, snap.GeneratedAt) // a second process on this session
+		} else if s.ID == "" {
 			// Running, but which session it is cannot be told.
 			s = session.Session{
 				ID: fmt.Sprintf("pid:%.12s:%d", p.Container, p.Key.NSPID), PID: p.Key.NSPID,
@@ -326,21 +338,93 @@ func fromStats(s *session.Session) {
 	}
 }
 
+// copyRow is a second process on session id, under its own ID so that it is
+// a row of its own (with its own container, so its own tab).
+func copyRow(id, container string, pid int, at time.Time) session.Session {
+	return session.Session{
+		ID: fmt.Sprintf("pid:%.12s:%d", container, pid), CopyOf: id, PID: pid,
+		ContainerID: container, Liveness: session.Live, Since: at, Status: "unknown",
+	}
+}
+
+// markCopies handles sessions that run in more than one process. Two state
+// files can name the same session (each becomes a row with that ID), and a
+// process without a file can run a session another file claims (copyRow).
+// Every copy gets Copies and status unknown (the shared transcript cannot say
+// which copy works, and a state file may be stale or missing); those beyond
+// the first get their own pid: ID. They are never merged or dropped: the user
+// closes the one they don't want.
+func markCopies(snap *session.Snapshot) {
+	byID := map[string][]int{}
+	for i, s := range snap.Sessions {
+		id := s.ID
+		if s.CopyOf != "" {
+			id = s.CopyOf
+		}
+		byID[id] = append(byID[id], i)
+	}
+	changed := false
+	for id, idx := range byID {
+		if len(idx) < 2 {
+			continue
+		}
+		changed = true
+		first := -1
+		for _, i := range idx {
+			if snap.Sessions[i].CopyOf == "" && first < 0 {
+				first = i
+			}
+		}
+		for _, i := range idx {
+			s := &snap.Sessions[i]
+			if i != first && s.CopyOf == "" {
+				s.CopyOf, s.ID = id, fmt.Sprintf("pid:%.12s:%d", s.ContainerID, s.PID)
+			}
+			if first >= 0 && i != first {
+				f := snap.Sessions[first]
+				if s.Cwd == "" {
+					s.Cwd = f.Cwd
+				}
+				if s.Name == "" {
+					s.Name = f.Name
+				}
+				if s.Stats == nil {
+					s.Stats = f.Stats
+				}
+			}
+			s.Copies, s.Status, s.WaitingFor, s.Tasks = len(idx), "unknown", "", 0
+		}
+	}
+	if changed {
+		sort.Slice(snap.Sessions, func(i, j int) bool { return snap.Sessions[i].ID < snap.Sessions[j].ID })
+	}
+}
+
 // inBackground marks a session whose turn ended while background tasks it
-// started still run: Claude goes on by itself when they finish, so it is not
-// the user's turn yet. Tasks from before the process started died with the
-// previous one (a resumed session) and do not count.
+// started, or its agents, still work: Claude goes on by itself when they
+// finish, so it is not the user's turn yet. Tasks from before the process
+// started died with the previous one (a resumed session) and do not count. A
+// stuck agent keeps it the user's turn.
 func inBackground(s *session.Session) {
-	if s.Status != session.Idle || s.Stats == nil {
+	if s.Status != session.Idle {
 		return
 	}
 	n := 0
-	for _, at := range s.Stats.Tasks {
-		if s.Started.IsZero() || !at.Before(s.Started) {
-			n++
+	if s.Stats != nil {
+		for _, at := range s.Stats.Tasks {
+			if s.Started.IsZero() || !at.Before(s.Started) {
+				n++
+			}
 		}
 	}
-	if n > 0 {
+	working := false
+	for _, a := range s.Agents {
+		if a.Stuck {
+			return
+		}
+		working = working || session.Working(a.Status)
+	}
+	if n > 0 || working {
 		s.Status, s.Tasks = session.Background, n
 	}
 }

@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"time"
 
+	"cc-cockpit/internal/ghostty"
 	"cc-cockpit/internal/jump"
 )
 
@@ -22,7 +23,7 @@ const maxLog = 64 << 10
 // fails. The outcome goes to the log in dir.
 func Click(r jump.Runner, dir, id string, jumpTo func(id string) error, now time.Time) error {
 	err := jumpTo(id)
-	_, aerr := r.Run("open", "-b", GhosttyBundle)
+	aerr := ghostty.Activate(r)
 	result := "ok"
 	switch {
 	case err != nil:

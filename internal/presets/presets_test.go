@@ -18,9 +18,12 @@ home     ~
 `
 	got, errs := Parse(strings.NewReader(in), "/Users/me")
 	want := []Preset{
-		{Name: "shop", Folder: "/Users/me/Projects/webshop", Options: []string{"--gh"}},
-		{Name: "cockpit", Folder: "/work/cc-cockpit", Options: []string{}},
-		{Name: "home", Folder: "/Users/me", Options: []string{}},
+		{Name: "shop", Folder: "/Users/me/Projects/webshop", Options: []string{"--gh"}, Line: 2, Raw: "shop     ~/Projects/webshop  --gh   # the webshop"},
+		{Name: "cockpit", Folder: "/work/cc-cockpit", Options: []string{}, Line: 3, Raw: "cockpit  /work/cc-cockpit"},
+		{Name: "home", Folder: "/Users/me", Options: []string{}, Line: 6, Raw: "home     ~"},
+	}
+	for i := range want {
+		want[i].home = "/Users/me"
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("got %+v\nwant %+v", got, want)
@@ -135,5 +138,88 @@ func TestEnsure(t *testing.T) {
 	}
 	if b, _ := os.ReadFile(path); string(b) != "shop /p\n" {
 		t.Fatalf("overwritten: %q", b)
+	}
+}
+
+// Names are any words before the folder; the folder is the first word that
+// looks like a path; a line with no such word is read the old way.
+func TestParseFormats(t *testing.T) {
+	cases := []struct {
+		name, in string
+		want     Preset
+		errPart  string
+	}{
+		{"old file", "shop  ~/p/shop  --gh", Preset{Name: "shop", Folder: "/h/p/shop", Options: []string{"--gh"}}, ""},
+		{"old format, no path word", "shop  p/shop  --gh", Preset{Name: "shop", Folder: "p/shop", Options: []string{"--gh"}}, ""},
+		{"nameless", "~/p/shop --yolo --gh", Preset{Folder: "/h/p/shop", Options: []string{"--yolo", "--gh"}}, ""},
+		{"multi-word name", "billing fixes  ~/p/api  --gh", Preset{Name: "billing fixes", Folder: "/h/p/api", Options: []string{"--gh"}}, ""},
+		{"relative folder", "x  ./x  --gh", Preset{Name: "x", Folder: "./x", Options: []string{"--gh"}}, ""},
+		{"nameless relative", "./x", Preset{Folder: "./x", Options: []string{}}, ""},
+		{"extra folder after the first", "a b /x ~/Downloads", Preset{Name: "a b", Folder: "/x", Options: []string{"/h/Downloads"}}, ""},
+		{"single word", "broken", Preset{}, "line 1"},
+	}
+	for _, c := range cases {
+		got, errs := Parse(strings.NewReader(c.in), "/h")
+		if c.errPart != "" {
+			if len(got) != 0 || len(errs) != 1 || !strings.Contains(errs[0].Error(), c.errPart) {
+				t.Errorf("%s: %+v %v", c.name, got, errs)
+			}
+			continue
+		}
+		c.want.Line, c.want.Raw, c.want.home = 1, c.in, "/h"
+		if len(errs) != 0 || len(got) != 1 || !reflect.DeepEqual(got[0], c.want) {
+			t.Errorf("%s: got %+v %v\nwant %+v", c.name, got, errs, c.want)
+		}
+	}
+}
+
+func TestLabel(t *testing.T) {
+	for _, c := range []struct {
+		p    Preset
+		want string
+	}{
+		{Preset{Name: "shop", Folder: "/x/web"}, "shop"},
+		{Preset{Folder: "/Users/me/ai-wingman/", Options: []string{"--yolo", "--gh"}}, "ai-wingman --yolo --gh"},
+		{Preset{Folder: "/x/web"}, "web"},
+		{Preset{Folder: "/h/web", Options: []string{"/h/Downloads", "/other/x"}, home: "/h"}, "web ~/Downloads /other/x"},
+	} {
+		if got := c.p.Label(); got != c.want {
+			t.Errorf("Label(%+v) = %q, want %q", c.p, got, c.want)
+		}
+	}
+}
+
+func TestEnvQuotedTarget(t *testing.T) {
+	in := `billing fixes  /x/api
+env "billing fixes" GH_TOKEN=$(tool work)
+env * A=1
+`
+	f := ParseFile(strings.NewReader(in), "/h")
+	if len(f.Errors) != 0 || len(f.Presets) != 1 || len(f.Env) != 2 {
+		t.Fatalf("%+v", f)
+	}
+	if !reflect.DeepEqual(f.Presets[0].Env, []string{"A=1", "GH_TOKEN=$(tool work)"}) {
+		t.Errorf("env %q", f.Presets[0].Env)
+	}
+	e := f.Env[0]
+	if e.Line != 2 || e.Target != "billing fixes" || e.Name != "GH_TOKEN" || e.Value != "$(tool work)" || e.Raw != strings.Split(in, "\n")[1] {
+		t.Errorf("%+v", e)
+	}
+}
+
+// A preset without a name can only get env *: env for its label is an error
+// that says so, and the variable does not apply.
+func TestEnvForNamelessPreset(t *testing.T) {
+	in := "/x/web --yolo\nenv \"web --yolo\" A=1\n"
+	f := ParseFile(strings.NewReader(in), "/h")
+	if len(f.Errors) != 1 || !strings.Contains(f.Errors[0].Error(), "line 2") || !strings.Contains(f.Errors[0].Error(), "without a name") {
+		t.Fatalf("errors: %v", f.Errors)
+	}
+	if f.Presets[0].Env != nil {
+		t.Errorf("env applied: %v", f.Presets[0].Env)
+	}
+	f = ParseFile(strings.NewReader("/x/web\nenv * A=1\n"), "/h")
+	if len(f.Errors) != 0 || !reflect.DeepEqual(f.Presets[0].Env, []string{"A=1"}) {
+		t.Errorf("%+v", f)
 	}
 }

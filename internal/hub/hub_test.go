@@ -117,7 +117,7 @@ func paneRunner(capture string) *fake {
 	created := now.Add(-10*time.Minute - 3*time.Second).Format(time.RFC3339Nano)
 	return &fake{out: map[string]string{
 		"docker inspect":    created + "\n",
-		"tmux list-panes":   "%1\t/dev/ttys001\tmain\t0\n%2\t/dev/ttys002\tmain\t1\n",
+		"tmux list-panes":   "%1 /dev/ttys001 0 main\n%2 /dev/ttys002 1 main\n",
 		"ps -A":             "ttys002     10:05 docker run --rm -it --init claude-code:local\n",
 		"tmux capture-pane": capture,
 	}}
@@ -233,5 +233,43 @@ func TestRenameWindowOutsideTmux(t *testing.T) {
 	}
 	if err := RenameWindow(f, "", "review", now); err != nil {
 		t.Fatalf("no container: %v", err)
+	}
+}
+
+// A preset without a name opens a window named by its label.
+func TestLaunchNamelessWindow(t *testing.T) {
+	f := &fake{out: map[string]string{"tmux new-window": "%7\n"}}
+	if _, err := Launch(f, presets.Preset{Folder: "/x/web-shop", Options: []string{"--yolo"}}, ""); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(f.ran[0], "-n web-shop --yolo") {
+		t.Fatalf("%v", f.ran)
+	}
+}
+
+// zsh expands a word starting with "=" (=ls becomes /bin/ls): such a word is
+// quoted, while "=" inside a word stays plain.
+func TestQuoteLeadingEquals(t *testing.T) {
+	for in, want := range map[string]string{"=ls": "'=ls'", "--opt=x": "--opt=x", "a=b": "a=b"} {
+		if got := quote(in); got != want {
+			t.Errorf("quote(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+func TestCommandTail(t *testing.T) {
+	p := presets.Preset{Folder: "/home/me/shop-web", Options: []string{"--gh"}}
+	if got := CommandTail(p, ""); got != Command(p) {
+		t.Errorf("no tail: %q", got)
+	}
+	if got := CommandTail(p, "-- --resume abc"); got != "claude-docker /home/me/shop-web --gh -- --resume abc" {
+		t.Errorf("tail: %q", got)
+	}
+	f := &fake{out: map[string]string{"tmux new-window": "%3\n", "tmux send-keys": ""}}
+	if _, err := LaunchTail(f, p, "", "-- --resume abc"); err != nil {
+		t.Fatal(err)
+	}
+	if last := f.ran[len(f.ran)-1]; last != "tmux send-keys -t %3 claude-docker /home/me/shop-web --gh -- --resume abc Enter" {
+		t.Errorf("send-keys: %q", last)
 	}
 }

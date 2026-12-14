@@ -3,6 +3,7 @@ package alert
 import (
 	"strings"
 
+	"cc-cockpit/internal/ghostty"
 	"cc-cockpit/internal/jump"
 	"cc-cockpit/internal/session"
 )
@@ -11,7 +12,7 @@ import (
 const Title = "cc-cockpit · P1"
 
 // GhosttyBundle is the app a click brings to the front.
-const GhosttyBundle = "com.mitchellh.ghostty"
+const GhosttyBundle = ghostty.Bundle
 
 // Notifier sends one notification per session (design S6).
 type Notifier struct {

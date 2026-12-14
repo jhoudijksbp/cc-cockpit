@@ -51,3 +51,51 @@ func TestOpenCorrupt(t *testing.T) {
 		t.Fatal("expected an error for a corrupt file")
 	}
 }
+
+func TestStoreSeesAnotherProcess(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "priorities.json")
+	a, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := a.Set("one", 1); err != nil {
+		t.Fatal(err)
+	}
+	if got := b.Get("one"); got != 1 {
+		t.Errorf("b.Get(one) = %d, want 1 (written by a)", got)
+	}
+	// b writes another ID: it must keep a's entry.
+	if err := b.Set("two", 3); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.Set("three", 4); err != nil {
+		t.Fatal(err)
+	}
+	c, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for id, want := range map[string]int{"one": 1, "two": 3, "three": 4} {
+		if got := c.Get(id); got != want {
+			t.Errorf("%s = %d, want %d", id, got, want)
+		}
+	}
+}
+
+func TestStoreKeepsCacheOnBrokenFile(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "priorities.json")
+	s, _ := Open(path)
+	if err := s.Set("one", 1); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte("{broken"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if got := s.Get("one"); got != 1 {
+		t.Errorf("Get after a broken write = %d, want the cached 1", got)
+	}
+}
