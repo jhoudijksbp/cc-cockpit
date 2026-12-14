@@ -1,0 +1,211 @@
+package history
+
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+)
+
+var t0 = time.Date(2026, 12, 10, 12, 0, 0, 0, time.UTC)
+
+type clock struct{ t time.Time }
+
+func (c *clock) now() time.Time { return c.t }
+
+func seen(id, unit string) Seen {
+	return Seen{ID: id, Title: "Checkout " + id, Unit: unit, Repo: "shop-web"}
+}
+
+func TestObserveWritesAndReloads(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "sessions.json")
+	c := &clock{t0}
+	s := Open(path, c.now)
+	l := &Launch{Folders: []string{"/home/me/shop-web"}, Flags: []string{"--gh"}}
+	v := seen("aaaaaaaa-1", "shop")
+	v.Launch = l
+	s.Observe([]Seen{v})
+
+	b, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The helper's format: {"sessions": {id: {launch, lastSeen, repo, title, unit, worktree}}}.
+	var raw map[string]map[string]map[string]any
+	if err := json.Unmarshal(b, &raw); err != nil {
+		t.Fatal(err)
+	}
+	e := raw["sessions"]["aaaaaaaa-1"]
+	if e["lastSeen"] != "2026-12-10T12:00:00Z" || e["unit"] != "shop" || e["repo"] != "shop-web" || e["worktree"] != "" {
+		t.Fatalf("entry: %v", e)
+	}
+	if i, j := strings.Index(string(b), `"launch"`), strings.Index(string(b), `"unit"`); i < 0 || i > j {
+		t.Errorf("keys not sorted:\n%s", b)
+	}
+
+	again := Open(path, c.now)
+	got, ok := again.Get("aaaaaaaa-1")
+	if !ok || got.Title != "Checkout aaaaaaaa-1" || got.Launch == nil || got.Launch.Flags[0] != "--gh" {
+		t.Fatalf("reloaded: %+v %v", got, ok)
+	}
+}
+
+func TestObserveKeepsKnownLaunchAndSkipsTemporaryIDs(t *testing.T) {
+	c := &clock{t0}
+	s := Open("", c.now)
+	v := seen("aaaaaaaa-1", "shop")
+	v.Launch = &Launch{Folders: []string{"/home/me/x"}, Flags: []string{}}
+	s.Observe([]Seen{v, seen("pid:123456789", "shop"), seen("tty:/dev/ttys001", "shop"), seen("short", "shop")})
+	s.Observe([]Seen{seen("aaaaaaaa-1", "shop")}) // no launch found this time
+	e, _ := s.Get("aaaaaaaa-1")
+	if e.Launch == nil || e.Launch.Folders[0] != "/home/me/x" {
+		t.Errorf("launch lost: %+v", e)
+	}
+	if len(s.entries) != 1 {
+		t.Errorf("entries: %v", s.entries)
+	}
+}
+
+func TestEndedInAndFlush(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "sessions.json")
+	c := &clock{t0}
+	s := Open(path, c.now)
+	s.Observe([]Seen{seen("aaaaaaaa-1", "shop"), seen("bbbbbbbb-2", "shop"), seen("cccccccc-3", "billing")})
+	if got := s.EndedIn("shop", map[string]bool{}); len(got) != 0 {
+		t.Fatalf("seen just now: %v", got)
+	}
+	// Two minutes later only bbbbbbbb-2 runs on.
+	c.t = t0.Add(2 * time.Minute)
+	s.Observe([]Seen{seen("bbbbbbbb-2", "shop")})
+	got := s.EndedIn("shop", map[string]bool{"bbbbbbbb-2": true})
+	if len(got) != 1 || got[0].ID != "aaaaaaaa-1" || got[0].Entry.LastSeen != "2026-12-10T12:00:00Z" {
+		t.Fatalf("ended: %+v", got)
+	}
+	// The end was written at once.
+	b, _ := os.ReadFile(path)
+	if !strings.Contains(string(b), "2026-12-10T12:02:00Z") {
+		t.Errorf("bbbbbbbb-2 last seen not on disk:\n%s", b)
+	}
+	// Last-seen times alone reach the disk only every Flush.
+	c.t = t0.Add(3 * time.Minute)
+	s.Observe([]Seen{seen("bbbbbbbb-2", "shop")})
+	if b, _ := os.ReadFile(path); strings.Contains(string(b), "12:03:00") {
+		t.Error("written too early")
+	}
+	c.t = t0.Add(8 * time.Minute)
+	s.Observe([]Seen{seen("bbbbbbbb-2", "shop")})
+	if b, _ := os.ReadFile(path); !strings.Contains(string(b), "12:08:00") {
+		t.Error("not flushed")
+	}
+}
+
+func TestRetentionAndLimit(t *testing.T) {
+	c := &clock{t0}
+	s := Open("", c.now)
+	s.Observe([]Seen{seen("aaaaaaaa-1", "shop")})
+	c.t = t0.Add((Days*24 + 1) * time.Hour)
+	s.Observe(nil)
+	if _, ok := s.Get("aaaaaaaa-1"); ok {
+		t.Error("kept past the retention")
+	}
+	var many []Seen
+	for i := 0; i < Max+20; i++ {
+		many = append(many, seen("id-"+strings.Repeat("x", 6)+string(rune('A'+i%26))+string(rune('a'+i/26)), "shop"))
+	}
+	s.Observe(many)
+	if len(s.entries) != Max {
+		t.Errorf("kept %d", len(s.entries))
+	}
+}
+
+func TestEndedInLimitsAndOrders(t *testing.T) {
+	c := &clock{t0}
+	s := Open("", c.now)
+	for i := 0; i < MaxRecent+3; i++ {
+		c.t = t0.Add(time.Duration(i) * time.Minute)
+		s.Observe([]Seen{seen("sess-000"+string(rune('a'+i)), "shop")})
+		s.Observe(nil)
+	}
+	c.t = t0.Add(time.Hour)
+	got := s.EndedIn("shop", nil)
+	if len(got) != MaxRecent || got[0].ID != "sess-000"+string(rune('a'+MaxRecent+2)) {
+		t.Fatalf("%d, first %s", len(got), got[0].ID)
+	}
+}
+
+func TestRekey(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "sessions.json")
+	c := &clock{t0}
+	s := Open(path, c.now)
+	s.Observe([]Seen{seen("aaaaaaaa-1", "repo:shop-web"), seen("bbbbbbbb-2", "other")})
+	s.Rekey(map[string]string{"repo:shop-web": "shop-checkout"})
+	if e, _ := s.Get("aaaaaaaa-1"); e.Unit != "shop-checkout" {
+		t.Errorf("unit %q", e.Unit)
+	}
+	if e, _ := s.Get("bbbbbbbb-2"); e.Unit != "other" {
+		t.Errorf("unit %q", e.Unit)
+	}
+	s.Observe(nil) // writes on the next pass
+	if b, _ := os.ReadFile(path); !strings.Contains(string(b), "shop-checkout") {
+		t.Errorf("not written:\n%s", b)
+	}
+}
+
+func TestOpenIsTolerant(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "sessions.json")
+	body := `{"sessions": {
+	 "aaaaaaaa-1": {"title": "ok", "unit": "shop", "repo": "r", "worktree": "", "launch": {"folders": ["/x"], "flags": []}, "lastSeen": "2026-12-10T12:00:00Z"},
+	 "bbbbbbbb-2": {"title": "no unit", "lastSeen": "2026-12-10T12:00:00Z"},
+	 "cccccccc-3": {"title": "bad time", "unit": "shop", "lastSeen": "yesterday"},
+	 "dddddddd-4": {"title": "bad launch", "unit": "shop", "launch": {"folders": [], "flags": []}, "lastSeen": "2026-12-10T12:00:00+00:00"},
+	 "x": {"unit": "shop", "lastSeen": "2026-12-10T12:00:00Z"}}}`
+	if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	s := Open(path, nil)
+	if len(s.entries) != 2 {
+		t.Fatalf("entries: %v", s.entries)
+	}
+	if e := s.entries["dddddddd-4"]; e.Launch != nil {
+		t.Errorf("empty launch kept: %+v", e)
+	}
+	if Open(filepath.Join(t.TempDir(), "none.json"), nil).entries == nil {
+		t.Error("missing file")
+	}
+	if err := os.WriteFile(path, []byte("{nope"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if len(Open(path, nil).entries) != 0 {
+		t.Error("garbage kept")
+	}
+}
+
+func TestStartResume(t *testing.T) {
+	c := &clock{t0}
+	s := Open("", c.now)
+	if _, why := s.StartResume("aaaaaaaa-1", false); !strings.Contains(why, "no record") {
+		t.Errorf("unknown: %q", why)
+	}
+	s.Observe([]Seen{seen("aaaaaaaa-1", "shop")})
+	if _, why := s.StartResume("aaaaaaaa-1", true); why != "" {
+		t.Errorf("restart skips the ended wait: %q", why)
+	}
+	if _, why := s.StartResume("aaaaaaaa-1", false); !strings.Contains(why, "moments ago") {
+		t.Errorf("fresh: %q", why)
+	}
+	c.t = t0.Add(5 * time.Minute)
+	if _, why := s.StartResume("aaaaaaaa-1", false); why != "" {
+		t.Errorf("ended: %q", why)
+	}
+	s.MarkResumed("aaaaaaaa-1")
+	c.t = t0.Add(5*time.Minute + 30*time.Second)
+	if _, why := s.StartResume("aaaaaaaa-1", false); !strings.Contains(why, "already being resumed") {
+		t.Errorf("guard: %q", why)
+	}
+	c.t = t0.Add(7 * time.Minute)
+	if _, why := s.StartResume("aaaaaaaa-1", false); why != "" {
+		t.Errorf("after guard: %q", why)
+	}
+}

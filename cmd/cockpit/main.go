@@ -3,6 +3,7 @@
 //
 //	cockpit feed      serve the sessions (runs in the feed container)
 //	cockpit inbox     the list; Enter jumps to a session (tmux popup)
+//	cockpit web       the sessions as a web page, grouped by preset
 //	cockpit window    open or show the inbox in a tmux window of its own
 //	cockpit status    one line for the tmux status bar
 //	cockpit jump ID   switch tmux to the pane of session ID
@@ -14,6 +15,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"net"
 	"net/http"
 	"os"
 	"os/exec"
@@ -28,8 +30,10 @@ import (
 	"cc-cockpit/internal/alert"
 	"cc-cockpit/internal/client"
 	"cc-cockpit/internal/config"
+	"cc-cockpit/internal/confirm"
 	"cc-cockpit/internal/cost"
 	"cc-cockpit/internal/feed"
+	"cc-cockpit/internal/history"
 	"cc-cockpit/internal/hub"
 	"cc-cockpit/internal/inbox"
 	"cc-cockpit/internal/jump"
@@ -38,6 +42,7 @@ import (
 	"cc-cockpit/internal/priority"
 	"cc-cockpit/internal/session"
 	"cc-cockpit/internal/status"
+	"cc-cockpit/internal/web"
 )
 
 var version = "dev"
@@ -45,6 +50,7 @@ var version = "dev"
 const usage = `usage: cockpit <command>
 
   inbox           the list; Enter jumps, n new task, e edit presets, r name, p preview, 1-9 priority, q closes
+  web             serve the sessions as a web page on 127.0.0.1 (--listen, --origin)
   window          go to the home window "inbox" (prefix i), creating it when missing
   status          one line for the tmux status bar
   jump <session>  switch tmux to the pane of that session ID
@@ -65,6 +71,8 @@ func main() {
 		err = runFeed(args)
 	case "inbox":
 		err = runInbox(args)
+	case "web":
+		err = runWeb(args)
 	case "window":
 		// tmux's run-shell shows standard output, not standard error.
 		out = os.Stdout
@@ -159,7 +167,7 @@ func runInbox(args []string) error {
 	m := inbox.Model{
 		Fetch:       func() (session.Snapshot, error) { return client.Fetch(url, 2*time.Second) },
 		Prio:        prio,
-		Jump:        func(id string) error { return jump.To(jump.Exec{}, id, time.Now()) },
+		Jump:        func(id string) error { return jump.Go(jump.Exec{}, id, time.Now()) },
 		Preview:     pv.Lines,
 		Presets:     func() ([]presets.Preset, []error, error) { return presets.Load(presetsPath) },
 		PresetsPath: presetsPath,
@@ -197,11 +205,14 @@ func runStatus() {
 	if err != nil {
 		return
 	}
-	// P1 alerts (design S5); errors stay out of the status bar. A name the
-	// user gave goes in the notification.
+	// P1 alerts (design S5); errors stay out of the status bar. The name
+	// shown is the user's, else Claude's if not automatic, else the default.
+	nameOf := func(string) string { return "" }
 	if nm, err := sessionNames(); err == nil {
-		names.Apply(snap.Sessions, nm.Get)
+		nameOf = nm.Get
 	}
+	ps, _, _ := presets.Load(filepath.Join(config.Dir(), presets.FileName)) // none: the repo's name
+	names.Apply(snap.Sessions, nameOf, ps)
 	self, _ := os.Executable()
 	n := alert.Notifier{R: jump.Exec{}, TerminalNotifier: alert.FindTerminalNotifier(), Self: self, Sound: config.Sound()}
 	_ = alert.Run(config.StateDir(), snap.Sessions, get, n.Send)
@@ -221,7 +232,7 @@ func jumpToSession(id string) error {
 	}
 	for _, s := range snap.Sessions {
 		if s.ID == id || strings.HasPrefix(s.ID, id) {
-			return jump.To(jump.Exec{}, s.ContainerID, time.Now())
+			return jump.Go(jump.Exec{}, s.ContainerID, time.Now())
 		}
 	}
 	return fmt.Errorf("no live session %q", id)
@@ -244,4 +255,129 @@ func runWindow() error {
 		return err
 	}
 	return hub.Window(jump.Exec{}, self)
+}
+
+// originFlag collects the repeatable --origin.
+type originFlag []string
+
+func (o *originFlag) String() string { return strings.Join(*o, ",") }
+
+func (o *originFlag) Set(v string) error {
+	if err := web.ValidateOrigin(v); err != nil {
+		return err
+	}
+	*o = append(*o, v)
+	return nil
+}
+
+// runWeb serves the web page on the host, where tmux and the stores are.
+func runWeb(args []string) error {
+	fs := flag.NewFlagSet("web", flag.ExitOnError)
+	listen := fs.String("listen", web.DefaultListen, "loopback address to serve on")
+	var origins originFlag
+	fs.Var(&origins, "origin", "extra origin allowed to call the API, e.g. http://127.0.0.1:8000 (repeatable)")
+	unitsDir := fs.String("units", "", "folder of context unit files (default: units in the config file)")
+	histFile := fs.String("history", "", "file of ended sessions, for Resume (default: history in the config file)")
+	syncCmd := fs.String("sync-command", "", "shell command behind Sync now (default: sync_command in the config file)")
+	template := fs.String("unit-template", "", "template for a new unit file (default: unit_template in the config file)")
+	_ = fs.Parse(args)
+	if err := web.ValidateListen(*listen); err != nil {
+		return err
+	}
+	prio, err := priorities()
+	if err != nil {
+		return err
+	}
+	nm, err := sessionNames()
+	if err != nil {
+		return err
+	}
+	prices, err := cost.Load(filepath.Join(config.Dir(), cost.FileName))
+	if err != nil {
+		// Like the inbox: from the wrong line on, built-in prices apply.
+		fmt.Fprintln(os.Stderr, "cockpit: check your prices file:", err)
+	}
+	ln, err := net.Listen("tcp", *listen)
+	if err != nil {
+		return err
+	}
+	url := config.FeedURL()
+	terminal, note := config.Terminal()
+	if note != "" {
+		fmt.Fprintln(os.Stderr, "cockpit:", note)
+	}
+	home, _ := os.UserHomeDir()
+	tilde := func(p string) string {
+		if p == "~" || strings.HasPrefix(p, "~/") {
+			return filepath.Join(home, p[1:])
+		}
+		return p
+	}
+	units := config.Units()
+	if *unitsDir != "" {
+		units = tilde(*unitsDir)
+	}
+	histPath := config.History()
+	if *histFile != "" {
+		histPath = tilde(*histFile)
+	}
+	var hist *history.Store
+	if histPath != "" && units != "" {
+		hist = history.Open(histPath, time.Now)
+	}
+	sync := config.SyncCommand()
+	if *syncCmd != "" {
+		sync = *syncCmd
+	}
+	unitTemplate := config.UnitTemplate(units)
+	if *template != "" {
+		unitTemplate = tilde(*template)
+	}
+	h := web.New(web.Config{
+		History:      hist,
+		SyncCommand:  sync,
+		UnitsDir:     units,
+		UnitTemplate: unitTemplate,
+		Port:         ln.Addr().(*net.TCPAddr).Port,
+		Origins:      origins,
+		Fetch:        func() (session.Snapshot, error) { return client.Fetch(url, 2*time.Second) },
+		Prio:         prio,
+		Names:        nm,
+		PresetsPath:  filepath.Join(config.Dir(), presets.FileName),
+		Prices:       prices,
+		Runner:       jump.Exec{},
+		Confirm:      confirm.Mac(jump.Exec{}),
+		Terminal:     terminal,
+		Home:         home,
+		ExtraRoots:   []string{"/tmp"},
+		Jump:         func(id string) error { return jump.Go(jump.Exec{}, id, time.Now()) },
+		Rename: func(container, name string) error {
+			return hub.RenameWindow(jump.Exec{}, container, name, time.Now())
+		},
+	})
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	if hist != nil { // the history is also kept while no page is open
+		h.SweepPrompts()
+		go func() {
+			for {
+				h.Observe()
+				select {
+				case <-ctx.Done():
+					return
+				case <-time.After(history.ObserveEvery):
+				}
+			}
+		}()
+	}
+	srv := &http.Server{Handler: h, ReadHeaderTimeout: 5 * time.Second}
+	go func() {
+		<-ctx.Done()
+		_ = srv.Shutdown(context.Background())
+	}()
+	fmt.Fprintf(os.Stderr, "cockpit web %s: http://%s/, new sessions open in %s\n", version, ln.Addr(), terminal)
+	if err := srv.Serve(ln); !errors.Is(err, http.ErrServerClosed) {
+		return err
+	}
+	return nil
 }

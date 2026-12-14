@@ -95,6 +95,20 @@ type Model struct {
 	pcursor  int
 }
 
+// defaultPresets are the presets as the names of sessions without a name of
+// their own need them. A missing or broken file means no presets: the repo's
+// name is the default then.
+func (m Model) defaultPresets() []presets.Preset {
+	if m.Presets == nil {
+		return nil
+	}
+	l, _, err := m.Presets()
+	if err != nil {
+		return nil
+	}
+	return l
+}
+
 type snapMsg struct {
 	snap session.Snapshot
 	err  error
@@ -329,11 +343,13 @@ func (m Model) nameKey(k tea.KeyMsg) (tea.Model, tea.Cmd) {
 			return m, nil
 		}
 		m.resort()
-		name = m.Names.Get(id)
+		// The window gets the name the row shows: the user's, or when cleared
+		// Claude's own (if not automatic) or the default name.
 		var container string
+		name = ""
 		for _, r := range m.rows {
 			if r.ID == id {
-				container = r.ContainerID
+				container, name = r.ContainerID, r.Name
 			}
 		}
 		if m.RenameWindow == nil || name == "" || container == "" {
@@ -367,7 +383,7 @@ func (m Model) edit() tea.Cmd {
 	}
 	before := map[string]bool{}
 	for _, p := range m.plist {
-		before[p.Name] = true
+		before[p.Label()] = true
 	}
 	return tea.ExecProcess(cmd, func(err error) tea.Msg { return editedMsg{err: err, before: before} })
 }
@@ -378,7 +394,7 @@ func (m Model) presetsLoaded(msg presetsMsg) Model {
 	m.choosing, m.plist, m.pcursor, m.msg = true, msg.list, 0, ""
 	if msg.before != nil {
 		for i, p := range msg.list {
-			if !msg.before[p.Name] {
+			if !msg.before[p.Label()] {
 				m.pcursor = i
 				break
 			}
@@ -450,7 +466,7 @@ func (m Model) start(name string) (tea.Model, tea.Cmd) {
 	}
 	return m, func() tea.Msg {
 		pane, err := m.Launch(p, name)
-		return launchMsg{name: p.Name, label: name, pane: pane, before: before, err: err}
+		return launchMsg{name: p.Label(), label: name, pane: pane, before: before, err: err}
 	}
 }
 
@@ -525,9 +541,11 @@ func (m *Model) claim(res panesMsg) {
 // resort orders the rows and keeps the cursor on the same session.
 func (m *Model) resort() {
 	rows := append([]session.Session(nil), m.snap.Sessions...)
+	get := func(string) string { return "" }
 	if m.Names != nil {
-		names.Apply(rows, m.Names.Get)
+		get = m.Names.Get
 	}
+	names.Apply(rows, get, m.defaultPresets())
 	order.Sort(rows, m.Prio.Get)
 	m.rows = rows
 	if _, ok := m.selected(); !ok && len(rows) > 0 {
@@ -639,7 +657,7 @@ func (m Model) View() string {
 	b.WriteString("\n")
 	if m.naming {
 		b.WriteString(title.Render("Name: ") + string(m.input) + cursor.Render("▏") + "\n")
-		b.WriteString(dim.Render("enter keep · empty enter gives back Claude's name · esc cancel"))
+		b.WriteString(dim.Render("enter keep · empty enter gives back the preset's name · esc cancel"))
 		return b.String()
 	}
 	if m.msg != "" {
@@ -689,7 +707,7 @@ func (m Model) writePresets(b *strings.Builder) {
 		if i == m.pcursor {
 			mark = cursor.Render("›") + " "
 		}
-		b.WriteString(fmt.Sprintf("%s%s %s %s\n", mark, pad(clip(p.Name, 16), 16),
+		b.WriteString(fmt.Sprintf("%s%s %s %s\n", mark, pad(clip(p.Label(), 16), 16),
 			pad(clip(p.Folder, 50), 50), dim.Render(strings.Join(p.Options, " "))))
 	}
 	b.WriteString("\n")
@@ -740,15 +758,88 @@ func (m Model) row(r session.Session) string {
 	case session.Waiting:
 		what = r.WaitingFor
 	case session.Background:
-		what = "waits on 1 background task"
-		if r.Tasks != 1 {
-			what = fmt.Sprintf("waits on %d background tasks", r.Tasks)
-		}
+		what = waitsOn(r)
 	}
 	// Pad before styling: escape codes would throw off fmt's widths.
-	return fmt.Sprintf("P%d %s %s %s %s %6s  %s",
+	line := fmt.Sprintf("P%d %s %s %s %s %6s  %s",
 		m.Prio.Get(r.ID), st.Render(icon), st.Render(pad(word, wordWidth)),
 		pad(clip(name, 26), 26), pad(clip(place, 34), 34), Age(m.now().Sub(r.Since)), what)
+	mk := stuckMark(r.Agents)
+	if r.Copies > 1 {
+		twice := "runs twice"
+		if r.Copies > 2 {
+			twice = fmt.Sprintf("runs %d times", r.Copies)
+		}
+		mk = strings.TrimSpace(twice + " " + mk)
+	}
+	if mk != "" {
+		// Clip the marker to what is left of the width (2 for the cursor column).
+		if m.width > 0 {
+			if left := m.width - 2 - lipgloss.Width(line) - 1; left > 1 {
+				mk = clip(mk, left)
+			} else {
+				mk = ""
+			}
+		}
+		if mk != "" {
+			line += " " + stateSty[session.Waiting].Render(mk)
+		}
+	}
+	return line
+}
+
+// waitsOn says what a background session waits on: its background tasks and
+// its working agents.
+func waitsOn(r session.Session) string {
+	agents := 0
+	for _, a := range r.Agents {
+		if session.Working(a.Status) {
+			agents++
+		}
+	}
+	var parts []string
+	if r.Tasks > 0 {
+		parts = append(parts, plural(r.Tasks, "background task"))
+	}
+	if agents > 0 {
+		parts = append(parts, plural(agents, "agent"))
+	}
+	if len(parts) == 0 {
+		return ""
+	}
+	return "waits on " + strings.Join(parts, " and ")
+}
+
+func plural(n int, what string) string {
+	if n == 1 {
+		return "1 " + what
+	}
+	return fmt.Sprintf("%d %ss", n, what)
+}
+
+// stuckMark names the first stuck agent, with +N for more: "stuck? <type>".
+func stuckMark(agents []session.Agent) string {
+	first, n := "", 0
+	for _, a := range agents {
+		if !a.Stuck {
+			continue
+		}
+		if n == 0 {
+			first = a.Type
+			if first == "" {
+				first = a.Kind
+			}
+		}
+		n++
+	}
+	if n == 0 {
+		return ""
+	}
+	mk := strings.TrimRight("stuck? "+first, " ")
+	if n > 1 {
+		mk += fmt.Sprintf(" +%d", n-1)
+	}
+	return mk
 }
 
 // Width of the state word column: the longest word, "your turn".

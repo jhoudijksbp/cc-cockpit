@@ -64,6 +64,75 @@ func Sound() string {
 	return v
 }
 
+// Terminal is terminal in <Dir>/config: where the web page opens a new
+// session, "tmux" (default) or "ghostty". note says what was wrong when the
+// value is something else (it then is "tmux"), for a startup log line.
+func Terminal() (terminal, note string) {
+	v := strings.ToLower(read(filepath.Join(Dir(), "config"))["terminal"])
+	switch v {
+	case "", "tmux":
+		return "tmux", ""
+	case "ghostty":
+		return "ghostty", ""
+	}
+	return "tmux", "terminal=" + v + " in the config is not tmux or ghostty; using tmux"
+}
+
+// Units is units in <Dir>/config: the folder of context unit files, with a
+// leading "~" expanded. "" when unset.
+func Units() string {
+	v := read(filepath.Join(Dir(), "config"))["units"]
+	if v == "~" || strings.HasPrefix(v, "~/") {
+		if home, err := os.UserHomeDir(); err == nil {
+			return filepath.Join(home, v[1:])
+		}
+	}
+	return v
+}
+
+// History is history in <Dir>/config: the file the web page keeps the
+// sessions it has seen in, so ended ones can be resumed (a leading "~"
+// expanded). "" when unset: no history.
+func History() string {
+	v := read(filepath.Join(Dir(), "config"))["history"]
+	if v == "~" || strings.HasPrefix(v, "~/") {
+		if home, err := os.UserHomeDir(); err == nil {
+			return filepath.Join(home, v[1:])
+		}
+	}
+	return v
+}
+
+// SyncCommand is sync_command in <Dir>/config: the shell command that "Sync
+// now" on the web page runs. "" when unset: no sync.
+func SyncCommand() string {
+	return read(filepath.Join(Dir(), "config"))["sync_command"]
+}
+
+// UnitTemplate is the file new units are made from: unit_template in
+// <Dir>/config (a leading "~" expanded), else templates/unit.md two folders
+// above the units folder when that file exists (the layout of the knowledge
+// base the units live in). "" means the built-in body.
+func UnitTemplate(unitsDir string) string {
+	v := read(filepath.Join(Dir(), "config"))["unit_template"]
+	if v == "~" || strings.HasPrefix(v, "~/") {
+		if home, err := os.UserHomeDir(); err == nil {
+			return filepath.Join(home, v[1:])
+		}
+	}
+	if v != "" {
+		return v
+	}
+	if unitsDir == "" {
+		return ""
+	}
+	def := filepath.Join(unitsDir, "..", "..", "templates", "unit.md")
+	if fi, err := os.Stat(def); err == nil && !fi.IsDir() {
+		return filepath.Clean(def)
+	}
+	return ""
+}
+
 // read parses key=value lines; # starts a comment.
 func read(path string) map[string]string {
 	out := map[string]string{}
