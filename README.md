@@ -357,7 +357,10 @@ other, launch, repos}` to the answer: the unit's presets first, in its order, th
 `launch:` key (`{folders, flags}` or `{cwd, args}`) as a suggestion that can be started from that unit,
 and the unit's repos. A preset that starts exactly the unit's launch (the same folders, the same flags)
 is listed first among the unit's presets instead of the suggestion. Every start for a unit writes its
-folders (absolute) and flags to the unit's `launch:`, so the next one starts from there.
+folders (absolute) and flags to the unit's `launch:`, so the next one starts from there. So a running
+session's launch, once started in a unit, stays startable there after that session ended. A launch
+with an option that is neither a flag nor an absolute folder (`--model opus`; write `--model=opus`)
+is not written.
 `POST /sessions/new` takes `unit` (a group key; an auto group becomes a unit file), `task` (`{line, raw}`
 of one of its open tasks) and `prompt` (the first message, at most 4000 characters). The unit and the
 task are checked before anything opens; the session that shows up in the new pane or tab goes to the

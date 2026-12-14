@@ -576,6 +576,29 @@ func TestNewSessionForAUnitTaskWithAPrompt(t *testing.T) {
 	}
 }
 
+func TestStartWithAFlagValueLeavesTheLaunchAlone(t *testing.T) {
+	u := unitEnv(t)
+	if err := os.WriteFile(u.presetsP, []byte(presetsText+"model  /Users/me/Projects/shop-web  --model opus\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	f := u.presets(t)
+	var line int
+	var raw string
+	for _, p := range f.Presets {
+		if p.Name == "model" {
+			line, raw = p.Line, p.Raw
+		}
+	}
+	body := fmt.Sprintf(`{"preset":{"line":%d,"raw":%q},"unit":"shop"}`, line, raw)
+	if m := u.body(t, u.post("/sessions/new", body)); m["ok"] != true {
+		t.Fatalf("%v", m)
+	}
+	// "opus" is no folder: the launch would come back as --model with a folder opus.
+	if got := u.unitFile(t, "shop"); strings.Contains(got, "launch:") {
+		t.Errorf("launch written:\n%s", got)
+	}
+}
+
 func TestNewSessionForAnAutoGroupMakesItAUnit(t *testing.T) {
 	u := unitEnv(t, sess("old", "/workspaces/tools", session.Idle, time.Hour))
 	if m := u.body(t, u.post("/sessions/new", newBody(`,"unit":"repo:tools"`))); m["ok"] != true {

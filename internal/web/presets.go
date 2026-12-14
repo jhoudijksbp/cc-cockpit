@@ -486,15 +486,21 @@ func starEnv(envs []presets.Env) []string {
 }
 
 // startedLaunch is a preset's folder and options as a unit's launch: absolute
-// folders (the preset's first), and the flags.
+// folders (the preset's first), and the flags. nil when an option is neither a
+// flag nor an absolute folder (the value of `--model opus`, say): a launch
+// keeps flags and folders apart, so it would come back in another order.
 func (s *Server) startedLaunch(p presets.Preset) *units.Launch {
 	l := &units.Launch{Folders: []string{filepath.Clean(s.expand(p.Folder))}, Flags: []string{}}
 	for _, o := range p.Options {
 		if strings.HasPrefix(o, "-") {
 			l.Flags = append(l.Flags, o)
-		} else {
-			l.Folders = append(l.Folders, filepath.Clean(s.expand(o)))
+			continue
 		}
+		f := s.expand(o)
+		if !filepath.IsAbs(f) {
+			return nil
+		}
+		l.Folders = append(l.Folders, filepath.Clean(f))
 	}
 	return l
 }

@@ -2272,7 +2272,7 @@
   P.startNew = function () {
     var d = this.dlg, self = this;
     if (!d || d.busy || !d.inited) return;
-    var path, body;
+    var path, body, started = null;
     if (d.resume) {
       if (this.armed && this.armed.id === d.resume.id) return;
       var folders = this.curFolders();
@@ -2302,7 +2302,7 @@
       path = "/sessions/new";
       body = nb.body;
       // Outside a unit the page remembers the launch; a unit's is written by the server.
-      var started = d.ctx ? null : { folders: this.curFolders(), flags: this.curFlags() };
+      started = d.ctx ? null : { folders: this.curFolders(), flags: this.curFlags() };
     }
     d.busy = true;
     d.error = "";
