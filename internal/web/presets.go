@@ -363,7 +363,7 @@ func (s *Server) presetRisks(f presets.File, old *presets.Preset, name, folder s
 }
 
 // EnvQuestion is the Mac's question before an env line is saved; the line follows.
-const EnvQuestion = "Save this env line? The shell reads it at every start, so $(…) in it runs a command:\n\n"
+const EnvQuestion = "Save this env line? It is set at every start, and $(…) in it runs a command:\n\n"
 
 // ask shows text in a dialog on the Mac and says whether the user chose
 // Save. When not, it has answered the request already.
