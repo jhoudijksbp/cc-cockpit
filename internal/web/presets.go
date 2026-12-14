@@ -485,6 +485,20 @@ func starEnv(envs []presets.Env) []string {
 	return out
 }
 
+// startedLaunch is a preset's folder and options as a unit's launch: absolute
+// folders (the preset's first), and the flags.
+func (s *Server) startedLaunch(p presets.Preset) *units.Launch {
+	l := &units.Launch{Folders: []string{filepath.Clean(s.expand(p.Folder))}, Flags: []string{}}
+	for _, o := range p.Options {
+		if strings.HasPrefix(o, "-") {
+			l.Flags = append(l.Flags, o)
+		} else {
+			l.Folders = append(l.Folders, filepath.Clean(s.expand(o)))
+		}
+	}
+	return l
+}
+
 func (s *Server) newSession(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		Preset *struct {
@@ -548,9 +562,10 @@ func (s *Server) newSession(w http.ResponseWriter, r *http.Request) {
 				break
 			}
 		}
-		found = found || (req.Unit != "" && s.unitLaunchIs(req.Unit, folder, opts)) // the unit's old launch
+		found = found || (req.Unit != "" && s.unitLaunchIs(req.Unit, folder, opts)) // the unit's launch
 		if !found {
-			fail(w, http.StatusBadRequest, "no longer running; refresh")
+			// A launch typed in the form, or one whose session ended since the page loaded.
+			fail(w, http.StatusBadRequest, "these folders and flags are not a preset, the unit's launch or a running session's: save them as a preset to start them")
 			return
 		}
 		p = presets.Preset{Folder: folder, Options: opts, Env: starEnv(f.Env)}
@@ -578,7 +593,7 @@ func (s *Server) newSession(w http.ResponseWriter, r *http.Request) {
 		}
 		snap, ferr := s.cfg.Fetch()
 		var res units.WriteResult
-		start, res, err = s.unitStore().PrepareStart(unitInput(snap, ferr), req.Unit, req.Task)
+		start, res, err = s.unitStore().PrepareStart(unitInput(snap, ferr), req.Unit, req.Task, s.startedLaunch(p))
 		if err != nil {
 			s.unitFailed(w, err)
 			return

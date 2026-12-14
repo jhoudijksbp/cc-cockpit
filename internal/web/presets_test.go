@@ -403,7 +403,7 @@ func TestNewSessionRefusals(t *testing.T) {
 		}
 	}
 	w := e.post("/sessions/new", `{"suggestion":{"folder":"/etc","options":[]}}`)
-	if !strings.Contains(w.Body.String(), "no longer running; refresh") {
+	if !strings.Contains(w.Body.String(), "save them as a preset") {
 		t.Errorf("reason: %s", w.Body)
 	}
 	// A preset that is not what the page saw: 409 and fresh presets.

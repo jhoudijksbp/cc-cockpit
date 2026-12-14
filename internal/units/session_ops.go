@@ -107,12 +107,13 @@ type StartInfo struct {
 }
 
 // PrepareStart validates the unit key and the optional task {line, raw} a new
-// session is started for, and turns an auto group into a unit file. It must
-// run before the session is opened: a failed write must not leave a started
-// session behind.
-func (s *Store) PrepareStart(in Input, key string, task any) (StartInfo, WriteResult, error) {
+// session is started for, and turns an auto group into a unit file. A launch
+// (absolute folders) becomes the unit's `launch`, so the next New session in
+// the unit starts from the same folders and flags. It must run before the
+// session is opened: a failed write must not leave a started session behind.
+func (s *Store) PrepareStart(in Input, key string, task any, launch *Launch) (StartInfo, WriteResult, error) {
 	out := &StartInfo{}
-	res, err := s.Apply("/internal/start", map[string]any{"key": key, "task": task, "out": out}, in)
+	res, err := s.Apply("/internal/start", map[string]any{"key": key, "task": task, "launch": launch, "out": out}, in)
 	return *out, res, err
 }
 
@@ -131,6 +132,13 @@ func opStart(e *Edit, c *opCtx, body map[string]any) error {
 	slug := e.materialise(key, nil)
 	if slug != key {
 		e.Rekeys = append(e.Rekeys, Rekey{key, slug})
+	}
+	if l, _ := body["launch"].(*Launch); l != nil && len(l.Folders) > 0 {
+		// Written as is; the file stays untouched when the launch is the same.
+		m := NewMap()
+		m.Set("folders", StrList(l.Folders...))
+		m.Set("flags", StrList(l.Flags...))
+		e.meta(slug).Set("launch", m)
 	}
 	out := body["out"].(*StartInfo)
 	out.Slug, out.Task = slug, text
@@ -183,7 +191,7 @@ func opAddPreset(e *Edit, c *opCtx, body map[string]any) error {
 	return nil
 }
 
-// readLaunch reads the old `launch` key: {folders, flags}, or {cwd, args}
+// readLaunch reads the `launch` key: {folders, flags}, or {cwd, args}
 // from before folders were listed (split like the launcher's arguments).
 func readLaunch(v any) *Launch {
 	m, ok := v.(map[string]any)

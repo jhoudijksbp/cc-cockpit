@@ -451,6 +451,38 @@ func TestOldLaunchOfAUnitIsASuggestion(t *testing.T) {
 	}
 }
 
+func TestLaunchOfAUnitThatAPresetStartsSelectsThatPreset(t *testing.T) {
+	u := unitEnv(t)
+	extra := "~/Projects/web-shop  --yolo\nshared  ~/Projects/shared\nboth  /Users/me/Projects/shop-web  --gh  /Users/me/Projects/shared  --yolo\n"
+	if err := os.WriteFile(u.presetsP, []byte(presetsText+extra), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct{ launch, presets, other string }{
+		// A preset the unit does not list: first among the unit's presets.
+		{"launch:\n  folders: [/Users/me/Projects/shared]\n  flags: []\n", "shared|billing|web-shop --yolo", "both"},
+		// One the unit lists further down: first.
+		{"launch:\n  folders: [/Users/me/Projects/web-shop]\n  flags: [--yolo]\n", "web-shop --yolo|billing", "shared|both"},
+		// Flags and extra folders mixed in the preset: the same launch.
+		{"launch:\n  folders: [/Users/me/Projects/shop-web, /Users/me/Projects/shared]\n  flags: [--gh, --yolo]\n", "both|billing|web-shop --yolo", "shared"},
+	} {
+		text := strings.Replace(shopUnit, "---\n## Open", c.launch+"---\n## Open", 1)
+		if err := os.WriteFile(filepath.Join(u.dir, "shop.md"), []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		up := u.presetsFor(t, "shop")
+		if up.Launch != nil || labels(up.Presets) != c.presets || labels(up.Other) != c.other {
+			t.Errorf("%q: launch %+v, presets %q, other %q", c.launch, up.Launch, labels(up.Presets), labels(up.Other))
+		}
+	}
+	// The repos come along for a default; an auto group has its repo.
+	if up := u.presetsFor(t, "shop"); strings.Join(up.Repos, ",") != "shop-web" {
+		t.Errorf("repos %v", up.Repos)
+	}
+	if up := u.presetsFor(t, "repo:tools"); strings.Join(up.Repos, ",") != "tools" {
+		t.Errorf("auto repos %v", up.Repos)
+	}
+}
+
 func TestSavePresetFromAUnit(t *testing.T) {
 	u := unitEnv(t)
 	body := `{"name":"checkout","folder":"~/Projects/shop-web","options":["--gh"],"unit":"shop"}`
@@ -534,8 +566,13 @@ func TestNewSessionForAUnitTaskWithAPrompt(t *testing.T) {
 	if got := u.unitFile(t, "shop"); !strings.Contains(got, "sessions: [new]") || !strings.Contains(got, "new: Fix the cart") {
 		t.Errorf("unit file:\n%s", got)
 	}
-	if strings.Contains(u.unitFile(t, "shop"), "old") {
+	if strings.Contains(u.unitFile(t, "shop"), "[old") || strings.Contains(u.unitFile(t, "shop"), "old:") {
 		t.Error("old session claimed")
+	}
+	// The start is the unit's launch now: absolute folders and the flags.
+	want := "launch:\n  folders: [/Users/me/Projects/billing-api]\n  flags: [--gh]\n" // the presets file's ~
+	if got := u.unitFile(t, "shop"); !strings.Contains(got, want) {
+		t.Errorf("launch, want %q in:\n%s", want, got)
 	}
 }
 
