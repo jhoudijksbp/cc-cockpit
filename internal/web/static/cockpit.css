@@ -333,6 +333,9 @@
   margin-top: 14px;
 }
 .cc-cockpit .cc-hint { font-size: 12px; }
+.cc-cockpit .cc-keys { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 0; }
+.cc-cockpit .cc-keys dt { font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--cc-dim); }
+.cc-cockpit .cc-keys dd { margin: 0; }
 .cc-cockpit .cc-busy-note { color: var(--cc-accent); font-weight: 600; }
 
 .cc-cockpit .cc-field { display: block; margin: 0 0 8px; }
