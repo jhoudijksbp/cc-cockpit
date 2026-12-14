@@ -22,7 +22,7 @@
   function shq(s) { return /^[A-Za-z0-9_\-.\/=:@,+%]+$/.test(s) ? s : "'" + s.replace(/'/g, "'\\''") + "'"; }
   var STATE_WORD = {
     waiting: ["●", "blocked"],
-    idle: ["✓", "your turn"],
+    idle: ["→", "your turn"],
     background: ["◷", "bg tasks"],
     busy: ["…", "busy"],
     unknown: ["?", "unknown"]
@@ -820,7 +820,7 @@
     ny.title = "Jump to the next session that needs you";
     ny.addEventListener("click", function () { self.jumpNeeds(); });
     parts.push(nn ? ["", ny] : ["cc-dim", "Needs you 0"]);
-    if (nb.fresh.length) parts.push(["cc-s-idle", "✓ " + nb.fresh.length + " your turn"]);
+    if (nb.fresh.length) parts.push(["cc-s-idle", "→ " + nb.fresh.length + " your turn"]);
     // The idle count opens the "Idle after" choice; with "never" a dim item keeps it reachable.
     var ih = this.idleHours();
     if (nb.old.length) parts.push(["", this.idleButton("idle-after", nb.old.length + " idle", "Idle after " + idleLabel(ih) + ": change")]);
@@ -1798,11 +1798,13 @@
     box.appendChild(form);
     var foot = el("div", "cc-dlg-foot");
     if (d.busy) foot.appendChild(el("span", "cc-busy-note", "Saving…"));
-    else foot.appendChild(el("span", "cc-dim cc-hint", "Enter adds · Esc closes"));
+    else foot.appendChild(el("span", "cc-dim cc-hint", "Enter add · Esc close"));
     var addBtn = button("Add", "cc-btn-primary", add);
     addBtn.disabled = d.busy;
-    foot.appendChild(addBtn);
-    foot.appendChild(button("Close", "", function () { self.closeDialog(); }));
+    var lbtns = el("div", "cc-foot-btns");
+    lbtns.appendChild(button("Close", "", function () { self.closeDialog(); }));
+    lbtns.appendChild(addBtn);
+    foot.appendChild(lbtns);
     box.appendChild(foot);
   };
 
@@ -2630,7 +2632,7 @@
     if (!d.inited) {
       if (!d.loadError) box.appendChild(el("p", "cc-dim", "Loading…"));
       var f0 = el("div", "cc-dlg-foot");
-      f0.appendChild(el("span", "cc-dim cc-hint", "Esc closes"));
+      f0.appendChild(el("span", "cc-dim cc-hint", "Esc close"));
       f0.appendChild(button("Close", "", function () { self.closeDialog(); }));
       box.appendChild(f0);
       return;
