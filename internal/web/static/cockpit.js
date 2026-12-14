@@ -3341,6 +3341,14 @@
     var self = this;
     this.swapping = true;
     menu.textContent = "";
+    // A separator only between items: none first, last or twice in a row.
+    var kept = [];
+    entries.forEach(function (e) {
+      if (e.sep && (!kept.length || kept[kept.length - 1].sep)) return;
+      kept.push(e);
+    });
+    if (kept.length && kept[kept.length - 1].sep) kept.pop();
+    entries = kept;
     entries.forEach(function (e) {
       if (e.heading) { menu.appendChild(el("div", "cc-umenu-heading", e.label)); return; }
       if (e.sep) { var hr = el("div", "cc-umenu-sep"); hr.setAttribute("role", "separator"); menu.appendChild(hr); return; }
