@@ -898,10 +898,12 @@
     var box = el("div", "cc-warn cc-warns");
     var b = el("button", "cc-link cc-warns-btn", list.length + (list.length === 1 ? " warning " : " warnings ") + (this.warnOpen ? "▾" : "▸"));
     b.type = "button";
+    b.setAttribute("data-ctl", "warnings");
     b.setAttribute("aria-expanded", this.warnOpen ? "true" : "false");
     b.addEventListener("click", function () {
       self.warnOpen = !self.warnOpen;
       saveWarnOpen(self.warnOpen);
+      self.focusKey = "warnings";
       self.render();
     });
     box.appendChild(b);
@@ -1093,6 +1095,15 @@
     if (opts.group && !s.untracked) {
       top.appendChild(this.ctlButton("sess:" + s.id, "⋯", "Move this session or link it to a task", function (b) {
         self.sessionMenu(row, b.getAttribute("data-ctl"), s, opts.group);
+      }));
+    } else {
+      // Without a unit (the Inbox) or untracked: a short menu, so Rename keeps a mouse path.
+      top.appendChild(this.ctlButton("sess:" + s.id, "⋯", "Rename or restart this session", function (b) {
+        var entries = [{ label: "Rename…", fn: function () { self.closeLock(false, true); self.startEdit(self.find(s.id) || s); } }];
+        if (!s.untracked) entries.push({ label: "Restart with other options…", fn: function () {
+          self.openDialog("new", { resume: { id: s.id, title: s.title || s.name || "session", launch: s.launch || null } });
+        } });
+        self.openMenu(row, b.getAttribute("data-ctl"), entries);
       }));
     }
     row.appendChild(top);
@@ -1568,7 +1579,6 @@
     // A menu, inline form or drag holds the render back: closeLock renders it.
     if (this.lock) { this.dirty = true; return; }
     this.dirty = false;
-    this.summary();
     var body = this.body;
     var active = document.activeElement;
     var hadEdit = active && active.classList && active.classList.contains("cc-edit") && this.root.contains(active);
@@ -1580,6 +1590,8 @@
       var fr = active.closest(".cc-row");
       if (fr) focusId = fr.getAttribute("data-id");
     }
+    // The header is rebuilt after the focused control is noted, so a header button keeps the focus.
+    this.summary();
 
     var frag = document.createDocumentFragment();
     var rows = {};
@@ -1816,7 +1828,7 @@
     if (d.kind === "presets" && !d.form && this.presetsKey(k, onButton)) return true;
     if (k === "Enter") return !onButton;
     // The page's own hotkeys are inert here; other keys (a host page's p, say) pass through.
-    return (d.kind === "presets" ? /^[jkrnead1-9]$/ : /^[jkrne1-9]$/).test(k) || k === "ArrowDown" || k === "ArrowUp";
+    return (d.kind === "presets" ? /^[jkrneadtvw?1-9]$/ : /^[jkrnetvw?1-9]$/).test(k) || k === "ArrowDown" || k === "ArrowUp";
   };
 
   // renderKeys: the "?" overview of every key the page takes.
@@ -2410,7 +2422,11 @@
         self.setNotice(d.resume ? "Resuming " + (d.resume.title || "the session") + " in " + (j.where || "a new tab") + "." : "Started: " + (j.where || "new session"));
         d.started = true;
         if (self.dlg === d) self.closeDialog();
-        else if (d.dkey) delete self.drafts[d.dkey];
+        else if (d.dkey) {
+          delete self.drafts[d.dkey];
+          // Reopened for the same target meanwhile: closing that one must not save the draft again.
+          if (self.dlg && self.dlg.dkey === d.dkey) self.dlg.started = true;
+        }
         return;
       }
       if (self.dlg !== d) { self.setNotice("Not started: " + (j.reason || "unknown reason"), true); return; }
@@ -3293,7 +3309,7 @@
       if (k === "ArrowUp" && items.length) { items[(i - 1 + items.length) % items.length].focus(); return true; }
     }
     if (isTyping(e.target)) return false;
-    return /^[jknre1-9]$/.test(k) || k === "ArrowDown" || k === "ArrowUp";
+    return /^[jknretvw?1-9]$/.test(k) || k === "ArrowDown" || k === "ArrowUp";
   };
 
   P.ctlNode = function (ctl) {
