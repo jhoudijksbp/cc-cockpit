@@ -440,14 +440,54 @@ func TestOldLaunchOfAUnitIsASuggestion(t *testing.T) {
 	if up.Launch == nil || up.Launch.Label != "shop-web --gh" || up.Launch.Folder != "~/Projects/shop-web" || len(up.Launch.Options) != 1 {
 		t.Fatalf("%+v", up.Launch)
 	}
-	// It can be started from the unit, though no launcher runs it now; elsewhere it cannot.
+	// It starts from the unit without a question, though no launcher runs it now;
+	// elsewhere it is a launch typed in the form: the Mac asks first.
+	c := &confirmFake{answer: false}
+	u.srv.cfg.Confirm = c.fn
 	body := `{"suggestion":{"folder":"~/Projects/shop-web","options":["--gh"]},"unit":"shop"}`
+	if m := u.body(t, u.post("/sessions/new", body)); m["ok"] != true || len(c.asked) != 0 {
+		t.Fatalf("%v %v", m, c.asked)
+	}
+	body = `{"suggestion":{"folder":"~/Projects/shop-web","options":["--gh"]}}`
+	if m := u.body(t, u.post("/sessions/new", body)); m["ok"] != false || len(c.asked) != 1 {
+		t.Errorf("without the unit: %v %v", m, c.asked)
+	}
+}
+
+func TestATypedLaunchStartsOnceTheMacSaysYes(t *testing.T) {
+	u := unitEnv(t)
+	body := `{"suggestion":{"folder":"~/Projects/shared","options":["--yolo","~/Projects/web-shop"]},"unit":"shop"}`
+	for _, c := range []*confirmFake{{answer: false}, {err: errors.New("osascript: no")}} {
+		u.srv.cfg.Confirm = c.fn
+		m := u.body(t, u.post("/sessions/new", body))
+		if m["ok"] != false || !strings.Contains(m["reason"].(string), "Mac") || len(u.mac.ranWith("tmux new-window")) != 0 {
+			t.Errorf("%+v: %v", c, m)
+		}
+		if strings.Contains(u.unitFile(t, "shop"), "launch:") {
+			t.Error("launch written for a start that did not happen")
+		}
+	}
+	c := &confirmFake{answer: true}
+	u.srv.cfg.Confirm = c.fn
 	if m := u.body(t, u.post("/sessions/new", body)); m["ok"] != true {
 		t.Fatalf("%v", m)
 	}
-	body = `{"suggestion":{"folder":"~/Projects/shop-web","options":["--gh"]}}`
-	if w := u.post("/sessions/new", body); w.Code != 400 {
-		t.Errorf("without the unit: %d %s", w.Code, w.Body)
+	want := "Start this session?\n\nclaude-docker ~/Projects/shared --yolo ~/Projects/web-shop"
+	if len(c.asked) != 1 || c.asked[0] != want {
+		t.Errorf("asked %q", c.asked)
+	}
+	// It is the unit's launch now: the next start asks nothing.
+	c.asked = nil
+	if m := u.body(t, u.post("/sessions/new", body)); m["ok"] != true || len(c.asked) != 0 {
+		t.Errorf("again: %v %v", m, c.asked)
+	}
+	// A flag value is no folder: refused before the Mac asks (write --model=opus).
+	if m := u.body(t, u.post("/sessions/new", `{"suggestion":{"folder":"~/Projects/shared","options":["--model","opus"]}}`)); m["ok"] != false || len(c.asked) != 0 {
+		t.Errorf("flag value: %v %v", m, c.asked)
+	}
+	// An unknown unit is refused before the Mac asks.
+	if m := u.body(t, u.post("/sessions/new", strings.Replace(body, `"shop"`, `"nope"`, 1))); m["ok"] != false || len(c.asked) != 0 {
+		t.Errorf("unknown unit: %v %v", m, c.asked)
 	}
 }
 

@@ -27,7 +27,7 @@ func TestMac(t *testing.T) {
 		want bool
 		fail bool
 	}{
-		{"save", "Save\n", nil, true, false},
+		{"ok", "OK\n", nil, true, false},
 		{"gave up", "gave up\n", nil, false, false},
 		{"cancel", "", errors.New("osascript: execution error: User canceled. (-128)"), false, false},
 		{"broken", "", errors.New("osascript: not found"), false, true},
@@ -50,7 +50,7 @@ func TestMac(t *testing.T) {
 		if !strings.Contains(a[4], line) {
 			t.Errorf("the dialog text lacks the line: %q", a[4])
 		}
-		for _, want := range []string{"on run argv", `buttons {"Cancel", "Save"}`, `default button "Cancel"`, "giving up after 120"} {
+		for _, want := range []string{"on run argv", `buttons {"Cancel", "OK"}`, `default button "Cancel"`, "giving up after 120"} {
 			if !strings.Contains(a[2], want) {
 				t.Errorf("script lacks %q", want)
 			}

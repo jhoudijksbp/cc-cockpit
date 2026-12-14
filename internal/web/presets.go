@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"cc-cockpit/internal/history"
 	"cc-cockpit/internal/jump"
 	"cc-cockpit/internal/launches"
 	"cc-cockpit/internal/names"
@@ -361,6 +362,9 @@ func (s *Server) presetRisks(f presets.File, old *presets.Preset, name, folder s
 	return why
 }
 
+// EnvQuestion is the Mac's question before an env line is saved; the line follows.
+const EnvQuestion = "Save this line? It runs as shell code at every start:\n\n"
+
 // ask shows text in a dialog on the Mac and says whether the user chose
 // Save. When not, it has answered the request already.
 func (s *Server) ask(w http.ResponseWriter, text string) bool {
@@ -441,7 +445,7 @@ func (s *Server) saveEnv(w http.ResponseWriter, r *http.Request) {
 			changed = false
 		}
 	}
-	if changed && !s.ask(w, line) {
+	if changed && !s.ask(w, EnvQuestion+line) {
 		return
 	}
 	if edit {
@@ -536,7 +540,7 @@ func (s *Server) newSession(w http.ResponseWriter, r *http.Request) {
 	}
 	f := s.loadFile()
 	var p presets.Preset
-	window := ""
+	window, confirm := "", "" // confirm: the question for the Mac before a launch typed in the form starts
 	if req.Preset != nil {
 		if _, ok := guardArgs(w, req.Preset.Line, req.Preset.Raw, true); !ok {
 			return
@@ -570,9 +574,22 @@ func (s *Server) newSession(w http.ResponseWriter, r *http.Request) {
 		}
 		found = found || (req.Unit != "" && s.unitLaunchIs(req.Unit, folder, opts)) // the unit's launch
 		if !found {
-			// A launch typed in the form, or one whose session ended since the page loaded.
-			fail(w, http.StatusBadRequest, "these folders and flags are not a preset, the unit's launch or a running session's: save them as a preset to start them")
-			return
+			// A launch typed in the form (or one whose session ended since the page
+			// loaded): checked like a resume's, then started only once the user said
+			// yes on the Mac, so no page or embedding site starts one unseen.
+			l := &history.Launch{Folders: []string{folder}, Flags: []string{}}
+			for _, o := range opts {
+				if strings.HasPrefix(o, "-") {
+					l.Flags = append(l.Flags, o)
+				} else {
+					l.Folders = append(l.Folders, o)
+				}
+			}
+			if _, _, err := s.checkLaunch(l); err != nil {
+				writeJSON(w, http.StatusOK, map[string]any{"ok": false, "reason": err.Error()})
+				return
+			}
+			confirm = "Start this session?\n\nclaude-docker " + strings.Join(append([]string{s.tilde(folder)}, s.tildes(opts)...), " ")
 		}
 		p = presets.Preset{Folder: folder, Options: opts, Env: starEnv(f.Env)}
 		window = label(folder, s.tildes(opts))
@@ -585,6 +602,16 @@ func (s *Server) newSession(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		writeJSON(w, http.StatusOK, map[string]any{"ok": false, "reason": err.Error()})
 		return
+	}
+	if confirm != "" {
+		// A unit that is not there is refused before the Mac asks anything.
+		if req.Unit != "" && s.cfg.UnitsDir != "" && !strings.HasPrefix(req.Unit, units.AutoPrefix) && s.unitOf(req.Unit) == nil {
+			writeJSON(w, http.StatusOK, map[string]any{"ok": false, "reason": "unknown unit"})
+			return
+		}
+		if !s.ask(w, confirm) {
+			return
+		}
 	}
 	// What the new session's snapshot already holds: the name and the unit go
 	// to the first session that is not among them.

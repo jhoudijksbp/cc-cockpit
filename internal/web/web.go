@@ -120,9 +120,9 @@ type Config struct {
 	Now    func() time.Time
 
 	// Starting sessions (presets.go). Runner runs tmux, ps and osascript on
-	// the Mac; Confirm asks for a native confirmation of an env line.
+	// the Mac; Confirm asks a question in a native dialog (true for OK).
 	Runner  jump.Runner
-	Confirm func(line string) (bool, error)
+	Confirm func(text string) (bool, error)
 	// Terminal is where a new session opens: "tmux" (default) or "ghostty".
 	Terminal string
 	// Home expands and shortens "~"; Launcher is the claude-docker command

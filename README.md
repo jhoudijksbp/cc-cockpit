@@ -258,8 +258,11 @@ Priorities and names are the inbox's: change one in either place and the other s
 **New session** lists your presets (the name large, folder and options small), and under them
 "From running sessions": the launches of sessions that run now and that no preset covers, each
 with a Save as preset button. `↑` `↓` (or `j` `k`) move, `Enter` starts, `Esc` closes. An optional
-name goes to the new session once it shows up (within 10 minutes). The page starts only a preset of your
-file or one of those launches, never another command.
+name goes to the new session once it shows up (within 10 minutes). The page starts a preset of your
+file, one of those launches or the unit's launch (below) as is. Folders and flags typed in the form
+("Custom") start only after a dialog on the Mac shows the exact `claude-docker` line and you choose
+OK: the folders must exist inside your home folder or `/tmp`, the flags look like `--name` or
+`--name=value`. The page never starts another command.
 
 The form starts filled in. In a unit: the unit's `launch` (the last session started there from the
 page), or the unit's first preset; without either, the first preset and then the first running
@@ -279,7 +282,7 @@ The setting is for the page. The inbox lives in tmux, so its `n` always opens a 
 other lines stay as they are. If the file changed since the page read it (you edited it in an
 editor), the page says so, reloads it and writes nothing. An `env` line is shell code that runs at
 every start, so saving a new or changed one first shows the exact line in a dialog on the Mac:
-Cancel (the default) saves nothing, Save saves. Without an answer in two minutes nothing is saved.
+Cancel (the default) saves nothing, OK saves. Without an answer in two minutes nothing is saved.
 A preset change asks the same way in two cases only: a preset with `env` lines of its own gets
 another name or folder (its token would go along), or it gets an extra folder among its options
 (claude-docker mounts it in the container). Adding a flag such as `--gh` asks nothing.

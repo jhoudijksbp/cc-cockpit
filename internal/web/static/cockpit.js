@@ -2659,7 +2659,8 @@
     if (r.start) {
       // No folder, nothing to start; the server would refuse it anyway.
       r.start.disabled = d.busy || !!arm || !this.curFolders().length;
-      r.start.textContent = arm ? "Armed" : d.resume ? (d.resumeLive ? "Restart" : "Resume") : "Start";
+      // A launch typed in the form (Custom) starts once the user says yes in a dialog on the Mac.
+      r.start.textContent = arm ? "Armed" : d.resume ? (d.resumeLive ? "Restart" : "Resume") : d.pick === "custom" ? "Start (confirm on the Mac)" : "Start";
     }
     if (r.saveBtn) r.saveBtn.disabled = d.busy || !this.curFolders().length;
   };
