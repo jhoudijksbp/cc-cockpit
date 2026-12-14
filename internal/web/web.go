@@ -24,6 +24,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"cc-cockpit/internal/cost"
@@ -150,6 +151,8 @@ type Server struct {
 	looked  map[string]string // "pane:<id>" or "tty:<id>" -> where it runs
 
 	ext unitExt // units, history and sync (sessions_units.go, sync.go)
+
+	asking atomic.Bool // a typed launch waits for OK on the Mac (presets.go)
 }
 
 // New builds the handler.

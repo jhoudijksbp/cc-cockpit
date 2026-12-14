@@ -363,7 +363,7 @@ func (s *Server) presetRisks(f presets.File, old *presets.Preset, name, folder s
 }
 
 // EnvQuestion is the Mac's question before an env line is saved; the line follows.
-const EnvQuestion = "Save this line? It runs as shell code at every start:\n\n"
+const EnvQuestion = "Save this env line? The shell reads it at every start, so $(…) in it runs a command:\n\n"
 
 // ask shows text in a dialog on the Mac and says whether the user chose
 // Save. When not, it has answered the request already.
@@ -579,11 +579,17 @@ func (s *Server) newSession(w http.ResponseWriter, r *http.Request) {
 			// yes on the Mac, so no page or embedding site starts one unseen.
 			l := &history.Launch{Folders: []string{folder}, Flags: []string{}}
 			for _, o := range opts {
-				if strings.HasPrefix(o, "-") {
-					l.Flags = append(l.Flags, o)
-				} else {
+				if !strings.HasPrefix(o, "-") {
 					l.Folders = append(l.Folders, o)
+					continue
 				}
+				// A flag value may not name a path: folders are the words the roots
+				// check sees; a preset in the file can still carry such a flag.
+				if _, v, ok := strings.Cut(o, "="); ok && strings.ContainsAny(v, "/~") {
+					writeJSON(w, http.StatusOK, map[string]any{"ok": false, "reason": "a flag value with a path (" + o + ") starts only from a preset"})
+					return
+				}
+				l.Flags = append(l.Flags, o)
 			}
 			if _, _, err := s.checkLaunch(l); err != nil {
 				writeJSON(w, http.StatusOK, map[string]any{"ok": false, "reason": err.Error()})
@@ -603,13 +609,25 @@ func (s *Server) newSession(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]any{"ok": false, "reason": err.Error()})
 		return
 	}
+	if req.Unit != "" && s.cfg.UnitsDir == "" {
+		fail(w, http.StatusBadRequest, "there are no units")
+		return
+	}
 	if confirm != "" {
 		// A unit that is not there is refused before the Mac asks anything.
-		if req.Unit != "" && s.cfg.UnitsDir != "" && !strings.HasPrefix(req.Unit, units.AutoPrefix) && s.unitOf(req.Unit) == nil {
+		if req.Unit != "" && !strings.HasPrefix(req.Unit, units.AutoPrefix) && s.unitOf(req.Unit) == nil {
 			writeJSON(w, http.StatusOK, map[string]any{"ok": false, "reason": "unknown unit"})
 			return
 		}
-		if !s.ask(w, confirm) {
+		// One question at a time: a page cannot stack dialogs, or slip one in
+		// right behind a start the user meant.
+		if !s.asking.CompareAndSwap(false, true) {
+			writeJSON(w, http.StatusOK, map[string]any{"ok": false, "reason": "another start waits for an answer on the Mac"})
+			return
+		}
+		ok := s.ask(w, confirm)
+		s.asking.Store(false)
+		if !ok {
 			return
 		}
 	}
@@ -620,10 +638,6 @@ func (s *Server) newSession(w http.ResponseWriter, r *http.Request) {
 	// must never leave a started session behind.
 	var start units.StartInfo
 	if req.Unit != "" {
-		if s.cfg.UnitsDir == "" {
-			fail(w, http.StatusBadRequest, "there are no units")
-			return
-		}
 		snap, ferr := s.cfg.Fetch()
 		var res units.WriteResult
 		start, res, err = s.unitStore().PrepareStart(unitInput(snap, ferr), req.Unit, req.Task, s.startedLaunch(p))

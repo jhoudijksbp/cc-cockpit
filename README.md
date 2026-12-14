@@ -262,7 +262,9 @@ name goes to the new session once it shows up (within 10 minutes). The page star
 file, one of those launches or the unit's launch (below) as is. Folders and flags typed in the form
 ("Custom") start only after a dialog on the Mac shows the exact `claude-docker` line and you choose
 OK: the folders must exist inside your home folder or `/tmp`, the flags look like `--name` or
-`--name=value`. The page never starts another command.
+`--name=value`, and a flag value may not hold a path (`--volume=/:/host` starts only from a preset).
+One such dialog is open at a time; another typed start meanwhile is refused. The page never starts
+another command.
 
 The form starts filled in. In a unit: the unit's `launch` (the last session started there from the
 page), or the unit's first preset; without either, the first preset and then the first running

@@ -485,6 +485,20 @@ func TestATypedLaunchStartsOnceTheMacSaysYes(t *testing.T) {
 	if m := u.body(t, u.post("/sessions/new", `{"suggestion":{"folder":"~/Projects/shared","options":["--model","opus"]}}`)); m["ok"] != false || len(c.asked) != 0 {
 		t.Errorf("flag value: %v %v", m, c.asked)
 	}
+	// A flag value with a path, which the roots check would not see: only from a preset.
+	for _, o := range []string{"--volume=/:/host", "--cfg=~/x"} {
+		b := `{"suggestion":{"folder":"~/Projects/shared","options":["` + o + `"]}}`
+		if m := u.body(t, u.post("/sessions/new", b)); m["ok"] != false || !strings.Contains(m["reason"].(string), "only from a preset") || len(c.asked) != 0 {
+			t.Errorf("%s: %v %v", o, m, c.asked)
+		}
+	}
+	// One question at a time.
+	u.srv.asking.Store(true)
+	other := `{"suggestion":{"folder":"~/Projects/shared","options":["--other"]}}`
+	if m := u.body(t, u.post("/sessions/new", other)); m["ok"] != false || !strings.Contains(m["reason"].(string), "waits for an answer") || len(c.asked) != 0 {
+		t.Errorf("second dialog: %v %v", m, c.asked)
+	}
+	u.srv.asking.Store(false)
 	// An unknown unit is refused before the Mac asks.
 	if m := u.body(t, u.post("/sessions/new", strings.Replace(body, `"shop"`, `"nope"`, 1))); m["ok"] != false || len(c.asked) != 0 {
 		t.Errorf("unknown unit: %v %v", m, c.asked)

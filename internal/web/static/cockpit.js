@@ -2948,7 +2948,7 @@
     tg.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); go(); } });
     form.appendChild(field("Applies to", tg));
     form.appendChild(field("Variable", input(f.assignment, "f-assign", "NAME=value", function (v) { f.assignment = v; }, go)));
-    this.formEnd(form, f, "Save", "You confirm this on the Mac: it runs as shell code at every start.");
+    this.formEnd(form, f, "Save", "A new or changed line is saved after OK on the Mac. The shell reads it at every start, so $(…) in the value runs a command.");
     return form;
   };
 
