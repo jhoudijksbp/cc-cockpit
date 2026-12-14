@@ -10,7 +10,7 @@ import (
 
 // Line is the status bar text, in tmux #[...] styles:
 //
-//	⚑ ● 1 waiting · ✓ 2 your turn (1 P1)
+//	⚑ ● 1 waiting · → 2 your turn (1 P1)
 //
 // Waiting (Claude stopped mid-task) and idle (Claude finished its turn) are
 // counted apart. Empty when every session is busy; "⚑ ?" when the feed did
@@ -41,7 +41,7 @@ func Line(snap session.Snapshot, err error, prio func(id string) int) string {
 		parts = append(parts, fmt.Sprintf("#[fg=red,bold]● %d waiting#[default]", waiting))
 	}
 	if idle > 0 {
-		parts = append(parts, fmt.Sprintf("#[fg=yellow,bold]✓ %d your turn#[default]", idle))
+		parts = append(parts, fmt.Sprintf("#[fg=yellow,bold]→ %d your turn#[default]", idle))
 	}
 	line := "⚑ " + strings.Join(parts, " · ")
 	if p1 > 0 {

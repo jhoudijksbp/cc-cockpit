@@ -34,10 +34,10 @@ func TestLine(t *testing.T) {
 	}{
 		// Spec scenario: one waiting, two idle, one of the three P1 (a).
 		{"waiting and idle", snap(session.Waiting, session.Idle, session.Idle, session.Busy), nil,
-			"⚑ #[fg=red,bold]● 1 waiting#[default] · #[fg=yellow,bold]✓ 2 your turn#[default] #[bold](1 P1)#[default]"},
-		{"only idle, no P1", snap(session.Busy, session.Idle), nil, "⚑ #[fg=yellow,bold]✓ 1 your turn#[default]"},
+			"⚑ #[fg=red,bold]● 1 waiting#[default] · #[fg=yellow,bold]→ 2 your turn#[default] #[bold](1 P1)#[default]"},
+		{"only idle, no P1", snap(session.Busy, session.Idle), nil, "⚑ #[fg=yellow,bold]→ 1 your turn#[default]"},
 		{"only waiting", snap(session.Busy, session.Waiting), nil, "⚑ #[fg=red,bold]● 1 waiting#[default]"},
-		{"a busy P1 does not count", snap(session.Busy, session.Idle), nil, "⚑ #[fg=yellow,bold]✓ 1 your turn#[default]"},
+		{"a busy P1 does not count", snap(session.Busy, session.Idle), nil, "⚑ #[fg=yellow,bold]→ 1 your turn#[default]"},
 		{"only busy", snap(session.Busy, session.Busy), nil, ""},
 		{"feed down", session.Snapshot{}, errors.New("down"), "#[fg=yellow]⚑ ?#[default]"},
 	}

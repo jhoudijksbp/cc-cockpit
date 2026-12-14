@@ -1811,7 +1811,7 @@
     });
     box.appendChild(dl);
     var foot = el("div", "cc-dlg-foot");
-    foot.appendChild(el("span", "cc-dim cc-hint", "? or Esc closes"));
+    foot.appendChild(el("span", "cc-dim cc-hint", "? or Esc close"));
     foot.appendChild(button("Close", "", function () { self.closeDialog(); }));
     box.appendChild(foot);
   };

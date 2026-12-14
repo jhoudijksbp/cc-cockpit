@@ -12,7 +12,7 @@ cc-cockpit · 2 waiting · 1 your turn · 4 sessions
 Needs you
 › P1 ● waiting   billing-api-d9             billing-api ⎇ fix-retry                 4m  input needed
   P2 ● waiting   web-shop-0a                web-shop ⎇ add-search                  12m  input needed
-  P1 ✓ your turn billing-api-5f             billing-api                            25m
+  P1 → your turn billing-api-5f             billing-api                            25m
 
 Agents at work
   P3 … busy      infra-61                   infra ⎇ bump-terraform                  1m
@@ -35,7 +35,7 @@ A session whose turn ended while background tasks it started still run (a shell 
 they finish. It shows under **Agents at work** as `◷ bg tasks`, with how many it waits on, and
 does not alert. A background task that never finishes, like a dev server, keeps the session there.
 
-In every tmux window, the status bar counts both: `⚑ ● 2 waiting · ✓ 1 your turn (2 P1)`.
+In every tmux window, the status bar counts both: `⚑ ● 2 waiting · → 1 your turn (2 P1)`.
 
 ## How it works
 
