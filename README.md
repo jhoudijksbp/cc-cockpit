@@ -301,7 +301,7 @@ refuses calls from other sites. `--listen` changes the address, but only a loopb
 accepted. The page keeps its keys to itself: it takes `n` and `e` from the host site, and leaves `p`
 alone, so the host keeps that.
 
-Not there yet: the preview, context units and tasks.
+The embedded page does not have the preview, context units and tasks yet; `cockpit web` itself does.
 
 ### Clickable links
 
@@ -322,6 +322,32 @@ terminal can. Two things are needed:
 In Ghostty, open a link with `cmd`-click; when tmux has `mouse on`, `cmd`-`shift`-click.
 
 ### Context units
+
+Quick start:
+
+1. Add the folder that holds your unit files to `~/.config/cc-cockpit/config`:
+
+   ```
+   units=~/notes/units
+   ```
+
+2. Put a unit in it, for example `~/notes/units/webshop.md`:
+
+   ```markdown
+   ---
+   name: Webshop
+   status: active
+   repos: [webshop]
+   ---
+
+   - [ ] Fix the checkout (Ann) (due 2026-12-20)
+   ```
+
+   `repos` decides which sessions land in the unit: a session's repo is its folder under
+   `/workspaces`, or the last folder of its working directory outside a container (`~/git/webshop`
+   is `webshop`). A unit without `repos` only gets the sessions you start from it or move to it on the page.
+
+3. Run `cockpit web` (or restart it). The units show on the web page; the TUI does not show them.
 
 `cockpit web` can group the live sessions by context unit: a piece of work (a project, an area such
 as "Coaching") kept as a Markdown file with YAML frontmatter in one folder. Point it at the folder
