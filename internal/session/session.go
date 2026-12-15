@@ -217,7 +217,9 @@ const RegistryStale = 10 * time.Second
 // to a .heartbeat.json {"v":1,"container":..,"ts":<unix seconds>} that the
 // container rewrites every few seconds. A directory whose heartbeat is
 // missing, unreadable, older than RegistryStale or not usable (see
-// freshHeartbeat) is skipped. live are the
+// freshHeartbeat) is skipped, and so is one whose name is not a container's
+// hostname as the engine sets it (RegistryName): any session can create a
+// directory there. live are the
 // containers whose directory counts, also those without a state file yet. A
 // registry that does not exist (claude-docker without one) is no error.
 func ReadRegistry(dir string, now time.Time) (files []File, live []string, err error) {
@@ -229,7 +231,7 @@ func ReadRegistry(dir string, now time.Time) (files []File, live []string, err e
 		return nil, nil, err
 	}
 	for _, e := range entries {
-		if !e.IsDir() || strings.HasPrefix(e.Name(), ".") {
+		if !e.IsDir() || !registryName.MatchString(e.Name()) {
 			continue
 		}
 		sub := filepath.Join(dir, e.Name())
@@ -247,6 +249,20 @@ func ReadRegistry(dir string, now time.Time) (files []File, live []string, err e
 		}
 	}
 	return files, live, nil
+}
+
+// registryName is a registry directory name the feed accepts: the hostname
+// docker and podman give a container by default, the first 12 hex characters
+// of its ID. A container started with another hostname is not read.
+var registryName = regexp.MustCompile(`^[0-9a-f]{12}$`)
+
+// RegistryName is the registry directory name of the container with this
+// full ID, "" when the ID is too short to have one.
+func RegistryName(containerID string) string {
+	if len(containerID) < 12 {
+		return ""
+	}
+	return containerID[:12]
 }
 
 // registryClockSkew is how far a heartbeat may lie in the future, as

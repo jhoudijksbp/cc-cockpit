@@ -63,7 +63,7 @@ func Build(files []session.File, tab procfs.Table, tabErr error, now time.Time) 
 		}
 		if known {
 			id, ok := tab.Procs[procfs.Key{StartTime: f.ProcStart, NSPID: f.PID}]
-			if !ok || f.ProcStart == "" || !strings.HasPrefix(id, f.Container) {
+			if !ok || f.ProcStart == "" || (f.Container != "" && session.RegistryName(id) != f.Container) {
 				continue // the session's process no longer runs
 			}
 			s.ContainerID = id
@@ -240,11 +240,13 @@ func Shared(files []session.File, tab procfs.Table, registry []string) (shared [
 		container string // registry container, "" for the shared directory
 		pid       int
 	}
+	publishes := map[string]bool{}
+	for _, c := range registry {
+		publishes[c] = true
+	}
 	source := func(p procfs.Proc) string {
-		for _, c := range registry {
-			if p.Container != "" && strings.HasPrefix(p.Container, c) {
-				return c
-			}
+		if c := session.RegistryName(p.Container); c != "" && publishes[c] {
+			return c
 		}
 		return ""
 	}

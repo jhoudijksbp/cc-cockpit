@@ -135,9 +135,14 @@ func TestReadRegistry(t *testing.T) {
 	// Any session can write a heartbeat: one that is forged counts as none.
 	write("ffffffffffff", ".heartbeat.json", hb(-time.Hour)) // in the future: would never age
 	write("ffffffffffff", "42.json", `{"pid":42,"sessionId":"f","status":"idle"}`)
-	write("gggggggggggg", ".heartbeat.json", fmt.Sprintf(`{"ts":%d.5}`, now.Unix())) // not an integer
-	write("hhhhhhhhhhhh", ".heartbeat.json", fmt.Sprintf(`{"ts":"%d"}`, now.Unix())) // a string
-	write("jjjjjjjjjjjj", ".heartbeat.json", hb(-3*time.Second))                     // clock skew: live
+	write("111111111111", ".heartbeat.json", fmt.Sprintf(`{"ts":%d.5}`, now.Unix())) // not an integer
+	write("222222222222", ".heartbeat.json", fmt.Sprintf(`{"ts":"%d"}`, now.Unix())) // a string
+	write("444444444444", ".heartbeat.json", hb(-3*time.Second))                     // clock skew: live
+	// Any session can create a directory: only a container's default hostname counts.
+	for _, name := range []string{"a", "dev", "AAAAAAAAAAAA", "aaaaaaaaaaaab"} {
+		write(name, ".heartbeat.json", hb(0))
+		write(name, "42.json", `{"pid":42,"sessionId":"planted","status":"idle"}`)
+	}
 	// A FIFO as heartbeat or state file must not block the read.
 	must := func(err error) {
 		t.Helper()
@@ -145,8 +150,8 @@ func TestReadRegistry(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	must(os.MkdirAll(filepath.Join(dir, "iiiiiiiiiiii"), 0o700))
-	must(syscall.Mkfifo(filepath.Join(dir, "iiiiiiiiiiii", ".heartbeat.json"), 0o600))
+	must(os.MkdirAll(filepath.Join(dir, "333333333333"), 0o700))
+	must(syscall.Mkfifo(filepath.Join(dir, "333333333333", ".heartbeat.json"), 0o600))
 	must(syscall.Mkfifo(filepath.Join(dir, "aaaaaaaaaaaa", "43.json"), 0o600))
 
 	var (
@@ -164,7 +169,7 @@ func TestReadRegistry(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := strings.Join(live, ","); got != "aaaaaaaaaaaa,bbbbbbbbbbbb,eeeeeeeeeeee,jjjjjjjjjjjj" {
+	if got := strings.Join(live, ","); got != "444444444444,aaaaaaaaaaaa,bbbbbbbbbbbb,eeeeeeeeeeee" {
 		t.Fatalf("live = %s", got)
 	}
 	if len(files) != 2 || files[0].SessionID != "a" || files[0].Container != "aaaaaaaaaaaa" ||

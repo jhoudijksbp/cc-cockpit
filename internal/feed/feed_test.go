@@ -691,6 +691,12 @@ func TestServeRegistryPerContainer(t *testing.T) {
 	writeRegistry(t, registry, ca, `{"pid":42,"procStart":"777","sessionId":"sa","status":"busy"}`)
 	writeRegistry(t, registry, cb, `{"pid":42,"procStart":"888","sessionId":"sb","status":"waiting","waitingFor":"input needed"}`)
 	must(t, os.WriteFile(filepath.Join(sessions, "42.json"), []byte(`{"pid":42,"procStart":"555","sessionId":"old","status":"idle"}`), 0o644))
+	// Planted by another session: a short name that ca starts with, and a copy
+	// of a's record with a forged state. Neither may touch session a.
+	planted := filepath.Join(registry, "a")
+	must(t, os.MkdirAll(planted, 0o700))
+	must(t, os.WriteFile(filepath.Join(planted, ".heartbeat.json"), []byte(fmt.Sprintf(`{"ts":%d}`, time.Now().Unix())), 0o600))
+	must(t, os.WriteFile(filepath.Join(planted, "42.json"), []byte(`{"pid":42,"procStart":"777","sessionId":"forged","status":"idle"}`), 0o600))
 
 	f := &Feed{SessionsDir: sessions, RegistryDir: registry, ProcRoot: proc}
 	f.Refresh()

@@ -15,6 +15,10 @@
   over 5 s in the future counts as none. Only regular files are read, opened without blocking, so
   a FIFO cannot stop the feed. Verify: session test with a future, a fractional and a string
   `ts`, one within the skew, and a FIFO as heartbeat and as state file.
+- [x] 1.6 Registry directories are read only when named as a 12-hex container hostname, and matched
+  to a container by exact ID prefix, not `HasPrefix` on any name. Verify: session test with planted
+  names (`a`, `dev`, upper case, 13 characters); feed test with a planted `a/` holding a forged copy
+  of a real record (fails with the prefix match).
 
 ## 2. On the Mac
 
