@@ -11,6 +11,10 @@
   (fails without the per-container match).
 - [x] 1.3 No `sessions/` but a registry: no error. Verify: feed test.
 - [x] 1.4 `-registry` flag; `--print-owner` prefers the registry's owner.
+- [x] 1.5 Forged heartbeats (as claude-docker merged #313): a `ts` that is no plain integer or lies
+  over 5 s in the future counts as none. Only regular files are read, opened without blocking, so
+  a FIFO cannot stop the feed. Verify: session test with a future, a fractional and a string
+  `ts`, one within the skew, and a FIFO as heartbeat and as state file.
 
 ## 2. On the Mac
 

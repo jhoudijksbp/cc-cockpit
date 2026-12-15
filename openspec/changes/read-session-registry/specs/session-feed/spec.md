@@ -5,7 +5,9 @@
 ### Requirement: Sessions from claude-docker's registry
 The feed SHALL also read the state files claude-docker publishes per container in
 `sessions.d/<container>/` of the shared volume, and SHALL skip a container directory whose
-heartbeat is missing or more than 10 seconds old. A state file from the registry SHALL be matched
+heartbeat is missing or more than 10 seconds old. Any session can write a heartbeat, so one whose
+`ts` is not a plain integer, or lies more than 5 seconds in the future, SHALL count as missing.
+The feed SHALL read only regular files there and SHALL NOT block on any other kind. A state file from the registry SHALL be matched
 only to the Claude processes of its own container, and the processes of a container that publishes
 to the registry SHALL NOT be matched to a state file in `sessions/`. A missing `sessions/` SHALL
 NOT be an error when the registry exists.
@@ -26,6 +28,16 @@ NOT be an error when the registry exists.
 - **GIVEN** a registry directory whose heartbeat is more than 10 seconds old
 - **WHEN** the feed reports the sessions
 - **THEN** none of its state files are read
+
+#### Scenario: A forged heartbeat
+- **GIVEN** a registry directory whose heartbeat `ts` lies an hour in the future, or is not an integer
+- **WHEN** the feed reports the sessions
+- **THEN** none of its state files are read
+
+#### Scenario: A FIFO in the registry
+- **GIVEN** a FIFO in place of a heartbeat or a state file
+- **WHEN** the feed reports the sessions
+- **THEN** it skips that file and reports the others, without waiting on it
 
 #### Scenario: claude-docker without a registry
 - **GIVEN** no `sessions.d/` in the volume

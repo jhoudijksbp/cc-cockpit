@@ -13,7 +13,9 @@ nothing breaks when it does.
 
 - The feed also reads `sessions.d/*/*.json` (flag `-registry`, default `/h/sessions.d`; `install.sh`
   already mounts the whole volume at `/h`). A directory whose heartbeat is missing or more than
-  10 seconds old is skipped, as claude-docker's docs ask of readers.
+  10 seconds old is skipped, as claude-docker's docs ask of readers; so is one whose `ts` is not a
+  plain integer or lies in the future, since any session can write it. Only regular files are
+  read, without blocking: a FIFO planted in the volume cannot stop the feed.
 - A state file from the registry is matched only to the Claude processes of its own container.
   The processes of a container that publishes to the registry are never matched to a file in
   `sessions/`: one left there is from before the registry. Two containers whose Claude has the

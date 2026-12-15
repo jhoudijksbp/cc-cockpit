@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 )
@@ -131,12 +132,39 @@ func TestReadRegistry(t *testing.T) {
 	write("cccccccccccc", "42.json", `{"pid":42,"sessionId":"c","status":"idle"}`)
 	write("dddddddddddd", "42.json", `{"pid":42,"sessionId":"d","status":"idle"}`) // no heartbeat yet
 	write("eeeeeeeeeeee", ".heartbeat.json", hb(0))                                // live, no session yet
+	// Any session can write a heartbeat: one that is forged counts as none.
+	write("ffffffffffff", ".heartbeat.json", hb(-time.Hour)) // in the future: would never age
+	write("ffffffffffff", "42.json", `{"pid":42,"sessionId":"f","status":"idle"}`)
+	write("gggggggggggg", ".heartbeat.json", fmt.Sprintf(`{"ts":%d.5}`, now.Unix())) // not an integer
+	write("hhhhhhhhhhhh", ".heartbeat.json", fmt.Sprintf(`{"ts":"%d"}`, now.Unix())) // a string
+	write("jjjjjjjjjjjj", ".heartbeat.json", hb(-3*time.Second))                     // clock skew: live
+	// A FIFO as heartbeat or state file must not block the read.
+	must := func(err error) {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	must(os.MkdirAll(filepath.Join(dir, "iiiiiiiiiiii"), 0o700))
+	must(syscall.Mkfifo(filepath.Join(dir, "iiiiiiiiiiii", ".heartbeat.json"), 0o600))
+	must(syscall.Mkfifo(filepath.Join(dir, "aaaaaaaaaaaa", "43.json"), 0o600))
 
-	files, live, err := ReadRegistry(dir, now)
+	var (
+		files []File
+		live  []string
+		err   error
+	)
+	done := make(chan struct{})
+	go func() { files, live, err = ReadRegistry(dir, now); close(done) }()
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("ReadRegistry blocked on a FIFO")
+	}
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := strings.Join(live, ","); got != "aaaaaaaaaaaa,bbbbbbbbbbbb,eeeeeeeeeeee" {
+	if got := strings.Join(live, ","); got != "aaaaaaaaaaaa,bbbbbbbbbbbb,eeeeeeeeeeee,jjjjjjjjjjjj" {
 		t.Fatalf("live = %s", got)
 	}
 	if len(files) != 2 || files[0].SessionID != "a" || files[0].Container != "aaaaaaaaaaaa" ||
