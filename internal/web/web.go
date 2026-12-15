@@ -24,6 +24,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"cc-cockpit/internal/cost"
@@ -120,9 +121,9 @@ type Config struct {
 	Now    func() time.Time
 
 	// Starting sessions (presets.go). Runner runs tmux, ps and osascript on
-	// the Mac; Confirm asks for a native confirmation of an env line.
+	// the Mac; Confirm asks a question in a native dialog (true for OK).
 	Runner  jump.Runner
-	Confirm func(line string) (bool, error)
+	Confirm func(text string) (bool, error)
 	// Terminal is where a new session opens: "tmux" (default) or "ghostty".
 	Terminal string
 	// Home expands and shortens "~"; Launcher is the claude-docker command
@@ -150,6 +151,8 @@ type Server struct {
 	looked  map[string]string // "pane:<id>" or "tty:<id>" -> where it runs
 
 	ext unitExt // units, history and sync (sessions_units.go, sync.go)
+
+	asking atomic.Bool // a typed launch waits for OK on the Mac (presets.go)
 }
 
 // New builds the handler.

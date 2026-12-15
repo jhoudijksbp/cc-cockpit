@@ -87,7 +87,7 @@ func TestPrepareStartClaimAndAddPreset(t *testing.T) {
 	f.put("a-unit", "repos", []string{"a"})
 
 	// An auto group becomes a unit file; its history key moves.
-	info, res, err := f.store.PrepareStart(f.input(), "repo:b", nil)
+	info, res, err := f.store.PrepareStart(f.input(), "repo:b", nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -99,7 +99,7 @@ func TestPrepareStartClaimAndAddPreset(t *testing.T) {
 	}
 
 	// A task of the unit: its text without owner and deadline.
-	info, _, err = f.store.PrepareStart(f.input(), "a-unit", map[string]any{"line": 2, "raw": "one"})
+	info, _, err = f.store.PrepareStart(f.input(), "a-unit", map[string]any{"line": 2, "raw": "one"}, nil)
 	if err != nil || info.Slug != "a-unit" || info.Task != "one" {
 		t.Fatalf("%+v %v", info, err)
 	}
@@ -112,13 +112,13 @@ func TestPrepareStartClaimAndAddPreset(t *testing.T) {
 		{"a-unit", map[string]any{"line": 2, "raw": "stale"}, "task changed"},
 		{"a-unit", "text", "unknown task"},
 	} {
-		_, _, err := f.store.PrepareStart(f.input(), c.key, c.task)
+		_, _, err := f.store.PrepareStart(f.input(), c.key, c.task, nil)
 		if err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%v: %v", c, err)
 		}
 	}
 	f.feedOK = false
-	if _, _, err := f.store.PrepareStart(f.input(), "a-unit", nil); err == nil || !strings.Contains(err.Error(), "feed is unreachable") {
+	if _, _, err := f.store.PrepareStart(f.input(), "a-unit", nil, nil); err == nil || !strings.Contains(err.Error(), "feed is unreachable") {
 		t.Errorf("feed down: %v", err)
 	}
 

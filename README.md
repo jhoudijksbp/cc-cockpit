@@ -258,8 +258,18 @@ Priorities and names are the inbox's: change one in either place and the other s
 **New session** lists your presets (the name large, folder and options small), and under them
 "From running sessions": the launches of sessions that run now and that no preset covers, each
 with a Save as preset button. `↑` `↓` (or `j` `k`) move, `Enter` starts, `Esc` closes. An optional
-name goes to the new session once it shows up (within 10 minutes). The page starts only a preset of your
-file or one of those launches, never another command.
+name goes to the new session once it shows up (within 10 minutes). The page starts a preset of your
+file, one of those launches or the unit's launch (below) as is. Folders and flags typed in the form
+("Custom") start only after a dialog on the Mac shows the exact `claude-docker` line and you choose
+OK: the folders must exist inside your home folder or `/tmp`, the flags look like `--name` or
+`--name=value`, and a flag value may not hold a path (`--volume=/:/host` starts only from a preset).
+One such dialog is open at a time; another typed start meanwhile is refused. The page never starts
+another command.
+
+The form starts filled in. In a unit: the unit's `launch` (the last session started there from the
+page), or the unit's first preset; without either, the first preset and then the first running
+session whose folder is one of the unit's repos. Outside a unit: the last launch started outside one,
+remembered per browser, while it is still a preset or a running session's.
 
 Where it opens is the `terminal` setting in `~/.config/cc-cockpit/config`:
 
@@ -274,7 +284,7 @@ The setting is for the page. The inbox lives in tmux, so its `n` always opens a 
 other lines stay as they are. If the file changed since the page read it (you edited it in an
 editor), the page says so, reloads it and writes nothing. An `env` line is shell code that runs at
 every start, so saving a new or changed one first shows the exact line in a dialog on the Mac:
-Cancel (the default) saves nothing, Save saves. Without an answer in two minutes nothing is saved.
+Cancel (the default) saves nothing, OK saves. Without an answer in two minutes nothing is saved.
 A preset change asks the same way in two cases only: a preset with `env` lines of its own gets
 another name or folder (its token would go along), or it gets an extra folder among its options
 (claude-docker mounts it in the container). Adding a flag such as `--gh` asks nothing.
@@ -374,8 +384,14 @@ two folders above the units folder, else a built-in body). The routes answer 404
 
 **Presets per unit.** A unit lists the presets it starts sessions from with `presets: [shop, "web-shop --yolo"]`
 (a preset's name, or its label when it has none). `GET /presets?unit=<key>` adds `unit: {key, presets,
-other, launch}` to the answer: the unit's presets first, in its order, then the rest, and the unit's
-old `launch:` key (`{folders, flags}` or `{cwd, args}`) as a suggestion that can be started from that unit.
+other, launch, repos}` to the answer: the unit's presets first, in its order, then the rest, the unit's
+`launch:` key (`{folders, flags}` or `{cwd, args}`) as a suggestion that can be started from that unit,
+and the unit's repos. A preset that starts exactly the unit's launch (the same folders, the same flags)
+is listed first among the unit's presets instead of the suggestion. Every start for a unit writes its
+folders (absolute) and flags to the unit's `launch:`, so the next one starts from there. So a running
+session's launch, once started in a unit, stays startable there after that session ended. A launch
+with an option that is neither a flag nor an absolute folder (`--model opus`; write `--model=opus`)
+is not written.
 `POST /sessions/new` takes `unit` (a group key; an auto group becomes a unit file), `task` (`{line, raw}`
 of one of its open tasks) and `prompt` (the first message, at most 4000 characters). The unit and the
 task are checked before anything opens; the session that shows up in the new pane or tab goes to the

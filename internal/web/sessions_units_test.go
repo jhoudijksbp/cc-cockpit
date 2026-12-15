@@ -440,14 +440,100 @@ func TestOldLaunchOfAUnitIsASuggestion(t *testing.T) {
 	if up.Launch == nil || up.Launch.Label != "shop-web --gh" || up.Launch.Folder != "~/Projects/shop-web" || len(up.Launch.Options) != 1 {
 		t.Fatalf("%+v", up.Launch)
 	}
-	// It can be started from the unit, though no launcher runs it now; elsewhere it cannot.
+	// It starts from the unit without a question, though no launcher runs it now;
+	// elsewhere it is a launch typed in the form: the Mac asks first.
+	c := &confirmFake{answer: false}
+	u.srv.cfg.Confirm = c.fn
 	body := `{"suggestion":{"folder":"~/Projects/shop-web","options":["--gh"]},"unit":"shop"}`
+	if m := u.body(t, u.post("/sessions/new", body)); m["ok"] != true || len(c.asked) != 0 {
+		t.Fatalf("%v %v", m, c.asked)
+	}
+	body = `{"suggestion":{"folder":"~/Projects/shop-web","options":["--gh"]}}`
+	if m := u.body(t, u.post("/sessions/new", body)); m["ok"] != false || len(c.asked) != 1 {
+		t.Errorf("without the unit: %v %v", m, c.asked)
+	}
+}
+
+func TestATypedLaunchStartsOnceTheMacSaysYes(t *testing.T) {
+	u := unitEnv(t)
+	body := `{"suggestion":{"folder":"~/Projects/shared","options":["--yolo","~/Projects/web-shop"]},"unit":"shop"}`
+	for _, c := range []*confirmFake{{answer: false}, {err: errors.New("osascript: no")}} {
+		u.srv.cfg.Confirm = c.fn
+		m := u.body(t, u.post("/sessions/new", body))
+		if m["ok"] != false || !strings.Contains(m["reason"].(string), "Mac") || len(u.mac.ranWith("tmux new-window")) != 0 {
+			t.Errorf("%+v: %v", c, m)
+		}
+		if strings.Contains(u.unitFile(t, "shop"), "launch:") {
+			t.Error("launch written for a start that did not happen")
+		}
+	}
+	c := &confirmFake{answer: true}
+	u.srv.cfg.Confirm = c.fn
 	if m := u.body(t, u.post("/sessions/new", body)); m["ok"] != true {
 		t.Fatalf("%v", m)
 	}
-	body = `{"suggestion":{"folder":"~/Projects/shop-web","options":["--gh"]}}`
-	if w := u.post("/sessions/new", body); w.Code != 400 {
-		t.Errorf("without the unit: %d %s", w.Code, w.Body)
+	want := "Start this session?\n\nclaude-docker ~/Projects/shared --yolo ~/Projects/web-shop"
+	if len(c.asked) != 1 || c.asked[0] != want {
+		t.Errorf("asked %q", c.asked)
+	}
+	// It is the unit's launch now: the next start asks nothing.
+	c.asked = nil
+	if m := u.body(t, u.post("/sessions/new", body)); m["ok"] != true || len(c.asked) != 0 {
+		t.Errorf("again: %v %v", m, c.asked)
+	}
+	// A flag value is no folder: refused before the Mac asks (write --model=opus).
+	if m := u.body(t, u.post("/sessions/new", `{"suggestion":{"folder":"~/Projects/shared","options":["--model","opus"]}}`)); m["ok"] != false || len(c.asked) != 0 {
+		t.Errorf("flag value: %v %v", m, c.asked)
+	}
+	// A flag value with a path, which the roots check would not see: only from a preset.
+	for _, o := range []string{"--volume=/:/host", "--cfg=~/x"} {
+		b := `{"suggestion":{"folder":"~/Projects/shared","options":["` + o + `"]}}`
+		if m := u.body(t, u.post("/sessions/new", b)); m["ok"] != false || !strings.Contains(m["reason"].(string), "only from a preset") || len(c.asked) != 0 {
+			t.Errorf("%s: %v %v", o, m, c.asked)
+		}
+	}
+	// One question at a time.
+	u.srv.asking.Store(true)
+	other := `{"suggestion":{"folder":"~/Projects/shared","options":["--other"]}}`
+	if m := u.body(t, u.post("/sessions/new", other)); m["ok"] != false || !strings.Contains(m["reason"].(string), "waits for an answer") || len(c.asked) != 0 {
+		t.Errorf("second dialog: %v %v", m, c.asked)
+	}
+	u.srv.asking.Store(false)
+	// An unknown unit is refused before the Mac asks.
+	if m := u.body(t, u.post("/sessions/new", strings.Replace(body, `"shop"`, `"nope"`, 1))); m["ok"] != false || len(c.asked) != 0 {
+		t.Errorf("unknown unit: %v %v", m, c.asked)
+	}
+}
+
+func TestLaunchOfAUnitThatAPresetStartsSelectsThatPreset(t *testing.T) {
+	u := unitEnv(t)
+	extra := "~/Projects/web-shop  --yolo\nshared  ~/Projects/shared\nboth  /Users/me/Projects/shop-web  --gh  /Users/me/Projects/shared  --yolo\n"
+	if err := os.WriteFile(u.presetsP, []byte(presetsText+extra), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct{ launch, presets, other string }{
+		// A preset the unit does not list: first among the unit's presets.
+		{"launch:\n  folders: [/Users/me/Projects/shared]\n  flags: []\n", "shared|billing|web-shop --yolo", "both"},
+		// One the unit lists further down: first.
+		{"launch:\n  folders: [/Users/me/Projects/web-shop]\n  flags: [--yolo]\n", "web-shop --yolo|billing", "shared|both"},
+		// Flags and extra folders mixed in the preset: the same launch.
+		{"launch:\n  folders: [/Users/me/Projects/shop-web, /Users/me/Projects/shared]\n  flags: [--gh, --yolo]\n", "both|billing|web-shop --yolo", "shared"},
+	} {
+		text := strings.Replace(shopUnit, "---\n## Open", c.launch+"---\n## Open", 1)
+		if err := os.WriteFile(filepath.Join(u.dir, "shop.md"), []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		up := u.presetsFor(t, "shop")
+		if up.Launch != nil || labels(up.Presets) != c.presets || labels(up.Other) != c.other {
+			t.Errorf("%q: launch %+v, presets %q, other %q", c.launch, up.Launch, labels(up.Presets), labels(up.Other))
+		}
+	}
+	// The repos come along for a default; an auto group has its repo.
+	if up := u.presetsFor(t, "shop"); strings.Join(up.Repos, ",") != "shop-web" {
+		t.Errorf("repos %v", up.Repos)
+	}
+	if up := u.presetsFor(t, "repo:tools"); strings.Join(up.Repos, ",") != "tools" {
+		t.Errorf("auto repos %v", up.Repos)
 	}
 }
 
@@ -534,8 +620,36 @@ func TestNewSessionForAUnitTaskWithAPrompt(t *testing.T) {
 	if got := u.unitFile(t, "shop"); !strings.Contains(got, "sessions: [new]") || !strings.Contains(got, "new: Fix the cart") {
 		t.Errorf("unit file:\n%s", got)
 	}
-	if strings.Contains(u.unitFile(t, "shop"), "old") {
+	if strings.Contains(u.unitFile(t, "shop"), "[old") || strings.Contains(u.unitFile(t, "shop"), "old:") {
 		t.Error("old session claimed")
+	}
+	// The start is the unit's launch now: absolute folders and the flags.
+	want := "launch:\n  folders: [/Users/me/Projects/billing-api]\n  flags: [--gh]\n" // the presets file's ~
+	if got := u.unitFile(t, "shop"); !strings.Contains(got, want) {
+		t.Errorf("launch, want %q in:\n%s", want, got)
+	}
+}
+
+func TestStartWithAFlagValueLeavesTheLaunchAlone(t *testing.T) {
+	u := unitEnv(t)
+	if err := os.WriteFile(u.presetsP, []byte(presetsText+"model  /Users/me/Projects/shop-web  --model opus\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	f := u.presets(t)
+	var line int
+	var raw string
+	for _, p := range f.Presets {
+		if p.Name == "model" {
+			line, raw = p.Line, p.Raw
+		}
+	}
+	body := fmt.Sprintf(`{"preset":{"line":%d,"raw":%q},"unit":"shop"}`, line, raw)
+	if m := u.body(t, u.post("/sessions/new", body)); m["ok"] != true {
+		t.Fatalf("%v", m)
+	}
+	// "opus" is no folder: the launch would come back as --model with a folder opus.
+	if got := u.unitFile(t, "shop"); strings.Contains(got, "launch:") {
+		t.Errorf("launch written:\n%s", got)
 	}
 }
 

@@ -48,6 +48,21 @@
     try { localStorage.setItem(TASKS_KEY, JSON.stringify(o)); } catch (e) { /* storage blocked: the choice lasts for this page only */ }
   }
 
+  // The folders and flags of the last New session started outside a unit (a unit keeps its own
+  // `launch` on the server), remembered per browser. Never throws.
+  var LAST_KEY = "cc-cockpit-last-launch";
+
+  function loadLastLaunch() {
+    try {
+      var o = JSON.parse(localStorage.getItem(LAST_KEY));
+      return o && Array.isArray(o.folders) && Array.isArray(o.flags) ? o : null;
+    } catch (e) { return null; }
+  }
+
+  function saveLastLaunch(folders, flags) {
+    try { localStorage.setItem(LAST_KEY, JSON.stringify({ folders: folders, flags: flags })); } catch (e) { /* storage blocked */ }
+  }
+
   // Days until a deadline (negative: overdue), or null without one.
   function dueDays(iso) {
     var p = /^(\d{4})-(\d\d)-(\d\d)$/.exec(iso || "");
@@ -167,7 +182,7 @@
     this.resumeMargin = ms("data-resume-margin-ms", 5000);
     this.resumeRetry = ms("data-resume-retry-ms", 10000);
     // A restart (armed while live) needs no 90 s: the session must stay out of the feed this long.
-    this.restartWait = ms("data-restart-wait-ms", 5000);
+    this.restartWait = ms("data-restart-wait-ms", 3000);
     this.armed = null;        // a resume waiting for its session to end: {id, title, body, phase, until, tries}
     this.armTimer = 0;
     this.state = null;        // last /state
@@ -1874,7 +1889,29 @@
     var sg = [];
     l.sugg.forEach(function (s, i) { sg.push(item("s:" + i, s.label || s.folder, s, "suggestion")); });
     group("From running sessions", sg);
-    return { groups: groups, all: all, def: unitName && mine.length ? mine[0] : null };
+    return { groups: groups, all: all, def: this.defaultOption(mine, all) };
+  };
+
+  function baseName(f) { var p = String(f || "").replace(/\/+$/, "").split("/"); return p[p.length - 1]; }
+
+  // defaultOption: the choice the New session form starts with. In a unit: its launch (the last
+  // start there) or its first preset, else the first preset, then the first running session, whose
+  // folder is one of the unit's repos. Outside a unit: the last launch started outside one, while
+  // it is still among the choices. Else nothing.
+  P.defaultOption = function (mine, all) {
+    var d = this.dlg, i;
+    if (d && d.ctx) {
+      if (mine.length) return mine[0];
+      var repos = ((this.pdata && this.pdata.unit && this.pdata.unit.repos) || []);
+      var inRepos = function (it) { return repos.indexOf(baseName(it.folders[0])) >= 0; };
+      for (i = 0; i < all.length; i++) if (all[i].kind === "preset" && inRepos(all[i])) return all[i];
+      for (i = 0; i < all.length; i++) if (all[i].kind === "suggestion" && inRepos(all[i])) return all[i];
+      return null;
+    }
+    var last = loadLastLaunch();
+    if (!last) return null;
+    for (i = 0; i < all.length; i++) if (sameFolders(last.folders, all[i].folders) && sameSet(last.flags, all[i].flags)) return all[i];
+    return null;
   };
 
   P.optionById = function (id) {
@@ -2046,10 +2083,16 @@
       dir = v.slice(0, i + 1);
       prefix = v.slice(i + 1);
     }
+    var self = this;
     return this.fsDir(dir).then(function (j) {
       if (!j || !j.ok) {
         var why = j && (FS_REASONS[j.code] || (j.reason ? j.reason.charAt(0).toUpperCase() + j.reason.slice(1) : ""));
-        return { state: "bad", msg: why || "Cannot use that folder", items: [], base: "" };
+        var bad = { state: "bad", msg: why || "Cannot use that folder", items: [], base: "" };
+        // The parent is refused, but the folder itself may be allowed: /tmp, whose parent / is not.
+        if (!j || j.code !== "outside" || !prefix) return bad;
+        return self.fsDir(v).then(function (k) {
+          return k && k.ok ? { state: "ok", msg: "", items: [], base: "" } : bad;
+        }, function () { return bad; });
       }
       var base = dir.charAt(dir.length - 1) === "/" ? dir : dir + "/";
       var lp = prefix.toLowerCase();
@@ -2235,7 +2278,7 @@
   P.startNew = function () {
     var d = this.dlg, self = this;
     if (!d || d.busy || !d.inited) return;
-    var path, body;
+    var path, body, started = null;
     if (d.resume) {
       if (this.armed && this.armed.id === d.resume.id) return;
       var folders = this.curFolders();
@@ -2264,6 +2307,8 @@
       if (nb.error) { d.error = nb.error; this.renderDialog(); return; }
       path = "/sessions/new";
       body = nb.body;
+      // Outside a unit the page remembers the launch; a unit's is written by the server.
+      started = d.ctx ? null : { folders: this.curFolders(), flags: this.curFlags() };
     }
     d.busy = true;
     d.error = "";
@@ -2271,6 +2316,7 @@
     this.post(path, body).then(function (j) {
       var stale = self.handle(j);
       if (j.ok) {
+        if (started) saveLastLaunch(started.folders, started.flags);
         self.setNotice(d.resume ? "Resuming " + (d.resume.title || "the session") + " in " + (j.where || "a new tab") + "." : "Started: " + (j.where || "new session"));
         if (self.dlg === d) self.closeDialog();
         return;
@@ -2613,7 +2659,8 @@
     if (r.start) {
       // No folder, nothing to start; the server would refuse it anyway.
       r.start.disabled = d.busy || !!arm || !this.curFolders().length;
-      r.start.textContent = arm ? "Armed" : d.resume ? (d.resumeLive ? "Restart" : "Resume") : "Start";
+      // A launch typed in the form (Custom) starts once the user says yes in a dialog on the Mac.
+      r.start.textContent = arm ? "Armed" : d.resume ? (d.resumeLive ? "Restart" : "Resume") : d.pick === "custom" ? "Start (confirm on the Mac)" : "Start";
     }
     if (r.saveBtn) r.saveBtn.disabled = d.busy || !this.curFolders().length;
   };
@@ -2901,7 +2948,7 @@
     tg.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); go(); } });
     form.appendChild(field("Applies to", tg));
     form.appendChild(field("Variable", input(f.assignment, "f-assign", "NAME=value", function (v) { f.assignment = v; }, go)));
-    this.formEnd(form, f, "Save", "You confirm this on the Mac: it runs as shell code at every start.");
+    this.formEnd(form, f, "Save", "Saved after OK on the Mac. Set at every start: text is used as is, $(…) runs a command, e.g. DATE=$(date).");
     return form;
   };
 
