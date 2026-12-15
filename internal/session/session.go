@@ -1,5 +1,7 @@
 // Package session reads the state files Claude Code keeps per running session
-// (/root/.claude/sessions/<pid>.json) and defines the snapshot the feed serves.
+// (/root/.claude/sessions/<pid>.json, or the copies claude-docker publishes in
+// /root/.claude/sessions.d/<container>/) and defines the snapshot the feed
+// serves.
 //
 // The file format is internal to Claude Code and undocumented, so parsing is
 // tolerant: unknown fields are ignored and missing ones stay empty.
@@ -7,6 +9,8 @@ package session
 
 import (
 	"encoding/json"
+	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"sort"
@@ -54,6 +58,10 @@ type File struct {
 	// Spare marks a process Claude Code keeps ready for the next background
 	// job: it runs no session yet.
 	Spare bool
+	// Container is the registry directory the file came from: the container's
+	// hostname, which claude-docker leaves at the first 12 characters of its
+	// ID. "" for a file in the shared sessions directory.
+	Container string
 }
 
 // Worker tells a background job or a spare process: Claude Code's own
@@ -137,7 +145,8 @@ func Parse(path string, data []byte, modTime time.Time) (File, error) {
 	return f, nil
 }
 
-// ReadDir reads every *.json state file in dir. Files that cannot be read or
+// ReadDir reads every *.json state file in dir; dot files, such as the
+// registry's .heartbeat.json, are none. Files that cannot be read or
 // parsed are skipped: a file being rewritten by Claude must not stop the feed.
 // A directory it cannot list is an error, not an empty list. It only opens
 // files for reading.
@@ -148,7 +157,7 @@ func ReadDir(dir string) ([]File, error) {
 	}
 	var paths []string
 	for _, e := range entries {
-		if !e.IsDir() && strings.HasSuffix(e.Name(), ".json") {
+		if !e.IsDir() && strings.HasSuffix(e.Name(), ".json") && !strings.HasPrefix(e.Name(), ".") {
 			paths = append(paths, filepath.Join(dir, e.Name()))
 		}
 	}
@@ -170,6 +179,61 @@ func ReadDir(dir string) ([]File, error) {
 		files = append(files, f)
 	}
 	return files, nil
+}
+
+// RegistryStale is the heartbeat age after which claude-docker's session
+// registry counts a container as gone (claude-docker docs/usage.md,
+// "Concurrent sessions").
+const RegistryStale = 10 * time.Second
+
+// ReadRegistry reads claude-docker's session registry: one directory per
+// container, <dir>/<container>/*.json, each a copy of a live state file, next
+// to a .heartbeat.json {"v":1,"container":..,"ts":<unix seconds>} that the
+// container rewrites every few seconds. A directory whose heartbeat is
+// missing, unreadable or older than RegistryStale is skipped. live are the
+// containers whose directory counts, also those without a state file yet. A
+// registry that does not exist (claude-docker without one) is no error.
+func ReadRegistry(dir string, now time.Time) (files []File, live []string, err error) {
+	entries, err := os.ReadDir(dir)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil, nil
+	}
+	if err != nil {
+		return nil, nil, err
+	}
+	for _, e := range entries {
+		if !e.IsDir() || strings.HasPrefix(e.Name(), ".") {
+			continue
+		}
+		sub := filepath.Join(dir, e.Name())
+		if !freshHeartbeat(filepath.Join(sub, ".heartbeat.json"), now) {
+			continue
+		}
+		live = append(live, e.Name())
+		got, err := ReadDir(sub)
+		if err != nil {
+			continue
+		}
+		for _, f := range got {
+			f.Container = e.Name()
+			files = append(files, f)
+		}
+	}
+	return files, live, nil
+}
+
+func freshHeartbeat(path string, now time.Time) bool {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return false
+	}
+	var hb struct {
+		TS *float64 `json:"ts"`
+	}
+	if json.Unmarshal(data, &hb) != nil || hb.TS == nil {
+		return false
+	}
+	return now.Sub(time.Unix(int64(*hb.TS), 0)) <= RegistryStale
 }
 
 // Session is one session as the feed serves it.

@@ -655,3 +655,78 @@ func TestSessionRunningTwice(t *testing.T) {
 		})
 	}
 }
+
+// writeRegistry publishes a state file in claude-docker's registry (#313), as
+// the container's copy loop does, with a fresh heartbeat.
+func writeRegistry(t *testing.T, registry, container, body string) {
+	t.Helper()
+	dir := filepath.Join(registry, container[:12])
+	must(t, os.MkdirAll(dir, 0o700))
+	hb := fmt.Sprintf(`{"v":1,"container":%q,"ts":%d}`, container[:12], time.Now().Unix())
+	must(t, os.WriteFile(filepath.Join(dir, ".heartbeat.json"), []byte(hb), 0o600))
+	must(t, os.WriteFile(filepath.Join(dir, "42.json"), []byte(body), 0o600))
+}
+
+// inContainer puts a fake process in a container's cgroup.
+func inContainer(t *testing.T, proc string, pid int, container string) {
+	t.Helper()
+	p := filepath.Join(proc, fmt.Sprint(pid), "cgroup")
+	must(t, os.Remove(p))
+	must(t, os.WriteFile(p, []byte("0::/docker/"+container+"\n"), 0o444))
+}
+
+// Two containers started the same way give Claude the same PID. With the
+// registry each has its own state file, so each session keeps the state of
+// its own file instead of being taken for a shared one; a file the shared
+// directory still holds from before the registry is left out.
+func TestServeRegistryPerContainer(t *testing.T) {
+	sessions, registry, proc := t.TempDir(), t.TempDir(), t.TempDir()
+	ca, cb := strings.Repeat("a", 64), strings.Repeat("b", 64)
+	must(t, os.Symlink("900", filepath.Join(proc, "self")))
+	writeProc(t, proc, 1, "1", "1")
+	writeClaude(t, proc, 4242, "777", "4242\t42", "sa")
+	inContainer(t, proc, 4242, ca)
+	writeClaude(t, proc, 4343, "888", "4343\t42", "sb")
+	inContainer(t, proc, 4343, cb)
+	writeRegistry(t, registry, ca, `{"pid":42,"procStart":"777","sessionId":"sa","status":"busy"}`)
+	writeRegistry(t, registry, cb, `{"pid":42,"procStart":"888","sessionId":"sb","status":"waiting","waitingFor":"input needed"}`)
+	must(t, os.WriteFile(filepath.Join(sessions, "42.json"), []byte(`{"pid":42,"procStart":"555","sessionId":"old","status":"idle"}`), 0o644))
+
+	f := &Feed{SessionsDir: sessions, RegistryDir: registry, ProcRoot: proc}
+	f.Refresh()
+	snap, err := f.Snapshot()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(snap.Sessions) != 2 {
+		t.Fatalf("want 2 sessions, got %+v", snap.Sessions)
+	}
+	a, b := snap.Sessions[0], snap.Sessions[1]
+	if a.ID != "sa" || a.Status != session.Busy || a.ContainerID != ca {
+		t.Errorf("session a: %+v", a)
+	}
+	if b.ID != "sb" || b.Status != session.Waiting || b.WaitingFor != "input needed" || b.ContainerID != cb {
+		t.Errorf("session b: %+v", b)
+	}
+}
+
+// With the registry, the shared sessions directory may not exist at all.
+func TestServeRegistryWithoutSessionsDir(t *testing.T) {
+	registry, proc := t.TempDir(), t.TempDir()
+	c := strings.Repeat("c", 64)
+	must(t, os.Symlink("900", filepath.Join(proc, "self")))
+	writeProc(t, proc, 1, "1", "1")
+	writeClaude(t, proc, 4242, "777", "4242\t42", "sc")
+	inContainer(t, proc, 4242, c)
+	writeRegistry(t, registry, c, `{"pid":42,"procStart":"777","sessionId":"sc","status":"idle"}`)
+
+	f := &Feed{SessionsDir: filepath.Join(t.TempDir(), "none"), RegistryDir: registry, ProcRoot: proc}
+	f.Refresh()
+	snap, err := f.Snapshot()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(snap.Sessions) != 1 || snap.Sessions[0].ID != "sc" || snap.Sessions[0].Status != session.Idle {
+		t.Fatalf("sessions: %+v", snap.Sessions)
+	}
+}

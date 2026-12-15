@@ -40,7 +40,9 @@ In every tmux window, the status bar counts both: `⚑ ● 2 waiting · → 1 yo
 ## How it works
 
 - Claude Code writes the state of each session (busy, waiting, idle) to a file in the
-  `claude-code-home` volume that all claude-docker containers share.
+  `claude-code-home` volume that all claude-docker containers share: in `sessions/`, or, with a
+  claude-docker that keeps those files per container, as a copy in `sessions.d/<container>/`. The
+  feed reads both.
 - A small **feed** container reads that volume read-only and serves the list on
   `127.0.0.1:47231`. It sees the processes of the Docker VM (`--pid=host`), so it can leave out
   sessions that have ended, and it knows each session's container. From each session's transcript

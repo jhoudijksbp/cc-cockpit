@@ -1,8 +1,10 @@
 package session
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -101,5 +103,49 @@ func TestPlace(t *testing.T) {
 		if repo != c.repo || wt != c.wt {
 			t.Errorf("Place(%q) = %q, %q; want %q, %q", c.cwd, repo, wt, c.repo, c.wt)
 		}
+	}
+}
+
+// claude-docker's registry (#313): a directory per container, counted only
+// while its heartbeat is fresh; the heartbeat is no state file.
+func TestReadRegistry(t *testing.T) {
+	now := time.Date(2026, 12, 15, 12, 0, 0, 0, time.UTC)
+	dir := t.TempDir()
+	write := func(container, name, body string) {
+		t.Helper()
+		if err := os.MkdirAll(filepath.Join(dir, container), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, container, name), []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	hb := func(age time.Duration) string {
+		return fmt.Sprintf(`{"v":1,"container":"x","ts":%d}`, now.Add(-age).Unix())
+	}
+	write("aaaaaaaaaaaa", ".heartbeat.json", hb(3*time.Second))
+	write("aaaaaaaaaaaa", "42.json", `{"pid":42,"sessionId":"a","status":"busy"}`)
+	write("bbbbbbbbbbbb", ".heartbeat.json", hb(time.Second))
+	write("bbbbbbbbbbbb", "42.json", `{"pid":42,"sessionId":"b","status":"idle"}`)
+	write("cccccccccccc", ".heartbeat.json", hb(RegistryStale+time.Second)) // gone
+	write("cccccccccccc", "42.json", `{"pid":42,"sessionId":"c","status":"idle"}`)
+	write("dddddddddddd", "42.json", `{"pid":42,"sessionId":"d","status":"idle"}`) // no heartbeat yet
+	write("eeeeeeeeeeee", ".heartbeat.json", hb(0))                                // live, no session yet
+
+	files, live, err := ReadRegistry(dir, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Join(live, ","); got != "aaaaaaaaaaaa,bbbbbbbbbbbb,eeeeeeeeeeee" {
+		t.Fatalf("live = %s", got)
+	}
+	if len(files) != 2 || files[0].SessionID != "a" || files[0].Container != "aaaaaaaaaaaa" ||
+		files[1].SessionID != "b" || files[1].Container != "bbbbbbbbbbbb" {
+		t.Fatalf("files = %+v", files)
+	}
+
+	files, live, err = ReadRegistry(filepath.Join(dir, "none"), now)
+	if err != nil || files != nil || live != nil {
+		t.Fatalf("missing registry: %v %v %v", files, live, err)
 	}
 }

@@ -100,27 +100,35 @@ func main() {
 func runFeed(args []string) error {
 	fs := flag.NewFlagSet("feed", flag.ExitOnError)
 	dir := fs.String("dir", "/h/sessions", "Claude Code's sessions directory (mounted read-only)")
+	registry := fs.String("registry", "/h/sessions.d", "claude-docker's session registry, a directory per container (read-only; empty = none)")
 	proc := fs.String("proc", "/proc", "the /proc tree of the Docker VM (--pid=host)")
 	projects := fs.String("projects", "/h/projects", "Claude Code's transcripts, for the stats (read-only; empty = no stats)")
 	teams := fs.String("teams", "/h/teams", "Claude Code's agent teams, for the teammates (read-only; empty = none)")
 	listen := fs.String("listen", ":8080", "address to serve on")
 	interval := fs.Duration("interval", time.Second, "how often to read the sessions")
-	owner := fs.Bool("print-owner", false, "print the uid:gid that owns -dir and exit (install.sh runs the feed as it)")
+	owner := fs.Bool("print-owner", false, "print the uid:gid that owns -registry, else -dir, and exit (install.sh runs the feed as it)")
 	_ = fs.Parse(args)
 	if *owner {
-		st, err := os.Stat(*dir)
+		// The registry first: the session user creates it, while with a
+		// registry the sessions directory may be no more than the mount
+		// point of the containers' own, created by the engine as root.
+		path := *dir
+		if _, err := os.Stat(*registry); *registry != "" && err == nil {
+			path = *registry
+		}
+		st, err := os.Stat(path)
 		if err != nil {
 			return err
 		}
 		sys, ok := st.Sys().(*syscall.Stat_t)
 		if !ok {
-			return errors.New("no owner for " + *dir)
+			return errors.New("no owner for " + path)
 		}
 		fmt.Printf("%d:%d\n", sys.Uid, sys.Gid)
 		return nil
 	}
 
-	f := &feed.Feed{SessionsDir: *dir, ProcRoot: *proc, ProjectsDir: *projects, TeamsDir: *teams}
+	f := &feed.Feed{SessionsDir: *dir, RegistryDir: *registry, ProcRoot: *proc, ProjectsDir: *projects, TeamsDir: *teams}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	go f.Run(ctx, *interval)

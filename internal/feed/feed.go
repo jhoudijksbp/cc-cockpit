@@ -1,12 +1,16 @@
 // Package feed builds the snapshot of live Claude Code sessions and serves it
-// over HTTP (design D2, D3). It only reads: the sessions directory and /proc.
+// over HTTP (design D2, D3). It only reads: the sessions directory,
+// claude-docker's session registry and /proc.
 package feed
 
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io/fs"
 	"net/http"
+	"os"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -26,6 +30,10 @@ const staleAfter = 7 * 24 * time.Hour
 // Feed holds the latest snapshot.
 type Feed struct {
 	SessionsDir string
+	// RegistryDir is claude-docker's session registry (sessions.d): a
+	// directory per container that keeps its sessions apart from the others;
+	// empty means none.
+	RegistryDir string
 	ProcRoot    string
 	// ProjectsDir holds the transcripts (design S1); empty means no stats.
 	ProjectsDir string
@@ -55,7 +63,7 @@ func Build(files []session.File, tab procfs.Table, tabErr error, now time.Time) 
 		}
 		if known {
 			id, ok := tab.Procs[procfs.Key{StartTime: f.ProcStart, NSPID: f.PID}]
-			if !ok || f.ProcStart == "" {
+			if !ok || f.ProcStart == "" || !strings.HasPrefix(id, f.Container) {
 				continue // the session's process no longer runs
 			}
 			s.ContainerID = id
@@ -97,7 +105,7 @@ func (f *Feed) Refresh() {
 	if f.Now != nil {
 		now = f.Now
 	}
-	files, err := session.ReadDir(f.SessionsDir)
+	files, registry, err := f.read(now())
 	tab, tabErr := procfs.Scan(f.ProcRoot)
 	files, tab = WithoutWorkers(files, tab)
 	snap := Build(files, tab, tabErr, now())
@@ -105,7 +113,7 @@ func (f *Feed) Refresh() {
 	// transcript; those that lost their file are added.
 	fromTranscript := map[string]bool{}
 	if tabErr == nil && tab.HostView {
-		shared, unfiled := Shared(files, tab)
+		shared, unfiled := Shared(files, tab, registry)
 		for _, p := range unfiled {
 			// No file at all, for instance after the session that wrote
 			// it ended: shown only when the process tells its session.
@@ -160,6 +168,27 @@ func (f *Feed) Refresh() {
 	f.mu.Unlock()
 }
 
+// read reads the state files of the shared sessions directory and of the
+// registry, and the containers that publish to the registry. A sessions
+// directory that does not exist is no error when the registry does: a volume
+// that only ever saw containers with a registry may have none.
+func (f *Feed) read(now time.Time) ([]session.File, []string, error) {
+	files, err := session.ReadDir(f.SessionsDir)
+	if f.RegistryDir == "" {
+		return files, nil, err
+	}
+	reg, live, regErr := session.ReadRegistry(f.RegistryDir, now)
+	if regErr != nil {
+		return append(files, reg...), live, regErr
+	}
+	if errors.Is(err, fs.ErrNotExist) {
+		if _, statErr := os.Stat(f.RegistryDir); statErr == nil {
+			err = nil
+		}
+	}
+	return append(files, reg...), live, err
+}
+
 // WithoutWorkers leaves out the background jobs and spare processes Claude
 // Code runs (session.File.Worker): their state files, and their processes
 // among the Claude ones, so a worker is neither served as a session nor
@@ -201,25 +230,44 @@ type Group struct {
 // /clear only its session ID. So the file tells neither session's state, and
 // its session ID may be either one's, whatever procStart says. unfiled are the
 // processes for whose PID there is no file.
-func Shared(files []session.File, tab procfs.Table) (shared []Group, unfiled []procfs.Proc) {
-	byPID := map[int][]procfs.Proc{}
-	for _, p := range tab.Claude {
-		byPID[p.Key.NSPID] = append(byPID[p.Key.NSPID], p)
+//
+// registry are the containers that publish their state files to claude-docker's
+// registry (session.File.Container). Such a container has a directory of its
+// own, so its files are matched only to its own processes, and its processes
+// never to a file in the shared directory: one left there is an old one.
+func Shared(files []session.File, tab procfs.Table, registry []string) (shared []Group, unfiled []procfs.Proc) {
+	type slot struct {
+		container string // registry container, "" for the shared directory
+		pid       int
 	}
-	filed := map[int]bool{}
+	source := func(p procfs.Proc) string {
+		for _, c := range registry {
+			if p.Container != "" && strings.HasPrefix(p.Container, c) {
+				return c
+			}
+		}
+		return ""
+	}
+	byPID := map[slot][]procfs.Proc{}
+	for _, p := range tab.Claude {
+		k := slot{source(p), p.Key.NSPID}
+		byPID[k] = append(byPID[k], p)
+	}
+	filed := map[slot]bool{}
 	for _, f := range files {
-		filed[f.PID] = true
+		filed[slot{f.Container, f.PID}] = true
 	}
 	for _, p := range tab.Claude {
-		if !filed[p.Key.NSPID] {
+		if !filed[slot{source(p), p.Key.NSPID}] {
 			unfiled = append(unfiled, p)
 		}
 	}
 	for _, f := range files {
 		key := procfs.Key{StartTime: f.ProcStart, NSPID: f.PID}
-		for _, p := range byPID[f.PID] {
+		procs := byPID[slot{f.Container, f.PID}]
+		for _, p := range procs {
 			if p.Key != key {
-				shared = append(shared, Group{File: f, Procs: byPID[f.PID]})
+				shared = append(shared, Group{File: f, Procs: procs})
 				break
 			}
 		}
