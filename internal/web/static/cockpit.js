@@ -22,7 +22,7 @@
   function shq(s) { return /^[A-Za-z0-9_\-.\/=:@,+%]+$/.test(s) ? s : "'" + s.replace(/'/g, "'\\''") + "'"; }
   var STATE_WORD = {
     waiting: ["●", "blocked"],
-    idle: ["✓", "your turn"],
+    idle: ["→", "your turn"],
     background: ["◷", "bg tasks"],
     busy: ["…", "busy"],
     unknown: ["?", "unknown"]
@@ -33,6 +33,7 @@
   var OTHER = "repo:";   // sessions outside /workspaces: cannot be ordered or targeted
   var TASKS_KEY = "cc-cockpit-tasks-open";
   var IDLE_KEY = "cc-cockpit-idle-open";
+  var WARN_KEY = "cc-cockpit-warnings-open";
   var DUE_SOON_DAYS = 7;   // a task counts as "due" in the tasks toggle from this many days before its deadline
   var instances = [];
 
@@ -46,6 +47,14 @@
 
   function saveOpenTasks(o) {
     try { localStorage.setItem(TASKS_KEY, JSON.stringify(o)); } catch (e) { /* storage blocked: the choice lasts for this page only */ }
+  }
+
+  function loadWarnOpen() {
+    try { return localStorage.getItem(WARN_KEY) === "1"; } catch (e) { return false; }
+  }
+
+  function saveWarnOpen(on) {
+    try { localStorage.setItem(WARN_KEY, on ? "1" : "0"); } catch (e) { /* storage blocked: the choice lasts for this page only */ }
   }
 
   // The folders and flags of the last New session started outside a unit (a unit keeps its own
@@ -187,6 +196,8 @@
     this.armTimer = 0;
     this.state = null;        // last /state
     this.problem = "";        // "cockpit web not reachable" and the like
+    this.lastOk = null;       // Date of the last state that arrived: shown while the helper is down
+    this.warnOpen = loadWarnOpen();   // the warnings list is expanded
     this.selected = "";       // session id
     this.menuId = "";         // session whose priority menu is open
     this.editId = "";         // session being renamed
@@ -204,6 +215,7 @@
     this.prevState = null;    // session id -> state key of the last render, for the change highlight
     this.flash = {};          // session id -> time its row was highlighted
     this.view = loadView();   // "units" | "presets"; units only apply when /state has them
+    this.drafts = {};                   // New session drafts by target (see draftKey): {name, prompt}
     this.openTasks = loadOpenTasks();   // unit key -> true when its task list is shown
     this.doneTasks = {};                 // unit key -> tasks ticked on this page, until reload (untick reopens)
     this.openIdle = {};       // unit key -> true when a unit without sessions was opened from the "No live sessions" line
@@ -255,6 +267,7 @@
     this.actions.appendChild(this.toggle);
     this.actions.appendChild(this.headButton("New session", "n", function () { self0.openDialog("new"); }));
     this.actions.appendChild(this.headButton("Edit presets", "e", function () { self0.openDialog("presets"); }));
+    this.actions.appendChild(this.headButton("Keys", "?", function () { self0.openDialog("keys"); }));
     this.head.appendChild(this.sum);
     this.head.appendChild(this.actions);
     // Notices and the armed-restart line sit in a toast area fixed at the bottom of the viewport.
@@ -355,6 +368,7 @@
     if (seq < this.applied) return;
     this.applied = seq;
     this.state = st;
+    this.lastOk = new Date();
     this.trackChanges();
     var dl = this.dlg;
     if (dl && dl.resume && dl.refs) {
@@ -754,6 +768,8 @@
     if (k === "n") { this.openDialog("new"); return true; }
     if (k === "e") { this.openDialog("presets"); return true; }
     if (k === "w") { this.jumpBlocked(); return true; }
+    if (k === "?" && !this.menuId) { this.openDialog("keys"); return true; }
+    if (k === "v" && !this.menuId) { this.switchView(); return true; }
     var sel = this.find(this.selected);
     if (k === "ArrowDown" || k === "j") { this.move(1); return true; }
     if (k === "ArrowUp" || k === "k") { this.move(-1); return true; }
@@ -766,9 +782,29 @@
       return true;
     }
     if (k === "r") { this.startEdit(sel); return true; }
+    if (k === "t" && !this.menuId) { this.toggleTasksOf(sel); return true; }
     // In the units view the order of the units is the priority: the digits do nothing.
     if (/^[1-9]$/.test(k) && !this.unitsOn()) { this.setPriority(sel.id, +k); return true; }
     return false;
+  };
+
+  // switchView flips between Context units and Inbox, as the toggle does; only when units exist.
+  P.switchView = function () {
+    if (!(this.state && this.state.units)) return;
+    var b = this.toggle.querySelector('.cc-seg-btn:not([data-view="' + this.view + '"])');
+    if (b) b.click();
+  };
+
+  // toggleTasksOf opens or closes the task list of the unit the selected row belongs to.
+  P.toggleTasksOf = function (sel) {
+    if (!this.unitsOn()) return;
+    var g = this.unitGroups().concat(this.unitParked()).filter(function (g) {
+      return (g.sessions || []).some(function (s) { return s.id === sel.id; });
+    })[0];
+    if (!g || g.auto || !(g.tasks || []).length) return;
+    this.setTasksOpen(g.key, !this.openTasks[g.key]);
+    this.render();
+    this.focusRow(sel.id);
   };
 
   // cancelEdit leaves the rename field without saving; the focus goes back to the row.
@@ -811,12 +847,13 @@
       this.render();
       return;
     }
-    if (t.closest(".cc-rename")) {
-      // The pencil again on the row being renamed leaves the field; on another row it moves there.
-      if (this.editId === id) this.cancelEdit(id); else this.startEdit(s);
-      return;
-    }
     if (t.closest(".cc-ctl")) return;
+    // A near miss of the ⋯ (the strip right of the row's controls) does nothing instead of jumping.
+    var strip = row.querySelector(".cc-line > .cc-ctl");
+    if (strip) {
+      var r = strip.getBoundingClientRect();
+      if (e.clientX >= r.left - 12 && e.clientY >= r.top - 8 && e.clientY <= r.bottom + 8) return;
+    }
     if (t.closest(".cc-editbox, .cc-agents button")) return;
     if (this.menuId) { this.menuId = ""; this.render(); return; }
     this.go(id);
@@ -840,8 +877,11 @@
     this.syncToggle();
     head.textContent = "";
     this.head.classList.toggle("is-bad", !!this.problem);
+    // Old data must not look live: dim the list while the helper is down.
+    this.body.classList.toggle("is-stale", !!this.problem && !!this.state);
     if (this.problem) {
-      head.appendChild(el("span", "cc-note", this.problem));
+      var when = this.state && this.lastOk ? " · last update " + pad2(this.lastOk.getHours()) + ":" + pad2(this.lastOk.getMinutes()) : "";
+      head.appendChild(el("span", "cc-note", this.problem + when));
       return;
     }
     var st = this.state;
@@ -871,7 +911,7 @@
     ny.title = "Jump to the next session that needs you";
     ny.addEventListener("click", function () { self.jumpNeeds(); });
     parts.push(nn ? ["", ny] : ["cc-dim", "Needs you 0"]);
-    if (nb.fresh.length) parts.push(["cc-s-idle", "✓ " + nb.fresh.length + " your turn"]);
+    if (nb.fresh.length) parts.push(["cc-s-idle", "→ " + nb.fresh.length + " your turn"]);
     // The idle count opens the "Idle after" choice; with "never" a dim item keeps it reachable.
     var ih = this.idleHours();
     if (nb.old.length) parts.push(["", this.idleButton("idle-after", nb.old.length + " idle", "Idle after " + idleLabel(ih) + ": change")]);
@@ -884,24 +924,46 @@
       head.appendChild(typeof p[1] === "string" ? el("span", p[0], p[1]) : p[1]);
     });
     // Sync status in the summary line; an error gets a line of its own below (with Try again).
-    if (this.unitsOn() && st.sync) {
+    if (this.unitsOn() && st.sync && (!st.sync.error || this.syncRunning(st.sync))) {
       head.appendChild(el("span", "cc-sep", " · "));
       head.appendChild(this.syncInfo(st.sync));
     }
-    if (st.liveness === "unknown") {
-      head.appendChild(el("div", "cc-warn", "Liveness unknown: sessions that have ended may still show."));
-    }
+    // The sync error gets one red line with Try again; the other warnings fold into one line.
     if (this.unitsOn() && st.sync && st.sync.error && !this.syncRunning(st.sync)) {
       head.appendChild(this.syncError(st.sync));
     }
-    (st.presetErrors || []).forEach(function (m) {
-      head.appendChild(el("div", "cc-warn", "Presets: " + m));
-    });
+    var warns = [];
+    if (st.liveness === "unknown") warns.push("Liveness unknown: sessions that have ended may still show.");
+    (st.presetErrors || []).forEach(function (m) { warns.push("Presets: " + m); });
     if (this.unitsOn()) {
-      ((st.units && st.units.errors) || []).forEach(function (m) {
-        head.appendChild(el("div", "cc-warn", "Context units: " + m));
-      });
+      ((st.units && st.units.errors) || []).forEach(function (m) { warns.push("Context units: " + m); });
     }
+    if (warns.length) head.appendChild(this.warnings(warns));
+  };
+
+  function pad2(n) { return n < 10 ? "0" + n : "" + n; }
+
+  // warnings: one collapsible line "3 warnings ▸"; the open state is remembered per browser.
+  P.warnings = function (list) {
+    var self = this;
+    var box = el("div", "cc-warn cc-warns");
+    var b = el("button", "cc-link cc-warns-btn", list.length + (list.length === 1 ? " warning " : " warnings ") + (this.warnOpen ? "▾" : "▸"));
+    b.type = "button";
+    b.setAttribute("data-ctl", "warnings");
+    b.setAttribute("aria-expanded", this.warnOpen ? "true" : "false");
+    b.addEventListener("click", function () {
+      self.warnOpen = !self.warnOpen;
+      saveWarnOpen(self.warnOpen);
+      self.focusKey = "warnings";
+      self.render();
+    });
+    box.appendChild(b);
+    if (this.warnOpen) {
+      var ul = el("ul", "cc-warns-list");
+      list.forEach(function (m) { ul.appendChild(el("li", "", m)); });
+      box.appendChild(ul);
+    }
+    return box;
   };
 
   // working: running, busy (older feeds: active) or unknown.
@@ -1085,12 +1147,16 @@
       top.appendChild(this.ctlButton("sess:" + s.id, "⋯", "Move this session or link it to a task", function (b) {
         self.sessionMenu(row, b.getAttribute("data-ctl"), s, opts.group);
       }));
+    } else {
+      // Without a unit (the Inbox) or untracked: a short menu, so Rename keeps a mouse path.
+      top.appendChild(this.ctlButton("sess:" + s.id, "⋯", "Rename or restart this session", function (b) {
+        var entries = [{ label: "Rename…", fn: function () { self.closeLock(false, true); self.startEdit(self.find(s.id) || s); } }];
+        if (!s.untracked) entries.push({ label: "Restart with other options…", fn: function () {
+          self.openDialog("new", { resume: { id: s.id, title: s.title || s.name || "session", launch: s.launch || null } });
+        } });
+        self.openMenu(row, b.getAttribute("data-ctl"), entries);
+      }));
     }
-    var pen = el("button", "cc-rename", "✎");
-    pen.type = "button";
-    pen.title = "Rename (r)";
-    pen.setAttribute("aria-label", "Rename session");
-    top.appendChild(pen);
     row.appendChild(top);
 
     if (opts.units && s.task) {
@@ -1301,6 +1367,20 @@
       li.appendChild(el("span", "cc-task-text", d.text));
       ul.appendChild(li);
     });
+    if (!g.auto) {
+      // The same form as the ⋯ menu's "Add task…", at the end of the list where tasks are read.
+      var add = el("li", "cc-task cc-task-add");
+      var ab = el("button", "cc-link cc-task-add-btn", "+ Add task");
+      ab.type = "button";
+      ab.setAttribute("data-ctl", "addtask:" + g.key);
+      ab.title = "Add a task to " + g.name;
+      ab.addEventListener("click", function (e) {
+        e.stopPropagation();
+        self.openTaskForm(function () { return self.findBy("key", g.key); }, "addtask:" + g.key, g);
+      });
+      add.appendChild(ab);
+      ul.appendChild(add);
+    }
     return ul;
   };
 
@@ -1310,14 +1390,17 @@
     saveOpenTasks(this.openTasks);
   };
 
-  // tasksToggle: "N tasks · M due" next to the unit name; M counts overdue and due within a week.
+  // tasksToggle: "▸ N tasks · 1 overdue · M due" next to the unit name (▾ when open); overdue is
+  // red, due (today up to a week ahead) amber.
   P.tasksToggle = function (g) {
     var self = this;
     var tasks = g.tasks || [];
-    var soon = tasks.filter(function (t) { var d = dueDays(t.due); return d !== null && d <= DUE_SOON_DAYS; }).length;
+    var late = tasks.filter(function (t) { var d = dueDays(t.due); return d !== null && d < 0; }).length;
+    var soon = tasks.filter(function (t) { var d = dueDays(t.due); return d !== null && d >= 0 && d <= DUE_SOON_DAYS; }).length;
     var open = !!this.openTasks[g.key];
-    var tk = el("button", "cc-tasks-toggle" + (soon ? " is-due" : ""),
-      tasks.length + (tasks.length === 1 ? " task" : " tasks") + (soon ? " · " + soon + " due" : ""));
+    var tk = el("button", "cc-tasks-toggle", (open ? "▾ " : "▸ ") + tasks.length + (tasks.length === 1 ? " task" : " tasks"));
+    if (late) tk.appendChild(el("span", "cc-tt-overdue", " · " + late + " overdue"));
+    if (soon) tk.appendChild(el("span", "cc-tt-due", " · " + soon + " due"));
     tk.type = "button";
     tk.setAttribute("data-ctl", "tasks:" + g.key);
     tk.setAttribute("aria-expanded", open ? "true" : "false");
@@ -1440,7 +1523,7 @@
     }
     if (!plain) {
       var tools = el("span", "cc-tools");
-      tools.appendChild(this.ctlButton("run:" + g.key, "+", "New session in " + g.name, function () { self.openDialog("new", { unit: g }); }));
+      tools.appendChild(this.ctlButton("run:" + g.key, "▶", "New session in " + g.name, function () { self.openDialog("new", { unit: g }); }));
       tools.appendChild(this.ctlButton("card:" + g.key, "⋯", "Rename, merge or park the context unit " + g.name, function (b) { self.cardMenu(card, b.getAttribute("data-ctl"), g); }));
       tools.firstChild.removeAttribute("aria-haspopup");
       h.appendChild(tools);
@@ -1547,7 +1630,6 @@
     // A menu, inline form or drag holds the render back: closeLock renders it.
     if (this.lock) { this.dirty = true; return; }
     this.dirty = false;
-    this.summary();
     var body = this.body;
     var active = document.activeElement;
     var hadEdit = active && active.classList && active.classList.contains("cc-edit") && this.root.contains(active);
@@ -1559,6 +1641,8 @@
       var fr = active.closest(".cc-row");
       if (fr) focusId = fr.getAttribute("data-id");
     }
+    // The header is rebuilt after the focused control is noted, so a header button keeps the focus.
+    this.summary();
 
     var frag = document.createDocumentFragment();
     var rows = {};
@@ -1654,18 +1738,34 @@
     });
   };
 
+  // draftKey names what a New session dialog is for: a task, a unit, or nothing in particular
+  // ("-"; never empty, an empty key means no draft).
+  function draftKey(unit, task) {
+    return unit ? unit.key + "\n" + (task ? task.raw || task.text || "" : "") : "-";
+  }
+
+  // focusStartOnce moves the focus to Start the first time a task's dialog has loaded.
+  P.focusStartOnce = function () {
+    var d = this.dlg;
+    if (!d || !d.focusStart || !d.inited) return;
+    d.focusStart = false;
+    var b = this.box.querySelector('[data-f="start"]');
+    if (b && !b.disabled) b.focus();
+  };
+
   P.loadPresets = function () {
     var self = this;
     var ctx = this.dlg && this.dlg.ctx;
     // With a unit the server lists that unit's presets first.
     this.get("/presets" + (ctx ? "?unit=" + encodeURIComponent(ctx.unit.key) : "")).then(function (j) {
       self.pdata = j;
-      if (self.dlg) { self.dlg.loadError = ""; self.initNew(); self.renderDialog(); }
+      if (self.dlg) { self.dlg.loadError = ""; self.initNew(); self.renderDialog(); self.focusStartOnce(); }
     }, function (err) {
       if (self.dlg) {
         if (!self.dlg.resume) self.dlg.loadError = "Cannot load the presets: " + err.message;
         self.initNew();
         self.renderDialog();
+        self.focusStartOnce();
       }
     });
   };
@@ -1678,13 +1778,21 @@
     this.menuId = "";
     this.editId = "";
     opts = opts || {};
+    // A New session closed without starting keeps its name and prompt for the same target.
+    var dkey = kind === "new" && !opts.resume ? draftKey(opts.unit, opts.task) : "";
+    var draft = dkey && opts.name == null && opts.prompt == null ? this.drafts[dkey] : null;
+    // The prompt the form starts with when there is no draft: what "untouched" is measured against.
+    var prompt0 = opts.prompt != null ? opts.prompt : (opts.task ? opts.task.text : "");
+    if (draft) { opts.name = draft.name; opts.prompt = draft.prompt; }
     this.dlg = { kind: kind, sel: 0, ctx: opts.unit ? { unit: opts.unit, task: opts.task || null } : null, name: opts.name || "", busy: false, error: "", loadError: "", form: null, confirm: "",
       // New session: the first prompt (a task's text to begin with) and a preset to select once loaded.
       prompt: opts.prompt != null ? opts.prompt : (opts.task ? opts.task.text : ""), want: opts.select || null,
       // The New session form: folders, flags (checked ones, other words), the preset picked, the inline save.
       folders: [], checked: [], other: "", addFolder: "", pick: "new", ac: null, acSeq: 0, acOpen: false, fs: {}, fstate: {}, save: null, inited: false, refs: null,
       // Resume: {id, title, launch} turns the form into "restart this session with these options".
-      resume: opts.resume || null };
+      resume: opts.resume || null,
+      // The draft's key and the prompt it began with; focusStart: land on Start once loaded (for a task).
+      dkey: dkey, prompt0: prompt0, focusStart: !!(opts.task && !opts.resume) };
     if (kind === "presets" && opts && opts.addFrom) {
       this.dlg.form = { type: "preset", name: "", folder: opts.addFrom.folder, options: (opts.addFrom.options || []).join(" "), error: "" };
     }
@@ -1711,11 +1819,17 @@
     var first = this.dlg.form && this.box.querySelector('[data-f="f-name"]');
     if (kind === "links") first = this.box.querySelector('[data-f="l-url"]');
     (first || this.box).focus();
-    if (kind !== "links") this.loadPresets();
+    if (kind !== "links" && kind !== "keys") this.loadPresets();
   };
 
   P.closeDialog = function () {
     if (!this.dlg) return;
+    var dl = this.dlg;
+    if (dl.dkey) {
+      // Keep what was typed unless a session started; an untouched form leaves no draft.
+      if (dl.started || (!dl.name && dl.prompt === dl.prompt0)) delete this.drafts[dl.dkey];
+      else this.drafts[dl.dkey] = { name: dl.name, prompt: dl.prompt };
+    }
     this.dlg = null;
     if (this.overlay.parentNode) this.overlay.parentNode.removeChild(this.overlay);
     this.overlay = this.box = null;
@@ -1745,15 +1859,18 @@
       this.box.focus();
       return true;
     }
+    if (k === "?" && d.kind === "keys" && !isTyping(t)) { this.closeDialog(); return true; }
     if (k === "Tab") return this.trapTab(e);
     var onButton = t && t.tagName && /^(button|a)$/i.test(t.tagName);
     if (d.kind === "new") {
-      // Enter starts from a single-line field only: the textarea takes a newline, a button its click.
+      // Enter never starts (Ctrl/Cmd+Enter and the Start button do): in Name it moves on to Prompt,
+      // in the other single-line fields it does nothing; the textarea takes a newline, a button its click.
       if (k === "Enter") {
         var fk = t && t.getAttribute && t.getAttribute("data-f");
         if (fk === "addfolder") { this.addFolderNow(); return true; }
         if (fk === "savename") { this.saveAsPreset(); return true; }
-        if (t && t.tagName === "INPUT" && t.type === "text") { this.startNew(); return true; }
+        if (fk === "name") { var pn = this.box.querySelector('[data-f="prompt"]'); if (pn) pn.focus(); return true; }
+        if (t && t.tagName === "INPUT" && t.type === "text") return true;
         return !!t && t.tagName !== "TEXTAREA" && t.tagName !== "SELECT" && t.tagName !== "INPUT" && !onButton;
       }
     }
@@ -1762,7 +1879,36 @@
     if (d.kind === "presets" && !d.form && this.presetsKey(k, onButton)) return true;
     if (k === "Enter") return !onButton;
     // The page's own hotkeys are inert here; other keys (a host page's p, say) pass through.
-    return (d.kind === "presets" ? /^[jkrnead1-9]$/ : /^[jkrne1-9]$/).test(k) || k === "ArrowDown" || k === "ArrowUp";
+    return (d.kind === "presets" ? /^[jkrneadtvw?1-9]$/ : /^[jkrnetvw?1-9]$/).test(k) || k === "ArrowDown" || k === "ArrowUp";
+  };
+
+  // renderKeys: the "?" overview of every key the page takes.
+  P.renderKeys = function (box) {
+    var self = this;
+    heading(box, "Keys");
+    var keys = [
+      ["j / ↓, k / ↑", "Next, previous session"],
+      ["Enter", "Go to the session in Ghostty"],
+      ["w", "Jump to what Needs you"],
+      ["r", "Rename the session"],
+      ["1–9", "Set the priority (Inbox)"],
+      ["t", "Show or hide the unit's tasks"],
+      ["v", "Switch between Context units and Inbox"],
+      ["n", "New session"],
+      ["e", "Edit presets"],
+      ["?", "This overview"],
+      ["Esc", "Close a dialog or menu"]
+    ];
+    var dl = el("dl", "cc-keys");
+    keys.forEach(function (r) {
+      dl.appendChild(el("dt", "", r[0]));
+      dl.appendChild(el("dd", "", r[1]));
+    });
+    box.appendChild(dl);
+    var foot = el("div", "cc-dlg-foot");
+    foot.appendChild(el("span", "cc-dim cc-hint", "? or Esc close"));
+    foot.appendChild(button("Close", "", function () { self.closeDialog(); }));
+    box.appendChild(foot);
   };
 
   // ---- the Links dialog: a unit's links, to add, rename and remove (the icons have no controls)
@@ -1849,11 +1995,13 @@
     box.appendChild(form);
     var foot = el("div", "cc-dlg-foot");
     if (d.busy) foot.appendChild(el("span", "cc-busy-note", "Saving…"));
-    else foot.appendChild(el("span", "cc-dim cc-hint", "Enter adds · Esc closes"));
+    else foot.appendChild(el("span", "cc-dim cc-hint", "Enter add · Esc close"));
     var addBtn = button("Add", "cc-btn-primary", add);
     addBtn.disabled = d.busy;
-    foot.appendChild(addBtn);
-    foot.appendChild(button("Close", "", function () { self.closeDialog(); }));
+    var lbtns = el("div", "cc-foot-btns");
+    lbtns.appendChild(button("Close", "", function () { self.closeDialog(); }));
+    lbtns.appendChild(addBtn);
+    foot.appendChild(lbtns);
     box.appendChild(foot);
   };
 
@@ -2354,7 +2502,13 @@
       if (j.ok) {
         if (started) saveLastLaunch(started.folders, started.flags);
         self.setNotice(d.resume ? "Resuming " + (d.resume.title || "the session") + " in " + (j.where || "a new tab") + "." : "Started: " + (j.where || "new session"));
+        d.started = true;
         if (self.dlg === d) self.closeDialog();
+        else if (d.dkey) {
+          delete self.drafts[d.dkey];
+          // Reopened for the same target meanwhile: closing that one must not save the draft again.
+          if (self.dlg && self.dlg.dkey === d.dkey) self.dlg.started = true;
+        }
         return;
       }
       if (self.dlg !== d) { self.setNotice("Not started: " + (j.reason || "unknown reason"), true); return; }
@@ -2612,6 +2766,7 @@
     box.textContent = "";
     if (d.kind === "new") this.renderNew(box);
     else if (d.kind === "links") this.renderLinks(box);
+    else if (d.kind === "keys") this.renderKeys(box);
     else this.renderPresets(box);
     box.scrollTop = top;
     if (fkey) {
@@ -2707,13 +2862,18 @@
     var resume = d.resume;
     if (resume) d.resumeLive = this.isLive(resume.id);
     heading(box, resume ? (d.resumeLive ? "Restart " : "Resume ") + (resume.title || "session") : d.ctx ? "New session in " + d.ctx.unit.name : "New session");
-    if (!resume && d.ctx && d.ctx.task) box.appendChild(el("p", "cc-dim cc-for-task", "For the task: " + d.ctx.task.text));
+    // One line, and not at all while the unit's task list is open (it shows the task right behind).
+    if (!resume && d.ctx && d.ctx.task && !this.openTasks[d.ctx.unit.key]) {
+      var ft = el("p", "cc-dim cc-for-task", "For the task: " + d.ctx.task.text);
+      ft.title = d.ctx.task.text;
+      box.appendChild(ft);
+    }
     alertLine(box, d.loadError);
     alertLine(box, d.error);
     if (!d.inited) {
       if (!d.loadError) box.appendChild(el("p", "cc-dim", "Loading…"));
       var f0 = el("div", "cc-dlg-foot");
-      f0.appendChild(el("span", "cc-dim cc-hint", "Esc closes"));
+      f0.appendChild(el("span", "cc-dim cc-hint", "Esc close"));
       f0.appendChild(button("Close", "", function () { self.closeDialog(); }));
       box.appendChild(f0);
       return;
@@ -2924,7 +3084,7 @@
     var arm0 = resume && this.armed && this.armed.id === resume.id;
     if (d.busy) foot.appendChild(el("span", "cc-busy-note", resume ? "Resuming…" : "Starting…"));
     else if (resume && arm0) foot.appendChild(el("span", "cc-dim cc-hint", "Esc close"));
-    else foot.appendChild(el("span", "cc-dim cc-hint", resume ? "Enter or Ctrl+Enter " + (d.resumeLive ? "restart" : "resume") + " · Esc close" : "Enter or Ctrl+Enter start · Esc close"));
+    else foot.appendChild(el("span", "cc-dim cc-hint", resume ? "Ctrl/Cmd+Enter " + (d.resumeLive ? "restart" : "resume") + " · Esc close" : "Ctrl/Cmd+Enter start · Esc close"));
     var btns = el("div", "cc-foot-btns");
     if (!resume) {
       var sa = button("Save as preset", "", function () {
@@ -3209,7 +3369,7 @@
 
   P.docDown = function (e) {
     // A press outside the rename field leaves it without saving (the pencil decides for itself on click).
-    if (this.editId && e.target && e.target.closest && !e.target.closest(".cc-editbox, .cc-rename")) {
+    if (this.editId && e.target && e.target.closest && !e.target.closest(".cc-editbox")) {
       this.editId = "";
       this.render();
     }
@@ -3232,7 +3392,7 @@
       if (k === "ArrowUp" && items.length) { items[(i - 1 + items.length) % items.length].focus(); return true; }
     }
     if (isTyping(e.target)) return false;
-    return /^[jknre1-9]$/.test(k) || k === "ArrowDown" || k === "ArrowUp";
+    return /^[jknretvw?1-9]$/.test(k) || k === "ArrowDown" || k === "ArrowUp";
   };
 
   P.ctlNode = function (ctl) {
@@ -3281,10 +3441,20 @@
     var self = this;
     this.swapping = true;
     menu.textContent = "";
+    // A separator only between items: none first, last or twice in a row.
+    var kept = [];
+    entries.forEach(function (e) {
+      if (e.sep && (!kept.length || kept[kept.length - 1].sep)) return;
+      kept.push(e);
+    });
+    if (kept.length && kept[kept.length - 1].sep) kept.pop();
+    entries = kept;
     entries.forEach(function (e) {
       if (e.heading) { menu.appendChild(el("div", "cc-umenu-heading", e.label)); return; }
+      if (e.sep) { var hr = el("div", "cc-umenu-sep"); hr.setAttribute("role", "separator"); menu.appendChild(hr); return; }
       var b = el("button", "cc-umenu-item" + (e.danger ? " is-danger" : ""), e.label);
       b.type = "button";
+      b.title = e.label;
       b.setAttribute("role", "menuitem");
       b.addEventListener("click", function (ev) { ev.stopPropagation(); e.fn(menu); });
       menu.appendChild(b);
@@ -3421,8 +3591,9 @@
     var self = this, entries = [];
     var targets = this.targetsExcept(g.key);
     var parked = this.unitParked().filter(function (u) { return u.key !== g.key; });
+    var moves = []; // moving the session to another unit: its own group, after the session's own actions
     if (targets.length || parked.length) {
-      entries.push({ label: "Move to…", fn: function (menu) {
+      moves.push({ label: "Move to…", fn: function (menu) {
         var list = targets.map(function (t) {
           return { label: t.name, fn: function () {
             self.closeLock(true);
@@ -3441,15 +3612,20 @@
         self.fillMenu(menu, list);
       } });
     }
+    entries.push({ label: "Rename…", fn: function () {
+      self.closeLock(false, true);
+      self.startEdit(self.find(s.id) || s);
+    } });
     entries.push({ label: "Restart with other options…", fn: function () {
       self.openDialog("new", { resume: { id: s.id, title: s.title || s.name || "session", launch: s.launch || null } });
     } });
-    entries.push({ label: "New context unit…", fn: function () {
+    moves.push({ label: "Move to new context unit…", fn: function () {
       self.openInline(function () { return self.findBy("id", s.id) || host; }, ctl, "Name of the new context unit", "", function (name) {
         self.act("/sessions/move", { id: s.id, toNew: name });
       });
     } });
     // Link to one of this unit's open tasks (a session has at most one).
+    var ownCount = entries.length; // the session's own actions; task entries go in front of them
     var tasks = g.auto || g.key === AMBIGUOUS ? [] : (g.tasks || []);
     var others = tasks.filter(function (t) { return t.text !== s.task; });
     if (others.length) {
@@ -3468,7 +3644,9 @@
         self.act("/sessions/task", { id: s.id, task: null }, "Unlinked from: " + s.task);
       } });
     }
-    this.openMenu(host, ctl, entries);
+    if (entries.length > ownCount) entries.splice(entries.length - ownCount, 0, { sep: true });
+    entries.push({ sep: true });
+    this.openMenu(host, ctl, entries.concat(moves));
   };
 
   // An ended session in a menu: title, how long ago, and its task.
@@ -3546,6 +3724,7 @@
         self.act("/sessions/task", { id: s.id, unit: g.key, task: null }, "Unlinked " + (s.title || "the session") + " from: " + t.text);
       } });
     });
+    entries.push({ sep: true });
     entries.push({ label: "Edit…", fn: function () {
       self.openTaskForm(function () { return host.isConnected ? host : null; }, ctl, g, t);
     } });
@@ -3556,7 +3735,8 @@
     if (i < tasks.length - 1) {
       entries.push({ label: "Move down", fn: function () { self.closeLock(false); self.moveTask(g, tasks, i, i + 1); } });
     }
-    entries.push({ label: "Remove…", fn: function (menu) {
+    entries.push({ sep: true });
+    entries.push({ label: "Remove…", danger: true, fn: function (menu) {
       self.fillMenu(menu, [
         { heading: true, label: "Remove this task? Use the checkbox when it is done." },
         { label: "Yes, remove", danger: true, fn: function () {
@@ -3662,6 +3842,7 @@
     }
     var targets = this.targetsExcept(g.key);
     if (targets.length) {
+      entries.push({ sep: true });
       entries.push({ label: "Merge into…", fn: function (menu) {
         self.fillMenu(menu, targets.map(function (t) {
           return { label: t.name, fn: function () {
@@ -3674,6 +3855,7 @@
     // Moving up or down is the keyboard alternative to dragging the handle.
     var ks = this.projectKeys();
     var at = ks.indexOf(g.key); // -1 for an ongoing unit: it has no rank to move
+    entries.push({ sep: true });
     if (at > 0) {
       entries.push({ label: "Move up", fn: function () {
         var k = ks.slice(); k.splice(at, 1); k.splice(at - 1, 0, g.key);
@@ -3703,7 +3885,8 @@
     } });
     if (!g.auto) {
       // Deleting removes the file (git keeps the history): confirm in the menu.
-      entries.push({ label: "Delete…", fn: function (menu) {
+      entries.push({ sep: true });
+      entries.push({ label: "Delete…", danger: true, fn: function (menu) {
         self.fillMenu(menu, [
           { heading: true, label: "Delete " + g.name + "? Its sessions go back to their repo group." },
           { label: "Yes, delete", danger: true, fn: function () {
@@ -3753,7 +3936,7 @@
       return box;
     }
     var text;
-    if (s.error) text = "unit sync failed";
+    if (s.error) return box;   // the error line below says it, once
     else if (s.lastRun) text = "units synced " + hhmm(s.lastRun);
     else text = "units not synced yet";
     var t = el("span", "cc-sync-text", text);
@@ -3783,7 +3966,7 @@
   // syncError: the failed sync's reason on a line of its own, with Try again.
   P.syncError = function (s) {
     var self = this;
-    var w = el("div", "cc-warn cc-sync-error");
+    var w = el("div", "cc-sync-error");
     w.appendChild(el("span", "", "Unit sync failed: " + s.error + " "));
     var b = el("button", "cc-link", "Try again");
     b.type = "button";

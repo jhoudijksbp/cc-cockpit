@@ -593,7 +593,7 @@ var (
 		session.Busy:       lipgloss.NewStyle().Foreground(lipgloss.Color("8")),
 		session.Background: lipgloss.NewStyle().Foreground(lipgloss.Color("8")),
 	}
-	icons = map[string]string{session.Waiting: "●", session.Idle: "✓", session.Busy: "…", session.Background: "◷"}
+	icons = map[string]string{session.Waiting: "●", session.Idle: "→", session.Busy: "…", session.Background: "◷"}
 	words = map[string]string{session.Waiting: "waiting", session.Idle: "your turn", session.Busy: "busy", session.Background: "bg tasks"}
 )
 

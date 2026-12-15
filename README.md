@@ -12,7 +12,7 @@ cc-cockpit · 2 waiting · 1 your turn · 4 sessions
 Needs you
 › P1 ● waiting   billing-api-d9             billing-api ⎇ fix-retry                 4m  input needed
   P2 ● waiting   web-shop-0a                web-shop ⎇ add-search                  12m  input needed
-  P1 ✓ your turn billing-api-5f             billing-api                            25m
+  P1 → your turn billing-api-5f             billing-api                            25m
 
 Agents at work
   P3 … busy      infra-61                   infra ⎇ bump-terraform                  1m
@@ -35,7 +35,7 @@ A session whose turn ended while background tasks it started still run (a shell 
 they finish. It shows under **Agents at work** as `◷ bg tasks`, with how many it waits on, and
 does not alert. A background task that never finishes, like a dev server, keeps the session there.
 
-In every tmux window, the status bar counts both: `⚑ ● 2 waiting · ✓ 1 your turn (2 P1)`.
+In every tmux window, the status bar counts both: `⚑ ● 2 waiting · → 1 your turn (2 P1)`.
 
 ## How it works
 
@@ -309,7 +309,10 @@ cockpit web --origin http://127.0.0.1:8000
 `--origin` can be given more than once and must match the site exactly. Without it the server
 refuses calls from other sites. `--listen` changes the address, but only a loopback one is
 accepted. The page keeps its keys to itself: it takes `n` and `e` from the host site, and leaves `p`
-alone, so the host keeps that.
+alone, so the host keeps that. Keys: `j`/`k` or the arrows walk the sessions, `Enter` jumps to one,
+`w` to what Needs you, `r` renames, `1`–`9` sets the priority (Inbox), `t` shows or hides the unit's
+tasks, `v` switches between Context units and Inbox, `n` and `e` open New session and Edit presets,
+`?` lists the keys.
 
 The embedded page does not have the preview, context units and tasks yet; `cockpit web` itself does.
 
