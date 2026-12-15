@@ -1,8 +1,11 @@
 package session
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
+	"syscall"
 	"testing"
 	"time"
 )
@@ -101,5 +104,81 @@ func TestPlace(t *testing.T) {
 		if repo != c.repo || wt != c.wt {
 			t.Errorf("Place(%q) = %q, %q; want %q, %q", c.cwd, repo, wt, c.repo, c.wt)
 		}
+	}
+}
+
+// claude-docker's registry (#313): a directory per container, counted only
+// while its heartbeat is fresh; the heartbeat is no state file.
+func TestReadRegistry(t *testing.T) {
+	now := time.Date(2026, 12, 15, 12, 0, 0, 0, time.UTC)
+	dir := t.TempDir()
+	write := func(container, name, body string) {
+		t.Helper()
+		if err := os.MkdirAll(filepath.Join(dir, container), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, container, name), []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	hb := func(age time.Duration) string {
+		return fmt.Sprintf(`{"v":1,"container":"x","ts":%d}`, now.Add(-age).Unix())
+	}
+	write("aaaaaaaaaaaa", ".heartbeat.json", hb(3*time.Second))
+	write("aaaaaaaaaaaa", "42.json", `{"pid":42,"sessionId":"a","status":"busy"}`)
+	write("bbbbbbbbbbbb", ".heartbeat.json", hb(time.Second))
+	write("bbbbbbbbbbbb", "42.json", `{"pid":42,"sessionId":"b","status":"idle"}`)
+	write("cccccccccccc", ".heartbeat.json", hb(RegistryStale+time.Second)) // gone
+	write("cccccccccccc", "42.json", `{"pid":42,"sessionId":"c","status":"idle"}`)
+	write("dddddddddddd", "42.json", `{"pid":42,"sessionId":"d","status":"idle"}`) // no heartbeat yet
+	write("eeeeeeeeeeee", ".heartbeat.json", hb(0))                                // live, no session yet
+	// Any session can write a heartbeat: one that is forged counts as none.
+	write("ffffffffffff", ".heartbeat.json", hb(-time.Hour)) // in the future: would never age
+	write("ffffffffffff", "42.json", `{"pid":42,"sessionId":"f","status":"idle"}`)
+	write("111111111111", ".heartbeat.json", fmt.Sprintf(`{"ts":%d.5}`, now.Unix())) // not an integer
+	write("222222222222", ".heartbeat.json", fmt.Sprintf(`{"ts":"%d"}`, now.Unix())) // a string
+	write("444444444444", ".heartbeat.json", hb(-3*time.Second))                     // clock skew: live
+	// Any session can create a directory: only a container's default hostname counts.
+	for _, name := range []string{"a", "dev", "AAAAAAAAAAAA", "aaaaaaaaaaaab"} {
+		write(name, ".heartbeat.json", hb(0))
+		write(name, "42.json", `{"pid":42,"sessionId":"planted","status":"idle"}`)
+	}
+	// A FIFO as heartbeat or state file must not block the read.
+	must := func(err error) {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	must(os.MkdirAll(filepath.Join(dir, "333333333333"), 0o700))
+	must(syscall.Mkfifo(filepath.Join(dir, "333333333333", ".heartbeat.json"), 0o600))
+	must(syscall.Mkfifo(filepath.Join(dir, "aaaaaaaaaaaa", "43.json"), 0o600))
+
+	var (
+		files []File
+		live  []string
+		err   error
+	)
+	done := make(chan struct{})
+	go func() { files, live, err = ReadRegistry(dir, now); close(done) }()
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("ReadRegistry blocked on a FIFO")
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Join(live, ","); got != "444444444444,aaaaaaaaaaaa,bbbbbbbbbbbb,eeeeeeeeeeee" {
+		t.Fatalf("live = %s", got)
+	}
+	if len(files) != 2 || files[0].SessionID != "a" || files[0].Container != "aaaaaaaaaaaa" ||
+		files[1].SessionID != "b" || files[1].Container != "bbbbbbbbbbbb" {
+		t.Fatalf("files = %+v", files)
+	}
+
+	files, live, err = ReadRegistry(filepath.Join(dir, "none"), now)
+	if err != nil || files != nil || live != nil {
+		t.Fatalf("missing registry: %v %v %v", files, live, err)
 	}
 }

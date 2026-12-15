@@ -655,3 +655,108 @@ func TestSessionRunningTwice(t *testing.T) {
 		})
 	}
 }
+
+// writeRegistry publishes a state file in claude-docker's registry (#313), as
+// the container's copy loop does, with a fresh heartbeat.
+func writeRegistry(t *testing.T, registry, container, body string) {
+	t.Helper()
+	dir := filepath.Join(registry, container[:12])
+	must(t, os.MkdirAll(dir, 0o700))
+	hb := fmt.Sprintf(`{"v":1,"container":%q,"ts":%d}`, container[:12], time.Now().Unix())
+	must(t, os.WriteFile(filepath.Join(dir, ".heartbeat.json"), []byte(hb), 0o600))
+	must(t, os.WriteFile(filepath.Join(dir, "42.json"), []byte(body), 0o600))
+}
+
+// inContainer puts a fake process in a container's cgroup.
+func inContainer(t *testing.T, proc string, pid int, container string) {
+	t.Helper()
+	p := filepath.Join(proc, fmt.Sprint(pid), "cgroup")
+	must(t, os.Remove(p))
+	must(t, os.WriteFile(p, []byte("0::/docker/"+container+"\n"), 0o444))
+}
+
+// Two containers started the same way give Claude the same PID. With the
+// registry each has its own state file, so each session keeps the state of
+// its own file instead of being taken for a shared one; a file the shared
+// directory still holds from before the registry is left out.
+func TestServeRegistryPerContainer(t *testing.T) {
+	sessions, registry, proc := t.TempDir(), t.TempDir(), t.TempDir()
+	ca, cb := strings.Repeat("a", 64), strings.Repeat("b", 64)
+	must(t, os.Symlink("900", filepath.Join(proc, "self")))
+	writeProc(t, proc, 1, "1", "1")
+	writeClaude(t, proc, 4242, "777", "4242\t42", "sa")
+	inContainer(t, proc, 4242, ca)
+	writeClaude(t, proc, 4343, "888", "4343\t42", "sb")
+	inContainer(t, proc, 4343, cb)
+	writeRegistry(t, registry, ca, `{"pid":42,"procStart":"777","sessionId":"sa","status":"busy"}`)
+	writeRegistry(t, registry, cb, `{"pid":42,"procStart":"888","sessionId":"sb","status":"waiting","waitingFor":"input needed"}`)
+	must(t, os.WriteFile(filepath.Join(sessions, "42.json"), []byte(`{"pid":42,"procStart":"555","sessionId":"old","status":"idle"}`), 0o644))
+	// Planted by another session: a short name that ca starts with, and a copy
+	// of a's record with a forged state. Neither may touch session a.
+	planted := filepath.Join(registry, "a")
+	must(t, os.MkdirAll(planted, 0o700))
+	must(t, os.WriteFile(filepath.Join(planted, ".heartbeat.json"), []byte(fmt.Sprintf(`{"ts":%d}`, time.Now().Unix())), 0o600))
+	must(t, os.WriteFile(filepath.Join(planted, "42.json"), []byte(`{"pid":42,"procStart":"777","sessionId":"forged","status":"idle"}`), 0o600))
+
+	f := &Feed{SessionsDir: sessions, RegistryDir: registry, ProcRoot: proc}
+	f.Refresh()
+	snap, err := f.Snapshot()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(snap.Sessions) != 2 {
+		t.Fatalf("want 2 sessions, got %+v", snap.Sessions)
+	}
+	a, b := snap.Sessions[0], snap.Sessions[1]
+	if a.ID != "sa" || a.Status != session.Busy || a.ContainerID != ca {
+		t.Errorf("session a: %+v", a)
+	}
+	if b.ID != "sb" || b.Status != session.Waiting || b.WaitingFor != "input needed" || b.ContainerID != cb {
+		t.Errorf("session b: %+v", b)
+	}
+}
+
+// With the registry, the shared sessions directory may not exist at all.
+func TestServeRegistryWithoutSessionsDir(t *testing.T) {
+	registry, proc := t.TempDir(), t.TempDir()
+	c := strings.Repeat("c", 64)
+	must(t, os.Symlink("900", filepath.Join(proc, "self")))
+	writeProc(t, proc, 1, "1", "1")
+	writeClaude(t, proc, 4242, "777", "4242\t42", "sc")
+	inContainer(t, proc, 4242, c)
+	writeRegistry(t, registry, c, `{"pid":42,"procStart":"777","sessionId":"sc","status":"idle"}`)
+
+	f := &Feed{SessionsDir: filepath.Join(t.TempDir(), "none"), RegistryDir: registry, ProcRoot: proc}
+	f.Refresh()
+	snap, err := f.Snapshot()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(snap.Sessions) != 1 || snap.Sessions[0].ID != "sc" || snap.Sessions[0].Status != session.Idle {
+		t.Fatalf("sessions: %+v", snap.Sessions)
+	}
+}
+
+// Build and Shared match a registry directory to a container by the exact
+// first 12 characters of its ID, not by prefix: a directory "a" must not
+// claim a container whose ID starts with "a". ReadRegistry already rejects
+// such a name; this pins the matching on its own.
+func TestRegistryMatchesExactID(t *testing.T) {
+	ca := strings.Repeat("a", 64)
+	key := procfs.Key{StartTime: "777", NSPID: 42}
+	tab := procfs.Table{HostView: true, Procs: map[procfs.Key]string{key: ca},
+		Claude: []procfs.Proc{{Key: key, HostPID: 4242, Container: ca}}}
+	real := session.File{PID: 42, ProcStart: "777", SessionID: "real", Status: session.Busy, Container: ca[:12]}
+	planted := session.File{PID: 42, ProcStart: "777", SessionID: "planted", Status: session.Idle, Container: "a"}
+
+	snap := Build([]session.File{planted, real}, tab, nil, now)
+	if len(snap.Sessions) != 1 || snap.Sessions[0].ID != "real" {
+		t.Fatalf("Build: want only the real session, got %+v", snap.Sessions)
+	}
+
+	// "a" first, as directory order would put it.
+	shared, unfiled := Shared([]session.File{real}, tab, []string{"a", ca[:12]})
+	if len(shared) != 0 || len(unfiled) != 0 {
+		t.Fatalf("Shared: the process belongs to the real file; shared %+v, unfiled %+v", shared, unfiled)
+	}
+}

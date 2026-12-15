@@ -1,5 +1,7 @@
 // Package session reads the state files Claude Code keeps per running session
-// (/root/.claude/sessions/<pid>.json) and defines the snapshot the feed serves.
+// (/root/.claude/sessions/<pid>.json, or the copies claude-docker publishes in
+// /root/.claude/sessions.d/<container>/) and defines the snapshot the feed
+// serves.
 //
 // The file format is internal to Claude Code and undocumented, so parsing is
 // tolerant: unknown fields are ignored and missing ones stay empty.
@@ -7,11 +9,16 @@ package session
 
 import (
 	"encoding/json"
+	"errors"
+	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 
 	"cc-cockpit/internal/transcript"
@@ -54,6 +61,10 @@ type File struct {
 	// Spare marks a process Claude Code keeps ready for the next background
 	// job: it runs no session yet.
 	Spare bool
+	// Container is the registry directory the file came from: the container's
+	// hostname, which claude-docker leaves at the first 12 characters of its
+	// ID. "" for a file in the shared sessions directory.
+	Container string
 }
 
 // Worker tells a background job or a spare process: Claude Code's own
@@ -137,7 +148,8 @@ func Parse(path string, data []byte, modTime time.Time) (File, error) {
 	return f, nil
 }
 
-// ReadDir reads every *.json state file in dir. Files that cannot be read or
+// ReadDir reads every *.json state file in dir; dot files, such as the
+// registry's .heartbeat.json, are none. Files that cannot be read or
 // parsed are skipped: a file being rewritten by Claude must not stop the feed.
 // A directory it cannot list is an error, not an empty list. It only opens
 // files for reading.
@@ -148,20 +160,16 @@ func ReadDir(dir string) ([]File, error) {
 	}
 	var paths []string
 	for _, e := range entries {
-		if !e.IsDir() && strings.HasSuffix(e.Name(), ".json") {
+		if !e.IsDir() && strings.HasSuffix(e.Name(), ".json") && !strings.HasPrefix(e.Name(), ".") {
 			paths = append(paths, filepath.Join(dir, e.Name()))
 		}
 	}
 	sort.Strings(paths)
 	var files []File
 	for _, p := range paths {
-		data, err := os.ReadFile(p)
+		data, mod, err := readRegular(p)
 		if err != nil {
 			continue
-		}
-		var mod time.Time
-		if st, err := os.Stat(p); err == nil {
-			mod = st.ModTime()
 		}
 		f, err := Parse(p, data, mod)
 		if err != nil {
@@ -170,6 +178,122 @@ func ReadDir(dir string) ([]File, error) {
 		files = append(files, f)
 	}
 	return files, nil
+}
+
+// maxStateFile bounds what is read of one state file; Claude Code's are well
+// under a kilobyte.
+const maxStateFile = 1 << 20
+
+// readRegular reads a regular file, at most maxStateFile bytes, and its
+// modification time. Anything else is an error without blocking: every
+// session can write the shared volume, and a FIFO planted as a state file or
+// heartbeat would otherwise stop the feed for good. The open does not block
+// on a FIFO (O_NONBLOCK), and the type is checked on the open file, so a
+// file swapped in after the directory was listed is caught too.
+func readRegular(path string) ([]byte, time.Time, error) {
+	h, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NONBLOCK, 0)
+	if err != nil {
+		return nil, time.Time{}, err
+	}
+	defer h.Close()
+	st, err := h.Stat()
+	if err != nil {
+		return nil, time.Time{}, err
+	}
+	if !st.Mode().IsRegular() {
+		return nil, time.Time{}, errors.New(path + ": not a regular file")
+	}
+	data, err := io.ReadAll(io.LimitReader(h, maxStateFile))
+	return data, st.ModTime(), err
+}
+
+// RegistryStale is the heartbeat age after which claude-docker's session
+// registry counts a container as gone (claude-docker docs/usage.md,
+// "Concurrent sessions").
+const RegistryStale = 10 * time.Second
+
+// ReadRegistry reads claude-docker's session registry: one directory per
+// container, <dir>/<container>/*.json, each a copy of a live state file, next
+// to a .heartbeat.json {"v":1,"container":..,"ts":<unix seconds>} that the
+// container rewrites every few seconds. A directory whose heartbeat is
+// missing, unreadable, older than RegistryStale or not usable (see
+// freshHeartbeat) is skipped, and so is one whose name is not a container's
+// hostname as the engine sets it (RegistryName): any session can create a
+// directory there. live are the
+// containers whose directory counts, also those without a state file yet. A
+// registry that does not exist (claude-docker without one) is no error.
+func ReadRegistry(dir string, now time.Time) (files []File, live []string, err error) {
+	entries, err := os.ReadDir(dir)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil, nil
+	}
+	if err != nil {
+		return nil, nil, err
+	}
+	for _, e := range entries {
+		if !e.IsDir() || !registryName.MatchString(e.Name()) {
+			continue
+		}
+		sub := filepath.Join(dir, e.Name())
+		if !freshHeartbeat(filepath.Join(sub, ".heartbeat.json"), now) {
+			continue
+		}
+		live = append(live, e.Name())
+		got, err := ReadDir(sub)
+		if err != nil {
+			continue
+		}
+		for _, f := range got {
+			f.Container = e.Name()
+			files = append(files, f)
+		}
+	}
+	return files, live, nil
+}
+
+// registryName is a registry directory name the feed accepts: the hostname
+// docker and podman give a container by default, the first 12 hex characters
+// of its ID. A container started with another hostname is not read.
+var registryName = regexp.MustCompile(`^[0-9a-f]{12}$`)
+
+// RegistryName is the registry directory name of the container with this
+// full ID, "" when the ID is too short to have one.
+func RegistryName(containerID string) string {
+	if len(containerID) < 12 {
+		return ""
+	}
+	return containerID[:12]
+}
+
+// registryClockSkew is how far a heartbeat may lie in the future, as
+// claude-docker allows (REGISTRY_CLOCK_SKEW in session-registry.sh).
+const registryClockSkew = 5 * time.Second
+
+// heartbeatTS is a plain integer of at most 10 digits, as claude-docker
+// writes it.
+var heartbeatTS = regexp.MustCompile(`^[0-9]{1,10}$`)
+
+// freshHeartbeat tells whether a container's heartbeat is recent. Any session
+// can write a heartbeat, so, as claude-docker's docs ask of readers, one whose
+// ts is not a plain integer or lies in the future (beyond a little clock
+// skew) counts as none: a forged future ts would otherwise never age.
+func freshHeartbeat(path string, now time.Time) bool {
+	data, _, err := readRegular(path)
+	if err != nil {
+		return false
+	}
+	var hb struct {
+		TS json.RawMessage `json:"ts"`
+	}
+	if json.Unmarshal(data, &hb) != nil || !heartbeatTS.Match(hb.TS) {
+		return false
+	}
+	n, err := strconv.ParseInt(string(hb.TS), 10, 64)
+	if err != nil {
+		return false
+	}
+	ts := time.Unix(n, 0)
+	return !ts.After(now.Add(registryClockSkew)) && now.Sub(ts) <= RegistryStale
 }
 
 // Session is one session as the feed serves it.
