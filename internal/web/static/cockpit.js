@@ -685,10 +685,46 @@
     for (var k = 0; k < all.length; k++) if (all[k].id === this.selected) i = k;
     i = i < 0 ? (d > 0 ? 0 : all.length - 1) : Math.max(0, Math.min(all.length - 1, i + d));
     this.selected = all[i].id;
-    this.markSelected(true);
+    this.markSelected(false);
+    if (this.rows[this.selected]) this.reveal(this.rows[this.selected], d);
     // Keep DOM focus with the selection, or a re-render would focus the old row again.
     var a = document.activeElement;
-    if (a && this.root.contains(a) && a.closest(".cc-row") && this.rows[this.selected]) this.rows[this.selected].focus();
+    if (a && this.root.contains(a) && a.closest(".cc-row") && this.rows[this.selected]) this.rows[this.selected].focus({ preventScroll: true });
+  };
+
+  // topInset is how much of the top of the viewport a fixed or sticky host header covers.
+  function topInset() {
+    var e = document.elementFromPoint ? document.elementFromPoint(window.innerWidth / 2, 1) : null;
+    var inset = 0;
+    for (; e && e !== document.body && e !== document.documentElement; e = e.parentElement) {
+      var pos = getComputedStyle(e).position;
+      if (pos === "fixed" || pos === "sticky") {
+        var r = e.getBoundingClientRect();
+        if (r.top <= 1 && r.bottom < window.innerHeight / 2) inset = Math.max(inset, r.bottom);
+      }
+    }
+    return inset;
+  }
+
+  // reveal scrolls the window so a row reached by the keyboard shows, together with what lies
+  // between it and the row it came from: moving up shows the unit header and tasks above it,
+  // and the first row brings back the top of the page; moving down shows the tasks below it.
+  // When that does not fit, only the row itself is brought into view. A host header is kept clear.
+  P.reveal = function (row, d) {
+    var rows = Array.prototype.slice.call(this.root.querySelectorAll(".cc-row"));
+    var i = rows.indexOf(row);
+    var r = row.getBoundingClientRect(), vh = window.innerHeight, inset = topInset();
+    var top = r.top, bottom = r.bottom;
+    // The last row reveals the rest of the cockpit below it (the Parked toggle).
+    if (i < 0) { /* not in this render: only the row */ }
+    else if (d < 0) top = i > 0 ? rows[i - 1].getBoundingClientRect().bottom : -window.scrollY;
+    else if (d > 0) bottom = i < rows.length - 1 ? rows[i + 1].getBoundingClientRect().top : this.root.getBoundingClientRect().bottom;
+    if (bottom - top > vh - inset) { top = r.top; bottom = r.bottom; }
+    var dy = top < inset ? top - inset : bottom > vh ? bottom - vh : 0;
+    if (dy) window.scrollBy(0, dy);
+    // A host that scrolls an inner box instead of the window: fall back to the browser's own scroll.
+    r = row.getBoundingClientRect();
+    if ((r.top < inset || r.bottom > vh) && row.scrollIntoView) row.scrollIntoView({ block: "nearest" });
   };
 
   P.markSelected = function (scroll) {
