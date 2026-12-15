@@ -736,3 +736,27 @@ func TestServeRegistryWithoutSessionsDir(t *testing.T) {
 		t.Fatalf("sessions: %+v", snap.Sessions)
 	}
 }
+
+// Build and Shared match a registry directory to a container by the exact
+// first 12 characters of its ID, not by prefix: a directory "a" must not
+// claim a container whose ID starts with "a". ReadRegistry already rejects
+// such a name; this pins the matching on its own.
+func TestRegistryMatchesExactID(t *testing.T) {
+	ca := strings.Repeat("a", 64)
+	key := procfs.Key{StartTime: "777", NSPID: 42}
+	tab := procfs.Table{HostView: true, Procs: map[procfs.Key]string{key: ca},
+		Claude: []procfs.Proc{{Key: key, HostPID: 4242, Container: ca}}}
+	real := session.File{PID: 42, ProcStart: "777", SessionID: "real", Status: session.Busy, Container: ca[:12]}
+	planted := session.File{PID: 42, ProcStart: "777", SessionID: "planted", Status: session.Idle, Container: "a"}
+
+	snap := Build([]session.File{planted, real}, tab, nil, now)
+	if len(snap.Sessions) != 1 || snap.Sessions[0].ID != "real" {
+		t.Fatalf("Build: want only the real session, got %+v", snap.Sessions)
+	}
+
+	// "a" first, as directory order would put it.
+	shared, unfiled := Shared([]session.File{real}, tab, []string{"a", ca[:12]})
+	if len(shared) != 0 || len(unfiled) != 0 {
+		t.Fatalf("Shared: the process belongs to the real file; shared %+v, unfiled %+v", shared, unfiled)
+	}
+}
