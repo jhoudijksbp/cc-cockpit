@@ -255,7 +255,7 @@ func TestSaveEnvConfirmsNewAndChangedLines(t *testing.T) {
 	e, _, c := webEnv(t, presetsText)
 	// New line: asked, with the exact line.
 	w := e.post("/env/save", `{"target":"*","assignment":"A=$(tool x)"}`)
-	if w.Code != 200 || e.body(t, w)["ok"] != true || !reflect.DeepEqual(c.asked, []string{"env * A=$(tool x)"}) {
+	if w.Code != 200 || e.body(t, w)["ok"] != true || !reflect.DeepEqual(c.asked, []string{EnvQuestion + "env * A=$(tool x)"}) {
 		t.Fatalf("add: %d %s %v", w.Code, w.Body, c.asked)
 	}
 	if !strings.Contains(e.file(t), "env * A=$(tool x)\n") {
@@ -269,7 +269,7 @@ func TestSaveEnvConfirmsNewAndChangedLines(t *testing.T) {
 	}
 	// Changed value: asked.
 	w = e.post("/env/save", `{"line":3,"raw":"env * GH_TOKEN=$(tool personal)","target":"*","assignment":"GH_TOKEN=$(tool other)"}`)
-	if w.Code != 200 || !reflect.DeepEqual(c.asked, []string{"env * GH_TOKEN=$(tool other)"}) || !strings.Contains(e.file(t), "env * GH_TOKEN=$(tool other)\n") {
+	if w.Code != 200 || !reflect.DeepEqual(c.asked, []string{EnvQuestion + "env * GH_TOKEN=$(tool other)"}) || !strings.Contains(e.file(t), "env * GH_TOKEN=$(tool other)\n") {
 		t.Errorf("changed: %d %v\n%s", w.Code, c.asked, e.file(t))
 	}
 	// Changed target only: asked too.
@@ -386,28 +386,35 @@ func TestNewSessionFromSuggestion(t *testing.T) {
 }
 
 func TestNewSessionRefusals(t *testing.T) {
-	e, f, _ := webEnv(t, presetsText)
+	e, f, c := webEnv(t, presetsText)
 	for name, body := range map[string]string{
-		"neither":           `{}`,
-		"both":              `{"preset":{"line":2,"raw":"x"},"suggestion":{"folder":"/x"}}`,
-		"covered by preset": `{"suggestion":{"folder":"~/Projects/billing-api","options":["--gh"]}}`,
-		"not running":       `{"suggestion":{"folder":"/etc","options":[]}}`,
-		"other options":     `{"suggestion":{"folder":"~/Projects/web-shop","options":["--yolo","--gh"]}}`,
-		"command in folder": `{"suggestion":{"folder":"/x; reboot","options":[]}}`,
-		"empty folder":      `{"suggestion":{"folder":"","options":[]}}`,
-		"empty option":      `{"suggestion":{"folder":"~/Projects/web-shop","options":[""]}}`,
-		"preset no raw":     `{"preset":{"line":2}}`,
+		"neither":       `{}`,
+		"both":          `{"preset":{"line":2,"raw":"x"},"suggestion":{"folder":"/x"}}`,
+		"empty folder":  `{"suggestion":{"folder":"","options":[]}}`,
+		"empty option":  `{"suggestion":{"folder":"~/Projects/web-shop","options":[""]}}`,
+		"preset no raw": `{"preset":{"line":2}}`,
 	} {
 		if w := e.post("/sessions/new", body); w.Code != 400 {
 			t.Errorf("%s: %d %s", name, w.Code, w.Body)
 		}
 	}
-	w := e.post("/sessions/new", `{"suggestion":{"folder":"/etc","options":[]}}`)
-	if !strings.Contains(w.Body.String(), "no longer running; refresh") {
-		t.Errorf("reason: %s", w.Body)
+	// A launch that is no preset or running session's is checked like a folder
+	// of a resume: these never reach the Mac.
+	for name, c := range map[string]struct{ body, want string }{
+		"outside home":      {`{"suggestion":{"folder":"/etc","options":[]}}`, "must be inside"},
+		"missing folder":    {`{"suggestion":{"folder":"~/Projects/web-shop","options":["--yolo","--gh"]}}`, "does not exist"},
+		"command in folder": {`{"suggestion":{"folder":"/x; reboot","options":[]}}`, "does not exist"},
+	} {
+		w := e.post("/sessions/new", c.body)
+		if m := e.body(t, w); m["ok"] != false || !strings.Contains(m["reason"].(string), c.want) {
+			t.Errorf("%s: %d %s", name, w.Code, w.Body)
+		}
+	}
+	if len(c.asked) != 0 {
+		t.Errorf("asked %v", c.asked)
 	}
 	// A preset that is not what the page saw: 409 and fresh presets.
-	w = e.post("/sessions/new", `{"preset":{"line":2,"raw":"billing  /elsewhere"}}`)
+	w := e.post("/sessions/new", `{"preset":{"line":2,"raw":"billing  /elsewhere"}}`)
 	if w.Code != 409 || e.body(t, w)["presets"] == nil {
 		t.Errorf("stale: %d %s", w.Code, w.Body)
 	}

@@ -768,13 +768,17 @@ func (s *Server) claim(p pendingName, sid string) error {
 // --- presets of a unit
 
 // UnitPresets is what the New session dialog shows for a unit: the unit's own
-// presets first, in its order, then the others, and the unit's old `launch`
-// key as a suggestion.
+// presets first, in its order, then the others, and the unit's `launch` (the
+// last start from the page, or an old hand-written key) as a suggestion. A
+// preset that starts exactly that launch goes first among the unit's presets
+// instead, so the dialog selects it. Repos are the unit's repos (of an auto
+// group: its repo), for a default when the unit has neither.
 type UnitPresets struct {
 	Key     string          `json:"key"`
 	Presets []PresetView    `json:"presets"`
 	Other   []PresetView    `json:"other"`
 	Launch  *SuggestionView `json:"launch"`
+	Repos   []string        `json:"repos"`
 }
 
 func (s *Server) presetView(p presets.Preset) PresetView {
@@ -800,46 +804,89 @@ func (s *Server) unitOf(key string) *units.Unit {
 }
 
 func (s *Server) unitPresets(key string, all []presets.Preset) *UnitPresets {
-	up := &UnitPresets{Key: key, Presets: []PresetView{}, Other: []PresetView{}}
+	up := &UnitPresets{Key: key, Presets: []PresetView{}, Other: []PresetView{}, Repos: []string{}}
 	u := s.unitOf(key)
 	used := map[int]bool{}
+	var mine []int
 	if u != nil {
+		up.Repos = append(up.Repos, u.Repos...)
 		for _, name := range u.Presets {
 			for i, p := range all {
 				if !used[i] && (p.Name == name || p.Label() == name) {
 					used[i] = true
-					up.Presets = append(up.Presets, s.presetView(p))
+					mine = append(mine, i)
 				}
 			}
 		}
+	} else if strings.HasPrefix(key, units.AutoPrefix) {
+		up.Repos = append(up.Repos, strings.TrimPrefix(key, units.AutoPrefix))
+	}
+	if u != nil && u.Launch != nil {
+		folder, options := splitLaunch(u.Launch)
+		covering := -1
+		for i, p := range all {
+			if covering < 0 && s.sameLaunch(p.Folder, p.Options, folder, options) {
+				covering = i
+			}
+		}
+		if covering < 0 {
+			opts := s.tildes(options)
+			up.Launch = &SuggestionView{Label: label(folder, opts), Folder: s.tilde(folder), Options: opts, Sessions: 0}
+		} else {
+			// The preset of the launch goes first, also when the unit lists it further down.
+			rest := []int{covering}
+			for _, i := range mine {
+				if i != covering {
+					rest = append(rest, i)
+				}
+			}
+			mine = rest
+			used[covering] = true
+		}
+	}
+	for _, i := range mine {
+		up.Presets = append(up.Presets, s.presetView(all[i]))
 	}
 	for i, p := range all {
 		if !used[i] {
 			up.Other = append(up.Other, s.presetView(p))
 		}
 	}
-	if u != nil && u.Launch != nil {
-		folder, options := u.Launch.Folders[0], append(append([]string{}, u.Launch.Flags...), u.Launch.Folders[1:]...)
-		covered := false
-		for _, p := range all {
-			covered = covered || (filepath.Clean(s.expand(p.Folder)) == filepath.Clean(s.expand(folder)) && sameWords(s.expandAll(p.Options), s.expandAll(options)))
-		}
-		if !covered {
-			opts := s.tildes(options)
-			up.Launch = &SuggestionView{Label: label(folder, opts), Folder: s.tilde(folder), Options: opts, Sessions: 0}
-		}
-	}
 	return up
 }
 
-// unitLaunchIs says whether folder and options are the old `launch` of the unit.
+// splitLaunch is a unit's launch as a preset's folder and options.
+func splitLaunch(l *units.Launch) (string, []string) {
+	return l.Folders[0], append(append([]string{}, l.Flags...), l.Folders[1:]...)
+}
+
+// sameLaunch says whether two folder-and-options start the same session: the
+// same folders and the same flags, each in their order; where the flags sit
+// among the extra folders does not matter.
+func (s *Server) sameLaunch(folderA string, optsA []string, folderB string, optsB []string) bool {
+	split := func(opts []string) (flags, folders []string) {
+		for _, o := range opts {
+			if strings.HasPrefix(o, "-") {
+				flags = append(flags, o)
+			} else {
+				folders = append(folders, filepath.Clean(s.expand(o)))
+			}
+		}
+		return
+	}
+	fa, da := split(optsA)
+	fb, db := split(optsB)
+	return filepath.Clean(s.expand(folderA)) == filepath.Clean(s.expand(folderB)) && sameWords(fa, fb) && sameWords(da, db)
+}
+
+// unitLaunchIs says whether folder and options are the `launch` of the unit.
 func (s *Server) unitLaunchIs(key, folder string, options []string) bool {
 	u := s.unitOf(key)
 	if u == nil || u.Launch == nil {
 		return false
 	}
-	return filepath.Clean(s.expand(u.Launch.Folders[0])) == folder &&
-		sameWords(s.expandAll(append(append([]string{}, u.Launch.Flags...), u.Launch.Folders[1:]...)), options)
+	f, o := splitLaunch(u.Launch)
+	return s.sameLaunch(f, o, folder, options)
 }
 
 // unitFailed answers a refused unit write like the unit routes: 200 with the

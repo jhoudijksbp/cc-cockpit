@@ -45,7 +45,8 @@ type Unit struct {
 	// Presets are the names or labels of the presets this unit starts sessions
 	// from (frontmatter `presets`).
 	Presets []string
-	// Launch is the old `launch` key (folders and flags), read as a suggestion.
+	// Launch is the `launch` key (folders and flags): the last start from the
+	// page in this unit, or an old hand-written key. Read as a suggestion.
 	Launch *Launch
 }
 
