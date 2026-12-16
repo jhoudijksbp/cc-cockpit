@@ -357,7 +357,8 @@ func applyTurn(s *session.Session, st *transcript.Stats) {
 // busy while the transcript's last change of turn is newer. Claude Code leaves
 // a state file behind when its process stops writing it (seen 2026-12-08: busy
 // for a week after the turn had ended). A waiting or idle file always wins:
-// a permission prompt is not in the transcript, and an idle file is the
+// a permission prompt and an open question are not in the transcript (Claude
+// Code writes a question only once it is answered), and an idle file is the
 // process's own word that its turn is over.
 func preferNewerTranscript(s *session.Session) {
 	st := s.Stats
