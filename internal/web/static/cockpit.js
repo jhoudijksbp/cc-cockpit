@@ -1375,7 +1375,7 @@
       ul.appendChild(li);
     });
     if (!g.auto) {
-      // The same form as the ⋯ menu's "Add task…", at the end of the list where tasks are read.
+      // The same form as the ⋯ menu's "Add task…": it opens in this row, at the end of the list.
       var add = el("li", "cc-task cc-task-add");
       var ab = el("button", "cc-link cc-task-add-btn", "+ Add task");
       ab.type = "button";
@@ -1383,12 +1383,21 @@
       ab.title = "Add a task to " + g.name;
       ab.addEventListener("click", function (e) {
         e.stopPropagation();
-        self.openTaskForm(function () { return self.findBy("key", g.key); }, "addtask:" + g.key, g);
+        self.openTaskForm(self.addTaskRow(g.key), "addtask:" + g.key, g);
       });
       add.appendChild(ab);
       ul.appendChild(add);
     }
     return ul;
+  };
+
+  // addTaskRow returns a finder for the "+ Add task" row of a unit, where the add form opens.
+  P.addTaskRow = function (key) {
+    var self = this;
+    return function () {
+      var card = self.findBy("key", key);
+      return card ? card.querySelector(".cc-task-add") : null;
+    };
   };
 
   // setTasksOpen opens or closes a unit's task list and remembers it.
@@ -3523,32 +3532,42 @@
   };
 
   // Add a task to a unit: what, who (empty: me), waiting on and a deadline; or, with a task `t`,
-  // edit that task. The form closes on Add or Save; a refused add opens it again with what was
-  // typed (pre).
+  // edit that task. The form sits in the task list: hostFn finds the "+ Add task" row for an add,
+  // the task's own row for an edit, and the form takes that row's place. Each field has a label;
+  // Cancel (or Escape) closes it. The form closes on Add or Save; a refused add opens it again
+  // with what was typed (pre).
   P.openTaskForm = function (hostFn, ctl, g, t, pre) {
     var self = this;
     var host = hostFn();
     if (!host) return;
-    var form = el("form", "cc-inline cc-taskform");
-    function input(type, label, cls, maxLen) {
-      var i = el("input", "cc-input " + cls);
+    var form = el("form", "cc-taskform");
+    form.setAttribute("aria-label", t ? "Edit task" : "Add a task to " + g.name);
+    function input(type, label, cls, maxLen, hint) {
+      var f = el("label", "cc-tf-field " + cls);
+      f.appendChild(el("span", "cc-tf-label", label));
+      var i = el("input", "cc-input");
       i.type = type;
-      i.placeholder = label;
-      i.setAttribute("aria-label", label);
-      i.title = label;
+      if (hint) i.placeholder = hint;
       i.autocomplete = "off";
       i.spellcheck = false;
       if (maxLen) i.maxLength = maxLen;
-      form.appendChild(i);
+      f.appendChild(i);
+      form.appendChild(f);
       return i;
     }
     var text = input("text", "Task", "cc-tf-text", 300);
-    var owner = input("text", "Owner (empty: me)", "cc-tf-owner", 80);
-    var waiting = input("text", "Waiting on (optional)", "cc-tf-waiting", 80);
-    var due = input("date", "Deadline (optional)", "cc-tf-due");
+    var owner = input("text", "Owner", "cc-tf-owner", 80, "me");
+    var waiting = input("text", "Waiting on", "cc-tf-waiting", 80, "optional");
+    var due = input("date", "Deadline", "cc-tf-due");
+    var buttons = el("div", "cc-tf-buttons");
+    var cancel = el("button", "cc-btn", "Cancel");
+    cancel.type = "button";
+    cancel.addEventListener("click", function (e) { e.stopPropagation(); self.closeLock(true); });
     var save = el("button", "cc-btn cc-btn-primary", t ? "Save" : "Add");
     save.type = "submit";
-    form.appendChild(save);
+    buttons.appendChild(cancel);
+    buttons.appendChild(save);
+    form.appendChild(buttons);
     var fill = t || pre;
     if (fill) {
       text.value = fill.text;
@@ -3584,7 +3603,7 @@
       if (self.activeEl === form) self.closeLock(false, true);
     });
     this.installLock("input", host, ctl, form);
-    this.placeUnder(form, ctl);
+    form.scrollIntoView({ block: "nearest" });
     text.focus({ preventScroll: true });
   };
 
@@ -3826,18 +3845,19 @@
   P.cardMenu = function (host, ctl, g) {
     var self = this;
     var card = function () { return self.findBy("key", g.key) || (host.isConnected ? host : null); };
+    var addRow = this.addTaskRow(g.key);
     var entries = [{ label: "Rename…", fn: function () {
       self.openInline(card, ctl, "Name", g.name, function (name) { self.act("/units/rename", { key: g.key, name: name }); });
     } }, { label: "Links…", fn: function () { self.openDialog("links", { unit: g }); } }];
     if (!g.auto) {
       entries.splice(1, 0, { label: "Add task…", fn: function () {
-        // The list opens with the form: render it now, then attach the form to the new card.
+        // The list opens with the form: render it now, then open the form in its "+ Add task" row.
         if (!self.openTasks[g.key]) {
           self.setTasksOpen(g.key, true);
           self.closeLock(false, true);
           self.render();
         }
-        self.openTaskForm(card, ctl, g);
+        self.openTaskForm(addRow, ctl, g);
       } });
     }
     entries.splice(1, 0, { label: "New session…", fn: function () { self.openDialog("new", { unit: g }); } });
