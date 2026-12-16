@@ -1069,21 +1069,92 @@ func TestLaunchIsExposedForEndedAndLiveSessions(t *testing.T) {
 	}
 }
 
-func TestResumeKeepsTheFirstFolder(t *testing.T) {
+func TestAResumedSessionShowsTheLaunchOfItsNewProcess(t *testing.T) {
+	u := unitEnv(t)
+	shopWeb, shared := filepath.Join(u.home, "Projects/shop-web"), filepath.Join(u.home, "Projects/shared")
+	a := &history.Launch{Folders: []string{shopWeb, shared}, Flags: []string{"--glab"}}
+	b := &history.Launch{Folders: []string{shared}, Flags: []string{"--yolo"}}
+	launch := a
+	u.srv.cfg.LaunchOf = func(session.Session) *history.Launch { return launch }
+	first := sess("11111111-aaaa", "/workspaces/shop-web", session.Idle, time.Minute)
+	first.PID, first.ProcStart = 42, "1000"
+	u.snap.Sessions = []session.Session{first}
+	u.srv.Observe()
+	// It ends, and is resumed (same ID) in a new container and process, started another way.
+	u.snap.Sessions = nil
+	*u.clock = u.clock.Add(5 * time.Minute)
+	u.srv.Observe()
+	launch = b
+	second := first
+	second.ContainerID, second.ProcStart = "c-other", "2000"
+	u.snap.Sessions = []session.Session{second}
+	*u.clock = u.clock.Add(time.Minute)
+	u.srv.Observe()
+	var got *LaunchView
+	for _, g := range u.unitsState(t).Groups {
+		for _, x := range g.Sessions {
+			if x.ID == "11111111-aaaa" {
+				got = x.Launch
+			}
+		}
+	}
+	if got == nil || strings.Join(got.Folders, " ") != "~/Projects/shared" || strings.Join(got.Flags, " ") != "--yolo" {
+		t.Fatalf("live launch (the Restart dialog's): %+v", got)
+	}
+	if e, _ := u.srv.cfg.History.Get("11111111-aaaa"); e.Launch == nil || strings.Join(e.Launch.Folders, " ") != shared {
+		t.Errorf("history launch: %+v", e.Launch)
+	}
+	// The same process is not looked up again.
+	launch = a
+	*u.clock = u.clock.Add(time.Minute)
+	u.srv.Observe()
+	if l := u.srv.knownLaunch("11111111-aaaa"); l != b {
+		t.Errorf("launch of the same process changed: %+v", l)
+	}
+}
+
+func TestAConfirmedEndIsResumableAtOnce(t *testing.T) {
 	u := unitEnv(t)
 	shopWeb := filepath.Join(u.home, "Projects/shop-web")
+	u.srv.cfg.LaunchOf = func(session.Session) *history.Launch {
+		return &history.Launch{Folders: []string{shopWeb}, Flags: []string{}}
+	}
+	u.snap.Sessions = []session.Session{
+		sess("11111111-aaaa", "/workspaces/shop-web", session.Idle, time.Minute),
+		sess("22222222-bbbb", "/workspaces/shop-web", session.Idle, time.Minute),
+	}
+	u.srv.Observe()
+	// Both closed 10 s ago; the feed confirmed only a's end.
+	u.snap.Sessions = nil
+	u.snap.Ended = []session.Ended{{ID: "11111111-aaaa", At: *u.clock}}
+	*u.clock = u.clock.Add(10 * time.Second)
+	r := recentOf(t, u.unitsState(t), "shop")
+	if len(r) != 1 || r[0].ID != "11111111-aaaa" || !r[0].Confirmed || !r[0].Resumable {
+		t.Fatalf("recent: %+v", r)
+	}
+	if m := u.body(t, u.post("/sessions/resume", `{"id":"22222222-bbbb"}`)); m["ok"] != false || !strings.Contains(m["reason"].(string), "moments ago") {
+		t.Fatalf("an unconfirmed end waits: %v", m)
+	}
+	if m := u.body(t, u.post("/sessions/resume", `{"id":"11111111-aaaa"}`)); m["ok"] != true {
+		t.Fatalf("a confirmed end resumes at once: %v", m)
+	}
+	if m := u.body(t, u.post("/sessions/resume", `{"id":"11111111-aaaa"}`)); m["ok"] != false || !strings.Contains(m["reason"].(string), "already being resumed") {
+		t.Fatalf("the guard still applies: %v", m)
+	}
+}
+
+func TestResumeChangesTheFirstFolder(t *testing.T) {
+	u := unitEnv(t)
+	shopWeb, shared := filepath.Join(u.home, "Projects/shop-web"), filepath.Join(u.home, "Projects/shared")
 	u.ended(t, "11111111-aaaa", &history.Launch{Folders: []string{shopWeb}, Flags: []string{"--gh"}})
-	m := u.body(t, u.post("/sessions/resume", `{"id":"11111111-aaaa","folders":["~/Projects/shared","~/Projects/shop-web"],"flags":["--gh"]}`))
-	if m["ok"] != false || !strings.Contains(m["reason"].(string), "first folder") || !strings.Contains(m["reason"].(string), "~/Projects/shop-web") {
-		t.Fatalf("a different first folder must be refused: %v", m)
-	}
-	if n := len(u.mac.ranWith("tmux new-window")); n != 0 {
-		t.Errorf("windows opened: %d", n)
-	}
-	// Same first folder (absolute or with ~), other extras and flags: fine.
-	m = u.body(t, u.post("/sessions/resume", `{"id":"11111111-aaaa","folders":["`+shopWeb+`/","~/Projects/shared"],"flags":["--yolo"]}`))
+	// Claude Code finds the conversation by its ID from any folder: another first folder is fine.
+	m := u.body(t, u.post("/sessions/resume", `{"id":"11111111-aaaa","folders":["~/Projects/shared","~/Projects/shop-web"],"flags":["--yolo"]}`))
 	if m["ok"] != true {
 		t.Fatalf("%v", m)
+	}
+	w := u.mac.ranWith("tmux new-window")
+	if len(w) != 1 || !strings.HasSuffix(w[0], " -c "+shared) || !strings.Contains(w[0], "--yolo ~/Projects/shop-web") {
+		t.Fatalf("windows: %q", w)
 	}
 }
 

@@ -184,8 +184,8 @@
   function Cockpit(root) {
     this.root = root;
     this.base = (root.getAttribute("data-helper") || "").replace(/\/+$/, "");
-    // The server counts a session as ended 90 s after it left the feed (history.EndedAfter); the
-    // attributes let a test use short times.
+    // The server counts a session as ended 90 s after it left the feed (history.EndedAfter), or at
+    // once when the feed confirmed its end (recent[].confirmed); the attributes let a test use short times.
     var ms = function (name, dflt) { var v = parseInt(root.getAttribute(name), 10); return v >= 0 ? v : dflt; };
     this.endedAfter = ms("data-ended-after-ms", 90000);
     this.resumeMargin = ms("data-resume-margin-ms", 5000);
@@ -2200,7 +2200,6 @@
     if (d.resume) {
       var l = d.resume.launch;
       d.folders = l && l.folders ? l.folders.slice() : [];
-      d.resume.locked = d.folders.length > 0; // the first folder is where the conversation lives
       this.setFlags(l && l.flags ? l.flags : []);
       return;
     }
@@ -2487,9 +2486,10 @@
       path = "/sessions/resume";
       body = { id: d.resume.id, folders: folders, flags: this.curFlags() };
       // Still running, or ended only moments ago: wait for the server's guard instead of failing.
+      // An end the feed confirmed needs no wait.
       var ended = Date.parse(d.resume.endedAt || ""), now = Date.now();
       var live = this.isLive(d.resume.id);
-      if (live || (!isNaN(ended) && now < ended + this.endedAfter + this.resumeMargin)) {
+      if (live || (!d.resume.confirmed && !isNaN(ended) && now < ended + this.endedAfter + this.resumeMargin)) {
         this.arm({ id: d.resume.id, title: d.resume.title || "the session", body: body, phase: live ? "wait" : "count",
           until: live ? 0 : ended + this.endedAfter + this.resumeMargin, tries: 0 });
         if (live) {
@@ -2944,11 +2944,6 @@
         row.classList.add("is-missing");
         fcode.title = f + " is " + why + ": starting will fail";
         row.appendChild(el("span", "cc-folder-flag", why));
-      }
-      if (resume && resume.locked && i === 0) {
-        row.appendChild(el("span", "cc-dim cc-folder-lock", "where the conversation lives"));
-        fw.appendChild(row);
-        return;
       }
       // A click on an added folder takes it back into the field to edit.
       fcode.classList.add("is-editable");
@@ -3684,7 +3679,7 @@
   P.resumeEntry = function (r, label) {
     var self = this;
     return { label: label || endedLabel(r), fn: function () {
-      self.openDialog("new", { resume: { id: r.id, title: r.title || "session", launch: r.launch || null, endedAt: r.endedAt || "" } });
+      self.openDialog("new", { resume: { id: r.id, title: r.title || "session", launch: r.launch || null, endedAt: r.endedAt || "", confirmed: !!r.confirmed } });
     } };
   };
 

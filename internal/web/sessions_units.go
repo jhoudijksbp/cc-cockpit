@@ -47,8 +47,8 @@ type unitExt struct {
 	store   *units.Store
 
 	launchMu sync.Mutex
-	launch   map[string]*history.Launch // session ID -> launcher found
-	tried    map[string]time.Time
+	launch   map[string]procLaunch // session ID -> launcher found for its current process
+	tried    map[string]time.Time  // procKey -> last lookup
 
 	sync syncState
 }
@@ -209,6 +209,8 @@ type RecentSession struct {
 	EndedAt   string `json:"endedAt"`
 	Task      string `json:"task"`
 	Resumable bool   `json:"resumable"`
+	// Confirmed: the feed saw it end for certain, so it may be resumed at once.
+	Confirmed bool `json:"confirmed"`
 	// Launch is how it was started (folders with ~), for the Resume form; nil when unknown.
 	Launch *LaunchView `json:"launch"`
 }
@@ -263,7 +265,19 @@ func (s *Server) observe(res units.Result, views map[string]SessionView) {
 func (s *Server) knownLaunch(id string) *history.Launch {
 	s.ext.launchMu.Lock()
 	defer s.ext.launchMu.Unlock()
-	return s.ext.launch[id]
+	return s.ext.launch[id].launch
+}
+
+// procLaunch is the launcher found for one process of a session.
+type procLaunch struct {
+	proc   string // procKey
+	launch *history.Launch
+}
+
+// procKey names the process a session runs in: a resumed session keeps its
+// ID but runs in a new process (and container), with its own launch.
+func procKey(x session.Session) string {
+	return fmt.Sprintf("%s/%d/%s", x.ContainerID, x.PID, x.ProcStart)
 }
 
 // recent lists the ended sessions of a group, newest first.
@@ -288,16 +302,15 @@ func (s *Server) recent(g units.Group, u *units.Unit, live map[string]bool, reso
 			title = e.ID
 		}
 		l := resolve(e.Entry, u)
-		out = append(out, RecentSession{ID: e.ID, Title: title, EndedAt: e.Entry.LastSeen, Task: task, Resumable: l != nil, Launch: s.launchView(l)})
+		out = append(out, RecentSession{ID: e.ID, Title: title, EndedAt: e.Entry.LastSeen, Task: task, Resumable: l != nil, Confirmed: s.cfg.History.Confirmed(e.ID), Launch: s.launchView(l)})
 	}
 	return out
 }
 
 // resumeResolver returns how to resume an entry: the launcher it was seen
 // with, else a launch of its unit whose main folder is the session's repo
-// (the working directory decides where Claude finds the conversation): the
-// unit's old `launch` key, or one of its presets. The presets file is read
-// at most once.
+// (the best guess of how it ran): the unit's old `launch` key, or one of its
+// presets. The presets file is read at most once.
 func (s *Server) resumeResolver() func(history.Entry, *units.Unit) *history.Launch {
 	var f *presets.File
 	return func(e history.Entry, u *units.Unit) *history.Launch {
@@ -331,6 +344,15 @@ func (s *Server) resumeResolver() func(history.Entry, *units.Unit) *history.Laun
 	}
 }
 
+// endedIDs are the sessions whose end the feed confirmed.
+func endedIDs(snap session.Snapshot) []string {
+	ids := make([]string, 0, len(snap.Ended))
+	for _, e := range snap.Ended {
+		ids = append(ids, e.ID)
+	}
+	return ids
+}
+
 // launchOf is a folder and options (flags and extra folders) as a Launch.
 func launchOf(folder string, options []string) *history.Launch {
 	l := &history.Launch{Flags: []string{}, Folders: []string{folder}}
@@ -362,33 +384,43 @@ func (s *Server) Observe() {
 }
 
 // lookupLaunches finds how the launcher of each live session was started,
-// once per session (and again after launchRetry when it was not found), by the
-// terminal the session runs on.
+// once per process of the session (and again after launchRetry when it was
+// not found), by the terminal the session runs on. A resume keeps the session
+// ID, so a new process is looked up again and its launch replaces the one in
+// the history (through observe): the page shows what the session runs with
+// now, not what its first process ran with.
 func (s *Server) lookupLaunches(snap session.Snapshot) {
 	now := s.cfg.Now()
 	s.ext.launchMu.Lock()
 	if s.ext.launch == nil {
-		s.ext.launch, s.ext.tried = map[string]*history.Launch{}, map[string]time.Time{}
+		s.ext.launch, s.ext.tried = map[string]procLaunch{}, map[string]time.Time{}
 	}
-	liveIDs := map[string]bool{}
+	live := map[string]string{} // session ID -> procKey
+	liveProcs := map[string]bool{}
 	var need []session.Session
 	for _, x := range snap.Sessions {
-		liveIDs[x.ID] = true
-		if x.ID == "" || s.ext.launch[x.ID] != nil || (x.ContainerID == "" && s.cfg.LaunchOf == nil) {
+		if x.ID == "" {
 			continue
 		}
-		if e, ok := s.cfg.History.Get(x.ID); ok && e.Launch != nil {
+		key := procKey(x)
+		live[x.ID], liveProcs[key] = key, true
+		if s.ext.launch[x.ID].proc == key || (x.ContainerID == "" && s.cfg.LaunchOf == nil) {
 			continue
 		}
-		if t, ok := s.ext.tried[x.ID]; ok && now.Sub(t) < launchRetry {
+		if t, ok := s.ext.tried[key]; ok && now.Sub(t) < launchRetry {
 			continue
 		}
-		s.ext.tried[x.ID] = now
+		s.ext.tried[key] = now
 		need = append(need, x)
 	}
-	for id := range s.ext.tried {
-		if !liveIDs[id] {
-			delete(s.ext.tried, id)
+	for id, pl := range s.ext.launch {
+		if live[id] != pl.proc { // ended, or runs in another process now
+			delete(s.ext.launch, id)
+		}
+	}
+	for k := range s.ext.tried {
+		if !liveProcs[k] {
+			delete(s.ext.tried, k)
 		}
 	}
 	s.ext.launchMu.Unlock()
@@ -417,7 +449,7 @@ func (s *Server) lookupLaunches(snap session.Snapshot) {
 			continue
 		}
 		s.ext.launchMu.Lock()
-		s.ext.launch[x.ID] = l
+		s.ext.launch[x.ID] = procLaunch{proc: procKey(x), launch: l}
 		s.ext.launchMu.Unlock()
 	}
 }
@@ -686,6 +718,7 @@ func (s *Server) resume(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	s.cfg.History.Confirm(endedIDs(snap))
 	entry, why := s.cfg.History.StartResume(req.ID, req.Restart)
 	if why != "" {
 		no(why)
@@ -701,13 +734,8 @@ func (s *Server) resume(w http.ResponseWriter, r *http.Request) {
 	var l *history.Launch
 	known := s.resumeResolver()(entry, u)
 	if req.Folders != nil || req.Flags != nil {
-		// The first folder is the working directory, where Claude finds the conversation:
-		// it must stay as the session was launched; extra folders and flags may change.
-		if known != nil && len(known.Folders) > 0 && len(req.Folders) > 0 &&
-			filepath.Clean(s.expand(req.Folders[0])) != filepath.Clean(s.expand(known.Folders[0])) {
-			no("the first folder decides where Claude finds the conversation and must stay " + s.tilde(known.Folders[0]))
-			return
-		}
+		// Every folder may change, the first too: Claude Code finds a conversation
+		// by its ID in any project folder of the shared ~/.claude.
 		l = &history.Launch{Folders: req.Folders, Flags: orEmpty(req.Flags)}
 	} else {
 		l = known

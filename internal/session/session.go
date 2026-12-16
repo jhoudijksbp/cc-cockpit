@@ -311,6 +311,11 @@ type Session struct {
 	Tasks int `json:"tasks,omitempty"`
 	// Started is when the session's process started, zero when unknown.
 	Started time.Time `json:"-"`
+	// ProcStart is the start time of the session's process as /proc tells it
+	// (the state file's procStart); with ContainerID and PID it names one
+	// process, so a resumed session (same ID) in a new process can be told
+	// apart. "" when unknown.
+	ProcStart string `json:"procStart,omitempty"`
 	// Stats from the transcript; nil when there is none yet.
 	Stats *transcript.Stats `json:"stats,omitempty"`
 	// Copies is how many live processes run this session (set from 2 up):
@@ -370,6 +375,16 @@ type Snapshot struct {
 	GeneratedAt time.Time `json:"generatedAt"`
 	Liveness    string    `json:"liveness"`
 	Sessions    []Session `json:"sessions"`
+	// Ended are sessions whose end the feed saw for certain (feed.Ends): they
+	// may be resumed at once. A session that is just not listed may only be
+	// missing for a moment.
+	Ended []Ended `json:"ended,omitempty"`
+}
+
+// Ended is a session the feed saw end, and when.
+type Ended struct {
+	ID string    `json:"id"`
+	At time.Time `json:"at"`
 }
 
 // NeedsYou tells whether a state asks for the user: waiting (stopped
