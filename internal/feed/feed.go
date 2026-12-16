@@ -539,9 +539,12 @@ func (f *Feed) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 // Ref is the process of a session in a container that publishes to the
 // registry: the registry directory name, and the process's PID and procStart.
+// Left is when the session left the snapshot without a confirmed end (zero
+// while it is listed).
 type Ref struct {
 	Container, ProcStart string
 	PID                  int
+	Left                 time.Time
 }
 
 // Ends tells which of the sessions seen in the last snapshot (prev) ended
@@ -555,10 +558,15 @@ type Ref struct {
 //   - no Claude process with that PID runs in the container (after /clear the
 //     process runs on under another ID: not confirmed).
 //
+// These need not all happen in one refresh: Claude's process exits a few
+// seconds before the container's copy of its state file goes (the registry
+// directory goes stale). A session that left the list is checked again on
+// every refresh until its end is confirmed, for at most EndedKeep.
+//
 // A session that is just not listed (a feed that dropped it for a moment, a
 // container on an older image) is not confirmed; the cockpit then waits as
 // before. Sessions that run as copies are never confirmed.
-func Ends(prev map[string]Ref, snap session.Snapshot, files []session.File, tab procfs.Table, registry []string) (ended []string, next map[string]Ref) {
+func Ends(prev map[string]Ref, snap session.Snapshot, files []session.File, tab procfs.Table, registry []string, now time.Time) (ended []string, next map[string]Ref) {
 	publishes := map[string]bool{}
 	for _, c := range registry {
 		publishes[c] = true
@@ -591,8 +599,14 @@ func Ends(prev map[string]Ref, snap session.Snapshot, files []session.File, tab 
 				gone = false
 			}
 		}
-		if gone {
+		switch {
+		case gone:
 			ended = append(ended, id)
+		case r.Left.IsZero():
+			r.Left = now
+			next[id] = r
+		case now.Sub(r.Left) < EndedKeep:
+			next[id] = r
 		}
 	}
 	sort.Strings(ended)
@@ -609,7 +623,7 @@ func (f *Feed) noteEnds(snap *session.Snapshot, files []session.File, tab procfs
 	}
 	if ok {
 		var ended []string
-		ended, f.seen = Ends(f.seen, *snap, files, tab, registry)
+		ended, f.seen = Ends(f.seen, *snap, files, tab, registry, now)
 		for _, id := range ended {
 			f.ended[id] = now
 		}

@@ -842,3 +842,48 @@ func TestEndsKeepAndNeedAFullRead(t *testing.T) {
 		t.Fatalf("kept too long: %+v", snap.Ended)
 	}
 }
+
+// Claude exits a few seconds before its container's copy of the state file
+// goes (seen 2026-12-16: the registry directory stays, with a heartbeat that
+// stops). The session leaves the list first and is confirmed once the
+// directory is stale; it is not forgotten in between.
+func TestEndConfirmedWhenTheFileGoesAfterTheProcess(t *testing.T) {
+	sessions, registry, proc := t.TempDir(), t.TempDir(), t.TempDir()
+	ca := strings.Repeat("a", 64)
+	must(t, os.Symlink("900", filepath.Join(proc, "self")))
+	writeProc(t, proc, 1, "1", "1")
+	writeClaude(t, proc, 4242, "777", "4242\t42", "sa")
+	inContainer(t, proc, 4242, ca)
+	writeRegistry(t, registry, ca, `{"pid":42,"procStart":"777","sessionId":"sa","status":"idle"}`)
+	writeProc(t, proc, 5050, "5", "5050\t7") // another container's process: the feed keeps its host view
+	inContainer(t, proc, 5050, strings.Repeat("f", 64))
+	clock := time.Now()
+	f := &Feed{SessionsDir: sessions, RegistryDir: registry, ProcRoot: proc, Now: func() time.Time { return clock }}
+	ended := func() string {
+		t.Helper()
+		f.Refresh()
+		snap, _ := f.Snapshot()
+		var ids []string
+		for _, s := range snap.Sessions {
+			ids = append(ids, "live:"+s.ID)
+		}
+		for _, e := range snap.Ended {
+			ids = append(ids, "ended:"+e.ID)
+		}
+		return strings.Join(ids, " ")
+	}
+	if got := ended(); got != "live:sa" {
+		t.Fatalf("start: %q", got)
+	}
+	must(t, os.RemoveAll(filepath.Join(proc, "4242"))) // the process exits; the file is still published
+	for i := 0; i < 3; i++ {
+		clock = clock.Add(2 * time.Second)
+		if got := ended(); got != "" {
+			t.Fatalf("process gone, file still there (%d): %q", i, got)
+		}
+	}
+	clock = clock.Add(session.RegistryStale + time.Second) // the heartbeat stopped with the container
+	if got := ended(); got != "ended:sa" {
+		t.Fatalf("directory stale: %q, want ended:sa", got)
+	}
+}
