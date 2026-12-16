@@ -317,7 +317,7 @@ func (s *Server) find(w http.ResponseWriter, id string) (session.Snapshot, sessi
 	}
 	snap, err := s.cfg.Fetch()
 	if err != nil {
-		fail(w, http.StatusServiceUnavailable, "feed not reachable: "+err.Error())
+		fail(w, http.StatusServiceUnavailable, err.Error()) // the client says what failed
 		return snap, session.Session{}, false
 	}
 	for _, x := range snap.Sessions {
