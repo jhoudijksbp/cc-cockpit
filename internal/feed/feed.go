@@ -44,9 +44,15 @@ type Feed struct {
 	mu     sync.RWMutex
 	snap   session.Snapshot
 	err    error
-	reader transcript.Reader // used by Refresh only, from one goroutine
-	agents agents.Reader     // likewise
+	reader transcript.Reader    // used by Refresh only, from one goroutine
+	agents agents.Reader        // likewise
+	seen   map[string]Ref       // likewise: the sessions Ends may confirm next
+	ended  map[string]time.Time // likewise: confirmed ends, kept EndedKeep
 }
+
+// EndedKeep is how long a confirmed end stays in the snapshot: long enough
+// for the cockpit, which looks every 30 seconds, to see it.
+const EndedKeep = 10 * time.Minute
 
 // Build reads the state files and /proc once and returns a snapshot.
 func Build(files []session.File, tab procfs.Table, tabErr error, now time.Time) session.Snapshot {
@@ -66,7 +72,7 @@ func Build(files []session.File, tab procfs.Table, tabErr error, now time.Time) 
 			if !ok || f.ProcStart == "" || (f.Container != "" && session.RegistryName(id) != f.Container) {
 				continue // the session's process no longer runs
 			}
-			s.ContainerID = id
+			s.ContainerID, s.ProcStart = id, f.ProcStart
 			s.Liveness = session.Live
 		} else {
 			if !f.ModTime.IsZero() && now.Sub(f.ModTime) > staleAfter {
@@ -122,7 +128,7 @@ func (f *Feed) Refresh() {
 			case id == "":
 			case !has(snap.Sessions, id):
 				snap.Sessions = append(snap.Sessions, session.Session{
-					ID: id, PID: p.Key.NSPID, ContainerID: p.Container, Liveness: session.Live, Since: snap.GeneratedAt,
+					ID: id, PID: p.Key.NSPID, ProcStart: p.Key.StartTime, ContainerID: p.Container, Liveness: session.Live, Since: snap.GeneratedAt,
 				})
 				fromTranscript[id] = true
 			default:
@@ -163,6 +169,7 @@ func (f *Feed) Refresh() {
 	for i := range snap.Sessions {
 		inBackground(&snap.Sessions[i])
 	}
+	f.noteEnds(&snap, files, tab, registry, err == nil && tabErr == nil && tab.HostView, now())
 	f.mu.Lock()
 	f.snap, f.err = snap, err
 	f.mu.Unlock()
@@ -310,12 +317,12 @@ func (f *Feed) sharedSessions(snap session.Snapshot, g Group, fromTranscript map
 	}
 	for i, p := range g.Procs {
 		s := session.Session{
-			ID: ids[i], PID: p.Key.NSPID, ContainerID: p.Container, Liveness: session.Live, Since: snap.GeneratedAt,
+			ID: ids[i], PID: p.Key.NSPID, ProcStart: p.Key.StartTime, ContainerID: p.Container, Liveness: session.Live, Since: snap.GeneratedAt,
 		}
 		switch {
 		case s.ID == g.File.SessionID && fileSession != nil:
 			s = *fileSession
-			s.ContainerID = p.Container
+			s.ContainerID, s.ProcStart = p.Container, p.Key.StartTime
 			if p.Key != key {
 				s.Started = time.Time{} // the file's start is another process's
 			}
@@ -528,4 +535,98 @@ func (f *Feed) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(snap)
+}
+
+// Ref is the process of a session in a container that publishes to the
+// registry: the registry directory name, and the process's PID and procStart.
+type Ref struct {
+	Container, ProcStart string
+	PID                  int
+}
+
+// Ends tells which of the sessions seen in the last snapshot (prev) ended
+// for certain, and which of this snapshot's sessions it may confirm next
+// time. An end is confirmed when the session ran in a container that
+// publishes to claude-docker's registry, so no other container's state file
+// can stand in for its own, and now:
+//   - the snapshot lists it nowhere (not as a copy either),
+//   - the container's directory has no state file of that process (gone, or
+//     another procStart), and
+//   - no Claude process with that PID runs in the container (after /clear the
+//     process runs on under another ID: not confirmed).
+//
+// A session that is just not listed (a feed that dropped it for a moment, a
+// container on an older image) is not confirmed; the cockpit then waits as
+// before. Sessions that run as copies are never confirmed.
+func Ends(prev map[string]Ref, snap session.Snapshot, files []session.File, tab procfs.Table, registry []string) (ended []string, next map[string]Ref) {
+	publishes := map[string]bool{}
+	for _, c := range registry {
+		publishes[c] = true
+	}
+	listed := map[string]bool{}
+	next = map[string]Ref{}
+	for _, s := range snap.Sessions {
+		listed[s.ID] = true
+		if s.CopyOf != "" {
+			listed[s.CopyOf] = true
+		}
+		c := session.RegistryName(s.ContainerID)
+		if s.Copies > 1 || s.CopyOf != "" || s.ProcStart == "" || c == "" || !publishes[c] {
+			continue
+		}
+		next[s.ID] = Ref{Container: c, ProcStart: s.ProcStart, PID: s.PID}
+	}
+	for id, r := range prev {
+		if listed[id] {
+			continue
+		}
+		gone := true
+		for _, f := range files {
+			if f.Container == r.Container && f.PID == r.PID && f.ProcStart == r.ProcStart {
+				gone = false
+			}
+		}
+		for _, p := range tab.Claude {
+			if session.RegistryName(p.Container) == r.Container && p.Key.NSPID == r.PID {
+				gone = false
+			}
+		}
+		if gone {
+			ended = append(ended, id)
+		}
+	}
+	sort.Strings(ended)
+	return ended, next
+}
+
+// noteEnds adds the confirmed ends of the last EndedKeep to the snapshot. ok
+// says the snapshot was built from a full read (state files, registry and a
+// host view of /proc); without one nothing is confirmed, and the sessions seen
+// are forgotten.
+func (f *Feed) noteEnds(snap *session.Snapshot, files []session.File, tab procfs.Table, registry []string, ok bool, now time.Time) {
+	if f.ended == nil {
+		f.ended = map[string]time.Time{}
+	}
+	if ok {
+		var ended []string
+		ended, f.seen = Ends(f.seen, *snap, files, tab, registry)
+		for _, id := range ended {
+			f.ended[id] = now
+		}
+	} else {
+		f.seen = nil
+	}
+	for _, s := range snap.Sessions {
+		delete(f.ended, s.ID) // runs again (resumed)
+		delete(f.ended, s.CopyOf)
+	}
+	for id, at := range f.ended {
+		if now.Sub(at) > EndedKeep {
+			delete(f.ended, id)
+		}
+	}
+	for id, at := range f.ended {
+		snap.Ended = append(snap.Ended, session.Ended{ID: id, At: at})
+	}
+	sort.Slice(snap.Ended, func(i, j int) bool { return snap.Ended[i].ID < snap.Ended[j].ID })
 }

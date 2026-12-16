@@ -760,3 +760,85 @@ func TestRegistryMatchesExactID(t *testing.T) {
 		t.Fatalf("Shared: the process belongs to the real file; shared %+v, unfiled %+v", shared, unfiled)
 	}
 }
+
+// The feed confirms the end of a session only when its container publishes
+// to the registry, its state file is gone and no Claude process with its PID
+// is left there. A session of a container without the registry, or one that
+// left the list while its process runs on (/clear), is just not listed.
+func TestEndsConfirmedThroughTheRegistry(t *testing.T) {
+	sessions, registry, proc := t.TempDir(), t.TempDir(), t.TempDir()
+	ca, cc, cs := strings.Repeat("a", 64), strings.Repeat("c", 64), strings.Repeat("d", 64)
+	must(t, os.Symlink("900", filepath.Join(proc, "self")))
+	writeProc(t, proc, 1, "1", "1")
+	writeClaude(t, proc, 4242, "777", "4242\t42", "sa")
+	inContainer(t, proc, 4242, ca)
+	writeRegistry(t, registry, ca, `{"pid":42,"procStart":"777","sessionId":"sa","status":"idle"}`)
+	writeClaude(t, proc, 4444, "999", "4444\t42", "sc1")
+	inContainer(t, proc, 4444, cc)
+	writeRegistry(t, registry, cc, `{"pid":42,"procStart":"999","sessionId":"sc1","status":"idle"}`)
+	writeClaude(t, proc, 4343, "888", "4343\t43", "ss") // an older image: no registry
+	inContainer(t, proc, 4343, cs)
+	must(t, os.WriteFile(filepath.Join(sessions, "43.json"), []byte(`{"pid":43,"procStart":"888","sessionId":"ss","status":"idle"}`), 0o644))
+
+	f := &Feed{SessionsDir: sessions, RegistryDir: registry, ProcRoot: proc}
+	ended := func() []string {
+		t.Helper()
+		f.Refresh()
+		snap, err := f.Snapshot()
+		if err != nil {
+			t.Fatal(err)
+		}
+		var ids []string
+		for _, e := range snap.Ended {
+			ids = append(ids, e.ID)
+		}
+		return ids
+	}
+	if e := ended(); len(e) != 0 {
+		t.Fatalf("nothing ended yet: %v", e)
+	}
+	// a's container stops (process and registry directory gone), s's process
+	// stops, and c's session is cleared: the process runs on under another ID.
+	must(t, os.RemoveAll(filepath.Join(proc, "4242")))
+	must(t, os.RemoveAll(filepath.Join(registry, ca[:12])))
+	must(t, os.RemoveAll(filepath.Join(proc, "4343")))
+	writeRegistry(t, registry, cc, `{"pid":42,"procStart":"999","sessionId":"sc2","status":"idle"}`)
+	if e := ended(); strings.Join(e, " ") != "sa" {
+		t.Fatalf("confirmed ends: %v, want sa", e)
+	}
+	if e := ended(); strings.Join(e, " ") != "sa" {
+		t.Fatalf("a confirmed end is kept a while: %v", e)
+	}
+	// Resumed: a runs again, in a new container, and is no longer ended.
+	cn := strings.Repeat("e", 64)
+	writeClaude(t, proc, 4545, "1234", "4545\t42", "sa")
+	inContainer(t, proc, 4545, cn)
+	writeRegistry(t, registry, cn, `{"pid":42,"procStart":"1234","sessionId":"sa","status":"idle"}`)
+	if e := ended(); len(e) != 0 {
+		t.Fatalf("a resumed session is not ended: %v", e)
+	}
+}
+
+// After EndedKeep a confirmed end is dropped; without a host view of /proc
+// nothing is confirmed.
+func TestEndsKeepAndNeedAFullRead(t *testing.T) {
+	r := Ref{Container: "aaaaaaaaaaaa", ProcStart: "777", PID: 42}
+	f := &Feed{}
+	f.seen = map[string]Ref{"sa": r}
+	snap := session.Snapshot{}
+	t0 := time.Date(2026, 12, 16, 10, 0, 0, 0, time.UTC)
+	f.noteEnds(&snap, nil, procfs.Table{}, nil, false, t0)
+	if len(snap.Ended) != 0 || f.seen != nil {
+		t.Fatalf("no full read: %+v %v", snap.Ended, f.seen)
+	}
+	f.seen = map[string]Ref{"sa": r}
+	f.noteEnds(&snap, nil, procfs.Table{}, []string{"aaaaaaaaaaaa"}, true, t0)
+	if len(snap.Ended) != 1 || snap.Ended[0].ID != "sa" || !snap.Ended[0].At.Equal(t0) {
+		t.Fatalf("ended: %+v", snap.Ended)
+	}
+	snap = session.Snapshot{}
+	f.noteEnds(&snap, nil, procfs.Table{}, nil, true, t0.Add(EndedKeep+time.Second))
+	if len(snap.Ended) != 0 {
+		t.Fatalf("kept too long: %+v", snap.Ended)
+	}
+}

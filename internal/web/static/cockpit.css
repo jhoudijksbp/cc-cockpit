@@ -623,7 +623,6 @@
 .cc-cockpit .cc-foot-btns { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
 .cc-cockpit .cc-resume-note { margin: 8px 0 0; }
 .cc-cockpit .cc-btn:disabled { opacity: 0.5; cursor: default; }
-.cc-cockpit .cc-folder-lock { font-size: 12px; white-space: nowrap; }
 .cc-cockpit .cc-arm { margin: 0; }
 .cc-cockpit .cc-resume-note [data-f="armcancel"] { margin-left: 4px; }
 .cc-cockpit .cc-folder-add .cc-btn { flex: none; white-space: nowrap; }

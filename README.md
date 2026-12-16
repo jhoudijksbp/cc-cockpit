@@ -409,8 +409,12 @@ the saved preset to the unit's `presets`.
 `.cockpit-sessions.json` has the same format, so both can write it, the last writer wins), `cockpit web`
 remembers the sessions it sees live: title, unit, how their launcher was started. It does so every 30
 seconds, also while no page is open, and keeps them 14 days. Each unit group in `/state` then has
-`recent: [{id, title, endedAt, task, resumable}]`, the ended sessions (not seen for 90 seconds) newest
-first, at most 8. `POST /sessions/resume {id}` opens a new tmux window or Ghostty tab with
+`recent: [{id, title, endedAt, task, resumable, confirmed}]`, the ended sessions newest first, at most 8:
+those the feed saw end for certain (`confirmed`: the container publishes to claude-docker's session
+registry, and both its state file and its Claude process are gone) at once, others after 90 seconds
+out of the feed. The launch shown is that of the session's current process: a resumed session is
+looked up again. Every folder can be changed on resume, the first too: Claude Code finds the
+conversation by its ID from any folder. `POST /sessions/resume {id}` opens a new tmux window or Ghostty tab with
 `claude-docker <folders> <flags> -- --resume <id>`; the session goes back to its unit and task. A
 session is resumable when its launcher was seen, else when its unit has an old `launch:` or a preset
 whose main folder is the session's repo. Folders must be inside your home folder. A session is
