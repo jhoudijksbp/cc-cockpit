@@ -16,7 +16,7 @@ Depends on `read-session-registry` (branch `feed-sessions-registry`) for tasks 1
   with a different first folder opens with those folders.
 - [x] 2.2 `cockpit.js`: drop `d.resume.locked` and the "where the conversation lives" row, so every
   folder is editable. Verify headless (Chromium + CDP).
-- [ ] 2.3 Before merging, check once with an interactive (not `-p`) `claude-docker <other folder> --
+- [x] 2.3 Before merging, check once with an interactive (not `-p`) `claude-docker <other folder> --
   --resume <id>` that the conversation resumes and keeps its transcript file.
 
 ## 3. Resume right after closing
