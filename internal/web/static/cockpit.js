@@ -701,9 +701,11 @@
     this.selected = all[i].id;
     this.markSelected(false);
     if (this.rows[this.selected]) this.reveal(this.rows[this.selected], d);
-    // Keep DOM focus with the selection, or a re-render would focus the old row again.
+    // Keep DOM focus with the selection, or a re-render would focus the old row again. Focus on
+    // a cockpit control outside the rows (the view toggle, New session after its dialog closed)
+    // moves to the row too, or Enter would press that control instead of going to the session.
     var a = document.activeElement;
-    if (a && this.root.contains(a) && a.closest(".cc-row") && this.rows[this.selected]) this.rows[this.selected].focus({ preventScroll: true });
+    if (a && this.root.contains(a) && !isTyping(a) && this.rows[this.selected]) this.rows[this.selected].focus({ preventScroll: true });
   };
 
   // topInset is how much of the top of the viewport a fixed or sticky host header covers.
