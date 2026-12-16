@@ -4,11 +4,12 @@
 
 ### Requirement: Turn state from the transcript
 The feed SHALL take where a session is in its turn from its transcript: an answer that ends with
-`end_turn` ends the turn, so the session is idle even when Claude Code wrote no `turn_duration`;
-a question to the user makes it wait. The summary a `/compact` writes SHALL NOT start a turn.
+`end_turn` ends the turn, so the session is idle even when Claude Code wrote no `turn_duration`.
+An open question to the user is not in the transcript: Claude Code writes it only once it is
+answered. The summary a `/compact` writes SHALL NOT start a turn.
 A state file that says `busy` SHALL give way to the transcript when the transcript's turn
 changed after the file's last update. A state file that says `waiting` or `idle` SHALL always
-win: a permission prompt is not in the transcript.
+win: neither a permission prompt nor an open question is in the transcript.
 
 #### Scenario: A turn ends without turn_duration
 - **GIVEN** a session whose last answer has `stop_reason` `end_turn` and no `turn_duration` after it

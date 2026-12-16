@@ -70,7 +70,8 @@ The feed SHALL report, for each live session, the ID of the container it runs in
   session's ID and the state the last one wrote)
 - **WHEN** the feed reports the sessions
 - **THEN** both sessions are in the report, each with its own container, and each with the state
-  its transcript shows (busy, your turn, or waiting on a question)
+  its transcript shows (busy or your turn). An open question shows as busy: Claude Code writes it
+  to the transcript only once it is answered, so only the state file can show it waiting
 
 #### Scenario: A session in a shared state file ran /clear
 - **GIVEN** two sessions sharing a state file, where one ran /clear: its process now runs a new

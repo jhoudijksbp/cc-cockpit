@@ -119,6 +119,10 @@ type toolUses []struct {
 }
 
 // asksUser tells whether an answer asks the user something (AskUserQuestion, ExitPlanMode).
+// Such an answer rarely shows an open question: Claude Code writes it only once
+// the user has answered, right before the reply (seen 2026-12-16, Claude Code
+// 2.1.346). While the question is open the transcript looks busy; only the
+// state file shows it waiting.
 func (u toolUses) asksUser() bool {
 	for _, t := range u {
 		if t.Type == "tool_use" && (t.Name == "AskUserQuestion" || t.Name == "ExitPlanMode") {
@@ -432,7 +436,8 @@ func (f *file) take(line []byte) {
 			return
 		}
 		// An answer means a turn runs, also one a slash command started
-		// without a prompt record; a question to the user makes it wait. An
+		// without a prompt record; a question to the user makes it wait, for
+		// the moment until its reply is read (see asksUser). An
 		// answer that ends with end_turn ends the turn: Claude Code does not
 		// always write turn_duration (about one in ten turns of a long
 		// session), and without this the session would stay busy for good.
