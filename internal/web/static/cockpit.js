@@ -889,6 +889,10 @@
     if (st.feed !== "ok") {
       this.head.classList.add("is-bad");
       head.appendChild(el("span", "cc-note", "feed not reachable" + (st.error ? ": " + st.error : "")));
+      // Refused means nothing listens on the feed port: the cc-cockpit-feed container is down, usually because Docker is.
+      if (/connection refused|actively refused/i.test(st.error || "")) {
+        head.appendChild(el("span", "cc-dim", " · Is Docker running? The feed is the cc-cockpit-feed container."));
+      }
       return;
     }
     var c = this.counts();
