@@ -4,10 +4,13 @@ package client
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"strings"
+	"syscall"
 	"time"
 
 	"cc-cockpit/internal/session"
@@ -23,7 +26,7 @@ func Fetch(base string, timeout time.Duration) (session.Snapshot, error) {
 	}
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
-		return session.Snapshot{}, fmt.Errorf("feed not reachable at %s: %w", base, err)
+		return session.Snapshot{}, fmt.Errorf("feed not reachable at %s: %w", base, why(err, timeout))
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
@@ -39,4 +42,20 @@ func Fetch(base string, timeout time.Duration) (session.Snapshot, error) {
 		return session.Snapshot{}, fmt.Errorf("feed sent something unreadable: %w", err)
 	}
 	return snap, nil
+}
+
+// why shortens a failed request to its cause: Go's own text repeats the URL
+// ("Get \"http://…/sessions\": dial tcp …: connect: connection refused").
+func why(err error, timeout time.Duration) error {
+	switch {
+	case errors.Is(err, syscall.ECONNREFUSED):
+		return errors.New("connection refused")
+	case errors.Is(err, context.DeadlineExceeded):
+		return fmt.Errorf("no answer within %s", timeout)
+	}
+	var ue *url.Error
+	if errors.As(err, &ue) {
+		return ue.Err
+	}
+	return err
 }
