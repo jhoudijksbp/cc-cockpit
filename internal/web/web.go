@@ -201,6 +201,9 @@ var staticFiles = map[string]struct{ file, typ string }{
 	"/index.html":  {"static/index.html", "text/html; charset=utf-8"},
 	"/cockpit.js":  {"static/cockpit.js", "text/javascript; charset=utf-8"},
 	"/cockpit.css": {"static/cockpit.css", "text/css; charset=utf-8"},
+	// Barlow Condensed (SIL OFL 1.1, static/fonts/OFL.txt), the face of the strip titles.
+	"/fonts/barlow-condensed-500.woff2": {"static/fonts/barlow-condensed-500.woff2", "font/woff2"},
+	"/fonts/barlow-condensed-700.woff2": {"static/fonts/barlow-condensed-700.woff2", "font/woff2"},
 }
 
 func (s *Server) static(w http.ResponseWriter, r *http.Request) {
@@ -218,6 +221,12 @@ func (s *Server) static(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		http.NotFound(w, r)
 		return
+	}
+	// A site that embeds the page loads the fonts cross-origin, and browsers only use a font
+	// across origins with CORS: allow the sites the API allows, no others.
+	if origin := r.Header.Get("Origin"); origin != "" && s.origins[origin] && strings.HasPrefix(r.URL.Path, "/fonts/") {
+		w.Header().Add("Vary", "Origin")
+		w.Header().Set("Access-Control-Allow-Origin", origin)
 	}
 	w.Header().Set("Content-Type", f.typ)
 	w.Header().Set("Cache-Control", "no-cache")

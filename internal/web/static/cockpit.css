@@ -1,16 +1,33 @@
-/* cc-cockpit web page. Everything sits under .cc-cockpit so it can be embedded in another
- * site. Colours are custom properties: light by default, dark under prefers-color-scheme and
- * under MkDocs Material's slate scheme. */
+/* cc-cockpit web page: a flight-strip board. Each context unit is a bay with its rank on a tab
+ * at the left; each session is a strip whose holder edge has the colour of its state, with
+ * fixed cells on the right (repo and branch, age) that line up down the board. The tab takes
+ * the colour of the most urgent strip in the bay, so the tab column alone says where you are on.
+ *
+ * Everything sits under .cc-cockpit so it can be embedded in another site. Colours are custom
+ * properties: light by default, dark under prefers-color-scheme and under MkDocs Material's
+ * slate scheme. */
+@font-face {
+  font-family: "cc-strip";
+  src: url("fonts/barlow-condensed-500.woff2") format("woff2");
+  font-weight: 400 600;
+  font-display: swap;
+}
+@font-face {
+  font-family: "cc-strip";
+  src: url("fonts/barlow-condensed-700.woff2") format("woff2");
+  font-weight: 700;
+  font-display: swap;
+}
 .cc-cockpit {
   --cc-bg: #ffffff;
-  --cc-fg: #1b1f27;
-  --cc-dim: #5d6573;
-  --cc-line: #d9dde4;
-  --cc-hover: #f1f3f7;
-  --cc-select: #e6eefc;
+  --cc-fg: #15191c;
+  --cc-dim: #5b6470;
+  --cc-line: #d3d8de;
+  --cc-hover: #f0f3f6;
+  --cc-select: #e3ecfb;
   --cc-accent: #2a5bd7;
   --cc-waiting: #c62828;
-  --cc-idle: #a15c00;
+  --cc-idle: #b06a00;
   --cc-background: #1f6fb2;
   --cc-busy: #2e7d32;
   --cc-unknown: #6b7280;
@@ -19,6 +36,13 @@
   --cc-on-badge: #ffffff;
   --cc-badge: #3b4252;
   --cc-p1: #c62828;
+  --cc-strip: #ffffff;
+  --cc-strip-edge: #cfd5dc;
+  --cc-strip-hover: #f5f8fb;
+  --cc-tab: #dfe4e9;
+  --cc-tab-fg: #2b323b;
+  --cc-on-state: #ffffff;
+  --cc-font-strip: "cc-strip", "Arial Narrow", "Roboto Condensed", system-ui, sans-serif;
   box-sizing: border-box;
   max-width: 1100px;
   margin: 0 auto;
@@ -27,11 +51,11 @@
 }
 @media (prefers-color-scheme: dark) {
   .cc-cockpit {
-    --cc-bg: #1d2026;
-    --cc-fg: #e4e7ec;
-    --cc-dim: #98a1b0;
-    --cc-line: #343a45;
-    --cc-hover: #262b33;
+    --cc-bg: #22272e;
+    --cc-fg: #e8ecef;
+    --cc-dim: #98a1ad;
+    --cc-line: #353c46;
+    --cc-hover: #2b313a;
     --cc-select: #263554;
     --cc-accent: #8ab0ff;
     --cc-waiting: #ff6b6b;
@@ -41,16 +65,23 @@
     --cc-unknown: #9aa3b2;
     --cc-warn-bg: #3d3216;
     --cc-bad-bg: #3f1e1e;
+    --cc-on-badge: #ffffff;
     --cc-badge: #4a5160;
     --cc-p1: #e05252;
-  }
+    --cc-strip: #262c34;
+    --cc-strip-edge: #323943;
+    --cc-strip-hover: #2d343d;
+    --cc-tab: #323a45;
+    --cc-tab-fg: #d9dee4;
+    --cc-on-state: #15191c;
+}
 }
 [data-md-color-scheme="slate"] .cc-cockpit {
-  --cc-bg: #1d2026;
-  --cc-fg: #e4e7ec;
-  --cc-dim: #98a1b0;
-  --cc-line: #343a45;
-  --cc-hover: #262b33;
+  --cc-bg: #22272e;
+  --cc-fg: #e8ecef;
+  --cc-dim: #98a1ad;
+  --cc-line: #353c46;
+  --cc-hover: #2b313a;
   --cc-select: #263554;
   --cc-accent: #8ab0ff;
   --cc-waiting: #ff6b6b;
@@ -60,27 +91,41 @@
   --cc-unknown: #9aa3b2;
   --cc-warn-bg: #3d3216;
   --cc-bad-bg: #3f1e1e;
+  --cc-on-badge: #ffffff;
   --cc-badge: #4a5160;
   --cc-p1: #e05252;
+  --cc-strip: #262c34;
+  --cc-strip-edge: #323943;
+  --cc-strip-hover: #2d343d;
+  --cc-tab: #323a45;
+  --cc-tab-fg: #d9dee4;
+  --cc-on-state: #15191c;
 }
 /* Light on a page that is dark by the OS but light by the site's own switch. */
 [data-md-color-scheme="default"] .cc-cockpit {
   --cc-bg: #ffffff;
-  --cc-fg: #1b1f27;
-  --cc-dim: #5d6573;
-  --cc-line: #d9dde4;
-  --cc-hover: #f1f3f7;
-  --cc-select: #e6eefc;
+  --cc-fg: #15191c;
+  --cc-dim: #5b6470;
+  --cc-line: #d3d8de;
+  --cc-hover: #f0f3f6;
+  --cc-select: #e3ecfb;
   --cc-accent: #2a5bd7;
   --cc-waiting: #c62828;
-  --cc-idle: #a15c00;
+  --cc-idle: #b06a00;
   --cc-background: #1f6fb2;
   --cc-busy: #2e7d32;
   --cc-unknown: #6b7280;
   --cc-warn-bg: #fff4d6;
   --cc-bad-bg: #fde7e7;
+  --cc-on-badge: #ffffff;
   --cc-badge: #3b4252;
   --cc-p1: #c62828;
+  --cc-strip: #ffffff;
+  --cc-strip-edge: #cfd5dc;
+  --cc-strip-hover: #f5f8fb;
+  --cc-tab: #dfe4e9;
+  --cc-tab-fg: #2b323b;
+  --cc-on-state: #ffffff;
 }
 
 .cc-cockpit *, .cc-cockpit *::before, .cc-cockpit *::after { box-sizing: border-box; }
@@ -88,14 +133,13 @@
 .cc-cockpit .cc-dim { color: var(--cc-dim); }
 
 .cc-cockpit .cc-head {
-  padding: 10px 14px;
-  margin: 0 0 12px;
-  border: 1px solid var(--cc-line);
-  border-radius: 8px;
-  background: var(--cc-bg);
+  padding: 4px 0 10px;
+  margin: 0 0 14px;
+  border-bottom: 2px solid var(--cc-strip-edge);
   font-weight: 600;
 }
-.cc-cockpit .cc-head.is-bad { background: var(--cc-bad-bg); border-color: var(--cc-waiting); }
+.cc-cockpit .cc-head.is-bad { padding: 8px 10px 10px; border-bottom-color: var(--cc-waiting); background: var(--cc-bad-bg); }
+.cc-cockpit .cc-sum { font: 600 18px/1.35 var(--cc-font-strip); letter-spacing: 0.01em; }
 .cc-cockpit .cc-sep { color: var(--cc-dim); font-weight: 400; }
 .cc-cockpit .cc-s-waiting { color: var(--cc-waiting); }
 .cc-cockpit .cc-s-idle { color: var(--cc-idle); }
@@ -113,9 +157,8 @@
 .cc-cockpit .cc-group {
   margin: 0;
   padding: 8px 4px;
-  font-size: 13px;
-  font-weight: 700;
-  letter-spacing: 0.02em;
+  font: 700 15px/1.3 var(--cc-font-strip);
+  letter-spacing: 0.01em;
 }
 .cc-cockpit .cc-auto {
   margin-left: 8px;
@@ -127,15 +170,24 @@
   font-weight: 400;
 }
 
+/* A strip: a card of its own with a thick holder edge in the colour of its state, 2px apart from
+   the next so a bay reads as a rack of strips. */
 .cc-cockpit .cc-row {
   position: relative;
-  padding: 3px 10px 3px 8px;
-  border-left: 3px solid var(--cc-state, var(--cc-unknown));
+  margin: 0 0 2px;
+  padding: 0 4px 0 10px;
+  border: 1px solid var(--cc-strip-edge);
+  border-left: 7px solid var(--cc-state, var(--cc-unknown));
+  border-radius: 2px 3px 3px 2px;
+  background: var(--cc-strip);
   cursor: pointer;
 }
-.cc-cockpit .cc-row:hover { background: var(--cc-hover); }
-/* Selection is an outline and a thicker accent bar: no fill, no extra line, so rows keep their height. */
-.cc-cockpit .cc-row.is-selected { outline: 2px solid var(--cc-accent); outline-offset: -2px; border-left-width: 3px; box-shadow: inset 3px 0 0 var(--cc-accent); }
+.cc-cockpit .cc-row:hover { background: var(--cc-strip-hover); }
+/* Selection is an outline: no fill, no extra line, so strips keep their height. */
+.cc-cockpit .cc-row.is-selected { outline: 2px solid var(--cc-accent); outline-offset: -1px; }
+/* A strip idle past the idle limit has gone cold: no card, only its dashed outline. */
+.cc-cockpit .cc-row.cc-st-old { background: transparent; border-style: dashed; border-left-style: solid; border-left-color: var(--cc-strip-edge); }
+.cc-cockpit .cc-row.cc-st-old .cc-title { font-weight: 500; color: var(--cc-dim); }
 .cc-cockpit .cc-row:focus-visible,
 .cc-cockpit button:focus-visible,
 .cc-cockpit input:focus-visible {
@@ -157,24 +209,36 @@
   display: flex;
   flex-wrap: nowrap;
   align-items: center;
-  gap: 2px 8px;
+  gap: 2px 10px;
   min-width: 0;
+  min-height: 32px;
 }
 .cc-cockpit .cc-badge {
-  min-width: 2.2em;
-  padding: 1px 6px;
+  min-width: 2.6em;
+  padding: 0 6px;
   border: 0;
-  border-radius: 10px;
-  background: var(--cc-badge);
-  color: var(--cc-on-badge);
-  font-size: 12px;
-  font-weight: 700;
+  border-radius: 2px;
+  background: var(--cc-tab);
+  color: var(--cc-tab-fg);
+  font: 700 15px/1.45 var(--cc-font-strip);
 }
 .cc-cockpit .cc-badge:hover { filter: brightness(1.15); }
-.cc-cockpit .cc-state { flex: none; min-width: 6.4em; color: var(--cc-state); font-weight: 600; white-space: nowrap; }
-.cc-cockpit .cc-title { flex: 1 1 8em; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.cc-cockpit .cc-place { flex: 0 1 auto; max-width: 40%; color: var(--cc-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.cc-cockpit .cc-time { color: var(--cc-dim); font-variant-numeric: tabular-nums; min-width: 2.5em; text-align: right; }
+.cc-cockpit .cc-state { flex: none; min-width: 6.6em; color: var(--cc-state); font: 600 15px/1 var(--cc-font-strip); letter-spacing: 0.02em; white-space: nowrap; }
+/* The title is read as a sentence, so it keeps the UI face; the condensed face is for short labels. */
+.cc-cockpit .cc-title { flex: 1 1 8em; min-width: 0; font-size: 15px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The cells on the right: fixed widths, ruled off like the boxes of a strip, so repo, branch and
+   age line up down the whole board. */
+.cc-cockpit .cc-place, .cc-cockpit .cc-time {
+  align-self: stretch;
+  padding: 0 10px;
+  border-left: 1px solid var(--cc-strip-edge);
+  color: var(--cc-dim);
+  font-size: 13px;
+  line-height: 32px;
+  white-space: nowrap;
+}
+.cc-cockpit .cc-place { flex: 0 0 auto; width: clamp(12em, 34%, 23em); overflow: hidden; text-overflow: ellipsis; }
+.cc-cockpit .cc-time { flex: none; width: 4.2em; margin-left: -10px; font-variant-numeric: tabular-nums; text-align: right; }
 .cc-cockpit .cc-editbox { flex: 1 1 12em; display: flex; }
 .cc-cockpit .cc-edit {
   width: 100%;
@@ -185,7 +249,7 @@
   color: var(--cc-fg);
   font: inherit;
 }
-.cc-cockpit .cc-agents { margin: 1px 0 0 3.4em; padding: 0; list-style: none; color: var(--cc-dim); font-size: 12px; }
+.cc-cockpit .cc-agents { margin: -4px 0 0 7.3em; padding: 0 0 5px; list-style: none; color: var(--cc-dim); font-size: 12px; }
 .cc-cockpit .cc-agent { display: flex; gap: 6px; min-width: 0; }
 .cc-cockpit .cc-agent.is-dim { opacity: 0.6; }
 .cc-cockpit .cc-stuck { color: var(--cc-waiting); font-weight: 600; }
@@ -268,14 +332,14 @@
 
 .cc-cockpit .cc-btn {
   padding: 3px 10px;
-  border: 1px solid var(--cc-line);
-  border-radius: 6px;
+  border: 1px solid var(--cc-strip-edge);
+  border-radius: 3px;
   background: var(--cc-bg);
   font-weight: 500;
 }
 .cc-cockpit .cc-btn:hover:not(:disabled) { background: var(--cc-hover); }
 .cc-cockpit .cc-btn:disabled { opacity: 0.6; cursor: default; }
-.cc-cockpit .cc-btn-primary { border-color: var(--cc-accent); background: var(--cc-accent); color: var(--cc-bg); }
+.cc-cockpit .cc-btn-primary { border-color: var(--cc-accent); background: var(--cc-accent); color: var(--cc-bg); font-weight: 600; }
 .cc-cockpit .cc-btn-primary:hover:not(:disabled) { background: var(--cc-accent); filter: brightness(1.1); }
 .cc-cockpit .cc-btn-danger { border-color: var(--cc-waiting); color: var(--cc-waiting); }
 .cc-cockpit .cc-kbd {
@@ -295,7 +359,7 @@
   justify-content: center;
   align-items: flex-start;
   padding: 16px;
-  border-radius: 8px;
+  border-radius: 3px;
   background: rgba(10, 12, 16, 0.5);
 }
 .cc-cockpit .cc-dialog {
@@ -306,16 +370,16 @@
   overflow: auto;
   padding: 14px 16px;
   border: 1px solid var(--cc-line);
-  border-radius: 10px;
+  border-radius: 4px;
   background: var(--cc-bg);
   box-shadow: 0 10px 40px rgba(0, 0, 0, 0.4);
 }
 .cc-cockpit .cc-dialog:focus { outline: none; }
 .cc-cockpit .cc-dialog a { color: var(--cc-accent); }
 .cc-cockpit .cc-dlg-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 0 0 8px; }
-.cc-cockpit .cc-dlg-title { margin: 0; font-size: 18px; font-weight: 700; }
+.cc-cockpit .cc-dlg-title { margin: 0; font: 700 23px/1.2 var(--cc-font-strip); letter-spacing: 0.01em; }
 .cc-cockpit .cc-path { margin: 0 0 8px; font: 12px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; overflow-wrap: anywhere; }
-.cc-cockpit .cc-sub-head { margin: 14px 0 6px; font-size: 12px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--cc-dim); }
+.cc-cockpit .cc-sub-head { margin: 14px 0 6px; font: 700 16px/1.3 var(--cc-font-strip); letter-spacing: 0.01em; color: var(--cc-dim); }
 .cc-cockpit .cc-dlg-foot {
   display: flex;
   flex-wrap: wrap;
@@ -378,7 +442,7 @@
 }
 
 /* ---- Context units view ---- */
-.cc-cockpit .cc-seg { display: inline-flex; border: 1px solid var(--cc-line); border-radius: 8px; overflow: hidden; }
+.cc-cockpit .cc-seg { display: inline-flex; border: 1px solid var(--cc-strip-edge); border-radius: 3px; overflow: hidden; }
 .cc-cockpit .cc-seg[hidden] { display: none; }
 .cc-cockpit .cc-seg-btn {
   padding: 3px 10px;
@@ -396,12 +460,17 @@
 .cc-cockpit .cc-unit-head .cc-group-name { color: inherit; text-decoration: none; overflow-wrap: anywhere; }
 .cc-cockpit .cc-unit-head a.cc-group-name { color: var(--cc-accent); }
 .cc-cockpit .cc-unit-head a.cc-group-name:hover { text-decoration: underline; }
-.cc-cockpit .cc-rank {
-  padding: 0 7px;
-  border-radius: 10px;
-  background: var(--cc-badge);
-  color: var(--cc-on-badge);
-  font-size: 12px;
+/* The bay tab: the unit's rank, down the left of the whole bay. Its colour is set on .cc-unit. */
+.cc-cockpit .cc-unit .cc-rank {
+  position: absolute;
+  top: 8px;
+  left: 0;
+  width: 50px;
+  padding: 4px 0 0;
+  color: var(--cc-tab-on, var(--cc-tab-fg));
+  font: 700 26px/1 var(--cc-font-strip);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
 }
 .cc-cockpit .cc-hint-line { margin: 0; padding: 2px 4px 6px; color: var(--cc-dim); font-size: 13px; }
 .cc-cockpit .cc-unit-label {
@@ -421,9 +490,10 @@
 .cc-cockpit .cc-row.is-units .cc-for { margin-left: 0; }
 .cc-cockpit .cc-for { margin: 1px 0 0; color: var(--cc-dim); font-size: 12px; font-style: italic; overflow-wrap: anywhere; }
 
-.cc-cockpit .cc-tasks { margin: 0; padding: 2px 4px 4px 22px; list-style: none; }
+.cc-cockpit .cc-tasks { margin: 4px 0 0; padding: 2px 4px 2px 14px; border-left: 2px solid var(--cc-strip-edge); list-style: none; }
 .cc-cockpit .cc-task { display: flex; flex-wrap: nowrap; align-items: baseline; gap: 2px 8px; padding: 2px 0; }
-.cc-cockpit .cc-task-text { flex: 0 1 auto; min-width: 0; overflow-wrap: anywhere; }
+/* A long task wraps at a readable length; its tags stay on the right. */
+.cc-cockpit .cc-task-text { flex: 0 1 auto; min-width: 0; max-width: 80ch; overflow-wrap: anywhere; }
 .cc-cockpit .cc-task-fill { flex: 1 1 0; min-width: 0; }
 .cc-cockpit .cc-task.is-done .cc-task-text { text-decoration: line-through; color: var(--cc-dim); }
 .cc-cockpit .cc-tag { color: var(--cc-dim); font-size: 12px; white-space: nowrap; }
@@ -440,41 +510,58 @@
 @media (hover: none) { .cc-cockpit .cc-links .cc-ctl { display: inline-block; } }
 
 .cc-cockpit .cc-parked-toggle { color: var(--cc-dim); text-decoration: underline; }
-.cc-cockpit .cc-parked-head { padding: 6px 4px 2px; display: flex; gap: 8px; align-items: center; font-weight: 600; }
+.cc-cockpit .cc-parked-head { padding: 6px 0 2px 60px; display: flex; gap: 8px; align-items: center; font-weight: 600; }
+.cc-cockpit .cc-parked-unit > .cc-list { margin-left: 60px; }
 .cc-cockpit .cc-parked-unit { padding-bottom: 4px; }
 
 /* ---- lighter layout: sections, thin separators, one-line lists ---- */
 .cc-cockpit .cc-section {
-  margin: 14px 0 2px;
-  padding: 0 4px 3px;
-  border-bottom: 1px solid var(--cc-line);
+  margin: 22px 0 4px 60px;
+  padding: 0 0 3px;
+  border-bottom: 2px solid var(--cc-strip-edge);
   color: var(--cc-dim);
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font: 700 17px/1.3 var(--cc-font-strip);
+  letter-spacing: 0.01em;
 }
-.cc-cockpit .cc-unit { padding: 3px 0 5px; border-bottom: 1px solid var(--cc-line); }
-.cc-cockpit .cc-unit-head { padding: 4px 4px 1px; font-size: 15px; }
-.cc-cockpit .cc-unit-head .cc-group-name { font-weight: 700; }
-.cc-cockpit .cc-unit .cc-rank { font-weight: 700; }
+/* A bay: room on the left for the tab, which reaches from the top of the bay to its last strip. */
+.cc-cockpit .cc-unit { min-height: 64px; padding: 8px 0 8px 60px; }
+.cc-cockpit .cc-unit::before {
+  content: "";
+  position: absolute;
+  top: 8px;
+  bottom: 8px;
+  left: 0;
+  width: 50px;
+  border-radius: 3px 0 0 3px;
+  background: var(--cc-tab-bg, var(--cc-tab));
+}
+/* An ongoing area has no rank: an empty tab outline. */
+.cc-cockpit .cc-unit:not(:has(.cc-rank))::before { background: none; border: 2px dashed var(--cc-strip-edge); border-right: 0; }
+/* The tab takes the colour of the most urgent strip in the bay: red when one waits, yellow when it is your turn. */
+.cc-cockpit .cc-unit:has(> .cc-list > .cc-row.cc-st-idle) { --cc-tab-bg: var(--cc-idle); --cc-tab-on: var(--cc-on-state); }
+.cc-cockpit .cc-unit:has(> .cc-list > .cc-row.cc-st-waiting) { --cc-tab-bg: var(--cc-waiting); --cc-tab-on: var(--cc-on-state); }
+/* The unit's head is in the UI face; only the tab's rank is in the strip face. */
+.cc-cockpit .cc-unit-head { padding: 0 0 5px; font: 400 14px/1.3 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; letter-spacing: normal; }
+.cc-cockpit .cc-unit-head .cc-group-name { font-size: 16px; font-weight: 700; }
+/* The drag handle sits at the foot of the tab. */
+.cc-cockpit .cc-unit-head .cc-handle { position: absolute; bottom: 12px; left: 0; width: 50px; color: var(--cc-tab-on, var(--cc-dim)); text-align: center; opacity: 0.7; }
+.cc-cockpit .cc-unit-head .cc-handle:hover { opacity: 1; }
 .cc-cockpit .cc-unit .cc-auto { margin-left: 0; }
 .cc-cockpit .cc-tasks-toggle { padding: 0 6px; border: 1px solid transparent; border-radius: 6px; background: none; color: var(--cc-dim); font-size: 12px; font-weight: 400; line-height: 1.3; }
 .cc-cockpit .cc-tasks-toggle:hover { border-color: var(--cc-line); color: var(--cc-fg); }
 .cc-cockpit .cc-tt-overdue { color: var(--cc-waiting); font-weight: 700; }
 .cc-cockpit .cc-tt-due { color: var(--cc-idle); font-weight: 700; }
 .cc-cockpit .cc-task-add-btn { font-size: 12px; }
-.cc-cockpit .cc-unit .cc-list { margin: 0 0 0 8px; }
+.cc-cockpit .cc-unit .cc-list { margin: 0; }
 .cc-cockpit .cc-hide-idle { font-size: 12px; }
-.cc-cockpit .cc-idleunits { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; padding: 8px 4px; color: var(--cc-dim); font-size: 13px; }
+.cc-cockpit .cc-idleunits { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; padding: 12px 0 8px 60px; color: var(--cc-dim); font-size: 13px; }
 .cc-cockpit .cc-idleunit { color: var(--cc-fg); }
 .cc-cockpit .cc-idleunit:hover { color: var(--cc-accent); text-decoration: underline; }
 .cc-cockpit .cc-spacer { flex: 1 1 auto; }
 .cc-cockpit .cc-needs-btn, .cc-cockpit .cc-blocked-btn { padding: 0; border: 0; background: none; font-weight: 600; }
 .cc-cockpit .cc-needs-btn:hover, .cc-cockpit .cc-blocked-btn:hover { text-decoration: underline; }
 .cc-cockpit .cc-flat { margin: 0 0 10px; }
-.cc-cockpit .cc-flat .cc-group { padding: 6px 4px 3px; border-bottom: 1px solid var(--cc-line); color: var(--cc-dim); font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; }
-.cc-cockpit .cc-flat .cc-row { border-bottom: 1px solid var(--cc-line); }
+.cc-cockpit .cc-flat .cc-group { margin: 0 0 4px; padding: 6px 0 3px; border-bottom: 2px solid var(--cc-strip-edge); color: var(--cc-dim); font-size: 17px; }
 
 /* ---- Context units: interactions (menus, inline forms, drag, links, sync) ---- */
 .cc-cockpit .cc-unit,
@@ -504,9 +591,10 @@
 .cc-cockpit .cc-unit.is-dragging, .cc-cockpit .cc-task.is-dragging { opacity: 0.45; }
 .cc-cockpit .drop-before { box-shadow: 0 -2px 0 var(--cc-accent); }
 .cc-cockpit .drop-after { box-shadow: 0 2px 0 var(--cc-accent); }
-.cc-cockpit .cc-task-cb { margin: 0; align-self: center; accent-color: var(--cc-accent); }
+/* Checkbox, dots and ⋯ sit on the first line of a task that wraps, not in its middle. */
+.cc-cockpit .cc-task-cb { margin: 0; align-self: flex-start; margin-top: 0.3em; accent-color: var(--cc-accent); }
 .cc-cockpit .cc-task-cb:disabled { opacity: 0.5; }
-.cc-cockpit .cc-task .cc-ctl { align-self: center; }
+.cc-cockpit .cc-task .cc-ctl { align-self: flex-start; }
 
 .cc-cockpit .cc-umenu {
   position: absolute;
@@ -576,7 +664,7 @@
 .cc-cockpit .cc-tf-buttons { display: flex; flex: 1 0 auto; justify-content: flex-end; gap: 6px; }
 
 .cc-cockpit .cc-tools .cc-ctl { font-size: 15px; }
-.cc-cockpit .cc-unit-foot { display: flex; align-items: center; margin: 0 0 14px; padding: 6px 4px; border-top: 1px dashed var(--cc-line); }
+.cc-cockpit .cc-unit-foot { display: flex; align-items: center; margin: 4px 0 14px; padding: 10px 0 6px 60px; border-top: 2px solid var(--cc-strip-edge); }
 .cc-cockpit .cc-newunit { color: var(--cc-dim); }
 .cc-cockpit .cc-parked-head .cc-link { margin-left: auto; }
 .cc-cockpit .cc-parked-head { flex-wrap: wrap; }
@@ -601,8 +689,8 @@
 @media (max-width: 600px) {
   .cc-cockpit .cc-line { flex-wrap: wrap; }
   .cc-cockpit .cc-title { flex-basis: 8em; }
-  .cc-cockpit .cc-place { max-width: 100%; }
   .cc-cockpit .cc-ctl { padding: 2px 10px; }
+  .cc-cockpit .cc-place { max-width: 100%; }
 }
 
 /* New session: first prompt counter and the command preview */
@@ -614,8 +702,8 @@
 
 /* Task rows: a dot per live linked session, coloured like its row's state */
 .cc-cockpit .cc-task-session {
-  flex: 0 0 0.65em; align-self: center; box-sizing: border-box;
-  width: 0.65em; height: 0.65em; min-width: 0; min-height: 0; margin: 0 2px; padding: 0;
+  flex: 0 0 0.65em; align-self: flex-start; box-sizing: border-box;
+  width: 0.65em; height: 0.65em; min-width: 0; min-height: 0; margin: 0.45em 2px 0; padding: 0;
   border: 0; border-radius: 50%; line-height: 0; cursor: pointer;
   background: var(--cc-state, var(--cc-unknown));
 }
@@ -664,7 +752,7 @@
 .cc-cockpit .cc-head { position: relative; }
 .cc-cockpit .cc-idle-btn { color: var(--cc-dim); font: inherit; font-weight: 400; text-decoration: underline dotted; text-underline-offset: 3px; cursor: pointer; }
 .cc-cockpit .cc-idle-btn:hover { color: var(--cc-fg); }
-.cc-cockpit .cc-group .cc-idle-btn { font-size: 12px; text-transform: none; letter-spacing: normal; }
+.cc-cockpit .cc-group .cc-idle-btn { font: 400 12px/1.3 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; letter-spacing: normal; }
 .cc-cockpit .cc-editbox { gap: 6px; align-items: center; }
 .cc-cockpit .cc-edit { flex: 1 1 auto; min-width: 0; }
 .cc-cockpit .cc-edit-btn { flex: none; padding: 1px 8px; font-size: 12px; }
