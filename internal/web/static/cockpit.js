@@ -1463,8 +1463,9 @@
     card.setAttribute("data-kind", g.kind || "");
     card.setAttribute("data-key", g.key);
     var h = el("h3", "cc-group cc-unit-head");
-    var ranked = g.key !== AMBIGUOUS && g.key !== OTHER && !g.ongoing;
-    if (ranked) {
+    // Projects reorder among projects, ongoing units among ongoing units (they have no rank).
+    var sortable = g.key !== AMBIGUOUS && g.key !== OTHER;
+    if (sortable) {
       var handle = el("span", "cc-handle", "⠿");
       handle.draggable = true;
       handle.setAttribute("aria-hidden", "true");
@@ -1473,6 +1474,7 @@
         self.closeLock(false, true);
         self.lock = "drag";
         self.dragKey = g.key;
+        self.dragOngoing = !!g.ongoing;
         e.dataTransfer.effectAllowed = "move";
         e.dataTransfer.setData("text/plain", g.key);
         if (e.dataTransfer.setDragImage) e.dataTransfer.setDragImage(card, 10, 10);
@@ -1486,7 +1488,7 @@
       });
       h.appendChild(handle);
       card.addEventListener("dragover", function (e) {
-        if (!self.dragKey || self.dragKey === g.key) return;
+        if (!self.dragKey || self.dragKey === g.key || self.dragOngoing !== !!g.ongoing) return;
         e.preventDefault();
         self.clearDropMarks();
         card.classList.add(self.dropBefore(e, card) ? "drop-before" : "drop-after");
@@ -1495,17 +1497,17 @@
         if (!card.contains(e.relatedTarget)) card.classList.remove("drop-before", "drop-after");
       });
       card.addEventListener("drop", function (e) {
-        if (!self.dragKey || self.dragKey === g.key) return;
+        if (!self.dragKey || self.dragKey === g.key || self.dragOngoing !== !!g.ongoing) return;
         e.preventDefault();
         var before = self.dropBefore(e, card);
         var moved = self.dragKey;
-        var keys = self.projectKeys();
+        var keys = self.peerKeys(g);
         var k = keys.filter(function (x) { return x !== moved; });
         k.splice(k.indexOf(g.key) + (before ? 0 : 1), 0, moved);
         self.clearDropMarks();
         self.dragKey = null;
         self.closeLock(false, true);
-        if (k.join("\n") !== keys.join("\n")) self.setOrder(self.withOngoing(k), null);
+        if (k.join("\n") !== keys.join("\n")) self.setOrder(self.fullOrder(g, k), null);
         else self.closeLock(false);
       });
     }
@@ -3332,6 +3334,16 @@
     var self = this;
     return this.shownKeys().filter(function (k) { return self.isOngoing(k); }).concat(projects);
   };
+  // The units a unit reorders among: the projects, or for an ongoing unit the other ongoing units.
+  P.peerKeys = function (g) {
+    var self = this;
+    if (!g.ongoing) return this.projectKeys();
+    return this.shownKeys().filter(function (k) { return self.isOngoing(k); });
+  };
+  // fullOrder: the order to save after g's peers were put in the order k.
+  P.fullOrder = function (g, k) {
+    return g.ongoing ? k.concat(this.projectKeys()) : this.withOngoing(k);
+  };
 
   // setOrder shows the new order at once and posts it; on failure the old state comes back.
   P.setOrder = function (keys, focus) {
@@ -3894,19 +3906,19 @@
       } });
     }
     // Moving up or down is the keyboard alternative to dragging the handle.
-    var ks = this.projectKeys();
-    var at = ks.indexOf(g.key); // -1 for an ongoing unit: it has no rank to move
+    var ks = this.peerKeys(g);
+    var at = ks.indexOf(g.key);
     entries.push({ sep: true });
     if (at > 0) {
       entries.push({ label: "Move up", fn: function () {
         var k = ks.slice(); k.splice(at, 1); k.splice(at - 1, 0, g.key);
-        self.closeLock(false); self.setOrder(self.withOngoing(k), ctl);
+        self.closeLock(false); self.setOrder(self.fullOrder(g, k), ctl);
       } });
     }
     if (at >= 0 && at < ks.length - 1) {
       entries.push({ label: "Move down", fn: function () {
         var k = ks.slice(); k.splice(at, 1); k.splice(at + 1, 0, g.key);
-        self.closeLock(false); self.setOrder(self.withOngoing(k), ctl);
+        self.closeLock(false); self.setOrder(self.fullOrder(g, k), ctl);
       } });
     }
     if (g.key !== OTHER && g.key !== AMBIGUOUS) {

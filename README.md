@@ -369,7 +369,7 @@ as "Coaching") kept as a Markdown file with YAML frontmatter in one folder. Poin
 with `units=<dir>` in `~/.config/cc-cockpit/config` (`~` is expanded) or `cockpit web --units <dir>`
 (the flag wins). Without a folder nothing changes and `GET /state` has `"units": null`.
 
-It reads the folder on every `/state` and shows, per unit, its priority (position among the projects; ongoing areas have none), open
+It reads the folder on every `/state` and shows, per unit, its priority (position among the projects; ongoing areas have none and are listed above them, in an order of their own), open
 tasks (`- [ ]` items in the body, with optional `(Owner)`, `(waiting on Name)` and `(due YYYY-MM-DD)`),
 links and live sessions; sessions of parked units are listed apart, sessions whose repo several
 active units claim go to "Which unit?", and a repo in no unit gets its own group. Frontmatter keys:
@@ -377,7 +377,7 @@ active units claim go to "Which unit?", and a repo in no unit gets its own group
 `repos` (folders under `/workspaces`), `sessions`, `task_sessions` and `links`. Files that cannot be
 read are skipped and listed under `errors`.
 
-The page can also change units: reorder (priority), rename, merge, park, unpark, delete and create
+The page can also change units: reorder (projects among projects, ongoing units among ongoing units; by dragging or Move up/down in the ⋯ menu), rename, merge, park, unpark, delete and create
 a unit, mark it ongoing, add, remove and rename links, add, tick, edit and reorder tasks, move a
 session to a unit and link a session to a task (`POST /units/order`, `/units/rename`, `/units/merge`,
 `/units/park`, `/units/unpark`, `/units/delete`, `/units/new`, `/units/ongoing`, `/units/links/*`,
