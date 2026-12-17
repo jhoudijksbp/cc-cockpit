@@ -36,7 +36,10 @@ func newFx(t *testing.T) *fx {
 	}
 	dir := filepath.Join(root, "units")
 	base := time.Date(2026, 12, 7, 20, 0, 0, 0, time.UTC)
-	return &fx{t: t, root: root, dir: dir, store: NewStore(dir, tpl), feedOK: true, live: []Live{
+	store := NewStore(dir, tpl)
+	store.StatePath = filepath.Join(t.TempDir(), "state", "unit-state.json")
+	store.Logf = func(string, ...any) {}
+	return &fx{t: t, root: root, dir: dir, store: store, feedOK: true, live: []Live{
 		{ID: "s1", Repo: "a", Status: session.Busy, Since: base},
 		{ID: "s2", Repo: "b", Status: session.Busy, Since: base},
 		{ID: "s3", Repo: "b", Status: session.Waiting, Since: base},
@@ -45,14 +48,29 @@ func newFx(t *testing.T) *fx {
 
 const unitTail = "\nBody\n- [ ] one\n- [x] done\n  - [ ] two\n"
 
+// runtimeKeys are the keys of a unit that live in the unit state, not in the file.
+var runtimeKeys = map[string]bool{"sessions": true, "task_sessions": true}
+
 // put writes a unit file like the helper's tests do: default frontmatter
-// with the given keys replaced or added (JSON values), and a small body.
+// with the given keys replaced or added (JSON values), and a small body. The
+// keys `sessions` and `task_sessions` go to the unit state instead.
 func (f *fx) put(slug string, kv ...any) {
 	f.t.Helper()
-	keys := []string{"name", "kind", "priority", "status", "repos", "sessions"}
-	vals := map[string]any{"name": "U", "kind": "customer", "priority": 5, "status": "active", "repos": []string{}, "sessions": []string{}}
+	keys := []string{"name", "kind", "priority", "status", "repos"}
+	vals := map[string]any{"name": "U", "kind": "customer", "priority": 5, "status": "active", "repos": []string{}}
 	for i := 0; i < len(kv); i += 2 {
 		k := kv[i].(string)
+		if runtimeKeys[k] {
+			st := readState(f.store.StatePath).State
+			u := st.entry(slug)
+			if k == "sessions" {
+				u.Sessions = kv[i+1].([]string)
+			} else {
+				u.TaskSessions = kv[i+1].(map[string]string)
+			}
+			f.writeState(st)
+			continue
+		}
 		if _, ok := vals[k]; !ok {
 			keys = append(keys, k)
 		}
@@ -66,6 +84,21 @@ func (f *fx) put(slug string, kv ...any) {
 	}
 	b.WriteString("---\n" + unitTail)
 	f.raw(slug, b.String())
+}
+
+func (f *fx) writeState(st *State) {
+	f.t.Helper()
+	if err := writeFileAtomic(f.store.StatePath, st.marshal(), 0o600); err != nil {
+		f.t.Fatal(err)
+	}
+}
+
+// unitState is the state of a unit as it is on disk.
+func (f *fx) unitState(slug string) UnitState {
+	if u := readState(f.store.StatePath).State.Units[slug]; u != nil {
+		return *u
+	}
+	return UnitState{}
 }
 
 func (f *fx) raw(slug, text string) {
@@ -107,9 +140,34 @@ func (f *fx) fm(slug string) *Map {
 }
 
 // val is a frontmatter value as plain Go values (Int -> int, list -> []any).
-func (f *fx) val(slug, key string) any { return toGo(f.fm(slug).Val(key)) }
+// For `sessions` and `task_sessions` it is the value in the unit state.
+func (f *fx) val(slug, key string) any {
+	switch key {
+	case "sessions":
+		out := []any{}
+		for _, id := range f.unitState(slug).Sessions {
+			out = append(out, id)
+		}
+		return out
+	case "task_sessions":
+		out := map[string]any{}
+		for id, t := range f.unitState(slug).TaskSessions {
+			out[id] = t
+		}
+		return out
+	}
+	return toGo(f.fm(slug).Val(key))
+}
 
-func (f *fx) has(slug, key string) bool { return f.fm(slug).Has(key) }
+func (f *fx) has(slug, key string) bool {
+	switch key {
+	case "sessions":
+		return len(f.unitState(slug).Sessions) > 0
+	case "task_sessions":
+		return len(f.unitState(slug).TaskSessions) > 0
+	}
+	return f.fm(slug).Has(key)
+}
 
 func (f *fx) input() Input { return Input{Live: f.live, FeedOK: f.feedOK} }
 
@@ -139,7 +197,7 @@ func (f *fx) refused(route string, body map[string]any) string {
 }
 
 func (f *fx) result() Result {
-	us, _, _ := Load(f.dir)
+	us, _, _ := f.store.Load()
 	return Compute(us, f.live)
 }
 
@@ -215,7 +273,7 @@ func TestOrderMakesAutoGroupsFilesAndCreatesDir(t *testing.T) {
 	if !strings.Contains(body, "# a\n") || strings.Contains(body, "{{") || strings.Contains(body, "- [ ]") {
 		t.Fatalf("template not filled or empty task kept: %q", body)
 	}
-	if !strings.HasPrefix(body, "---\n"+fmComment+"name: a\nkind: task\nparents: []\npriority: 2\nstatus: active\nrepos: [a]\nsessions: []\ntags: [context-unit]\n---\n") {
+	if !strings.HasPrefix(body, "---\n"+fmComment+"name: a\nkind: task\nparents: []\npriority: 2\nstatus: active\nrepos: [a]\ntags: [context-unit]\n---\n") {
 		t.Fatalf("frontmatter: %q", body)
 	}
 }
@@ -422,7 +480,7 @@ func TestMoveToNewUnitGoesToBottom(t *testing.T) {
 	f := newFx(t)
 	f.put("x", "name", "X", "priority", 4, "repos", []string{"a"})
 	f.ok("/sessions/move", m("id", "s2", "toNew", "Side project"))
-	want := "---\n" + fmComment + "name: Side project\nkind: task\nparents: []\npriority: 5\nstatus: active\nrepos: []\nsessions: [s2]\ntags: [context-unit]\n---\n"
+	want := "---\n" + fmComment + "name: Side project\nkind: task\nparents: []\npriority: 5\nstatus: active\nrepos: []\ntags: [context-unit]\n---\n"
 	if !strings.HasPrefix(f.text("side-project"), want) {
 		t.Fatalf("new unit: %q", f.text("side-project"))
 	}
@@ -639,7 +697,7 @@ func TestNewUnitCreatedAtBottomAndShownWhileEmpty(t *testing.T) {
 	f.put("x", "name", "X", "priority", 3, "repos", []string{"a"})
 	f.ok("/units/new", m("name", "  Presales ACME "))
 	eq(t, "files", f.files(), []string{"presales-acme.md", "x.md"})
-	want := "---\n" + fmComment + "name: Presales ACME\nkind: task\nparents: []\npriority: 4\nstatus: active\nrepos: []\nsessions: []\ntags: [context-unit]\n---\n\n# Presales ACME\n"
+	want := "---\n" + fmComment + "name: Presales ACME\nkind: task\nparents: []\npriority: 4\nstatus: active\nrepos: []\ntags: [context-unit]\n---\n\n# Presales ACME\n"
 	if !strings.HasPrefix(f.text("presales-acme"), want) {
 		t.Fatalf("new unit: %q", f.text("presales-acme"))
 	}
@@ -698,11 +756,21 @@ func TestOngoing(t *testing.T) {
 
 func TestStoredTemporarySessionIDsAreCleanedOnTheNextWrite(t *testing.T) {
 	f := newFx(t)
-	f.put("u", "name", "U", "priority", 1, "repos", []string{"a"}, "sessions", []string{"keep-me", "pid:192e7502c3e4:1180", "tty:/dev/ttys004"})
+	f.put("u", "name", "U", "priority", 1, "repos", []string{"a"})
 	f.put("v", "name", "V", "priority", 2, "repos", []string{"zz"})
-	eq(t, "before", f.val("u", "sessions"), []any{"keep-me", "pid:192e7502c3e4:1180", "tty:/dev/ttys004"})
-	f.ok("/units/rename", m("key", "v", "name", "V2")) // any write cleans every unit
-	eq(t, "after", f.val("u", "sessions"), []any{"keep-me"})
+	if err := os.MkdirAll(filepath.Dir(f.store.StatePath), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	raw := `{"version": 1, "units": {"u": {"sessions": ["keep-me", "pid:192e7502c3e4:1180", "tty:/dev/ttys004"]}}}`
+	if err := os.WriteFile(f.store.StatePath, []byte(raw), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	eq(t, "read", f.val("u", "sessions"), []any{"keep-me"}) // never read as a session
+	f.ok("/units/rename", m("key", "v", "name", "V2"))      // any write cleans the state
+	b, _ := os.ReadFile(f.store.StatePath)
+	if strings.Contains(string(b), "pid:") || strings.Contains(string(b), "tty:") {
+		t.Fatalf("state: %s", b)
+	}
 }
 
 func TestWrittenFrontmatterStartsWithTheHelperCommentAndHandWrittenGetsIt(t *testing.T) {
@@ -1405,12 +1473,14 @@ func TestMovingASessionDropsItsTaskLink(t *testing.T) {
 	eq(t, "y sessions", f.val("y", "sessions"), []any{})
 }
 
-func TestTaskSessionsKeepOrderAndRoundTrip(t *testing.T) {
+func TestTaskLinksAreAddedToTheStateAndTheFileStaysUntouched(t *testing.T) {
 	f := newFx(t)
 	f.put("u", "name", "U", "priority", 1, "repos", []string{"b"}, "task_sessions", map[string]string{"zz": "two", "aa": "one"})
+	before := f.text("u")
 	f.ok("/sessions/task", m("id", "s2", "task", f.taskRef("u", "one")))
-	if !strings.Contains(f.text("u"), "task_sessions: {aa: one, zz: two, s2: one}\n") {
-		t.Fatal(f.text("u"))
+	eq(t, "links", f.val("u", "task_sessions"), map[string]any{"aa": "one", "zz": "two", "s2": "one"})
+	if f.text("u") != before {
+		t.Fatalf("the unit file changed:\n%s", f.text("u"))
 	}
 }
 

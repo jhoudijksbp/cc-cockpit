@@ -113,6 +113,7 @@ type StartInfo struct {
 // (absolute folders) becomes the unit's `launch`, so the next New session in
 // the unit starts from the same folders and flags. It must run before the
 // session is opened: a failed write must not leave a started session behind.
+// (A launch goes to the unit state, not to the file.)
 func (s *Store) PrepareStart(in Input, key string, task any, launch *Launch) (StartInfo, WriteResult, error) {
 	out := &StartInfo{}
 	res, err := s.Apply("/internal/start", map[string]any{"key": key, "task": task, "launch": launch, "out": out}, in)
@@ -136,11 +137,8 @@ func opStart(e *Edit, c *opCtx, body map[string]any) error {
 		e.Rekeys = append(e.Rekeys, Rekey{key, slug})
 	}
 	if l, _ := body["launch"].(*Launch); l != nil && len(l.Folders) > 0 {
-		// Written as is; the file stays untouched when the launch is the same.
-		m := NewMap()
-		m.Set("folders", StrList(l.Folders...))
-		m.Set("flags", StrList(l.Flags...))
-		e.meta(slug).Set("launch", m)
+		// The state; the unit file is not touched.
+		e.state.entry(slug).Launch = &Launch{Folders: append([]string(nil), l.Folders...), Flags: append([]string{}, l.Flags...)}
 	}
 	out := body["out"].(*StartInfo)
 	out.Slug, out.Task = slug, text
@@ -148,7 +146,7 @@ func opStart(e *Edit, c *opCtx, body map[string]any) error {
 }
 
 // Claim puts a session that appeared in a tab the cockpit opened into the
-// unit (its `sessions`), and links it to the task it was started for.
+// unit (the state's `sessions`), and links it to the task it was started for.
 func (s *Store) Claim(slug, sid, task string) error {
 	_, err := s.Apply("/internal/claim", map[string]any{"slug": slug, "id": sid, "task": task}, Input{})
 	return err

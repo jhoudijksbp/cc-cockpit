@@ -92,13 +92,30 @@ func Units() string {
 
 // History is history in <Dir>/config: the file the web page keeps the
 // sessions it has seen in, so ended ones can be resumed (a leading "~"
-// expanded). "" when unset: no history.
-func History() string {
-	v := read(filepath.Join(Dir(), "config"))["history"]
+// expanded). Unset: <StateDir>/session-history.json when there is a units
+// folder, else "" (no history).
+func History(unitsDir string) string {
+	return fileSetting("history", unitsDir, "session-history.json")
+}
+
+// UnitState is unit_state in <Dir>/config: the file that holds the sessions,
+// task links and launch of the units (a leading "~" expanded). Unset:
+// <StateDir>/unit-state.json when there is a units folder, else "".
+func UnitState(unitsDir string) string {
+	return fileSetting("unit_state", unitsDir, "unit-state.json")
+}
+
+// fileSetting is a file named in the config, else a default file in the state
+// folder for a units folder.
+func fileSetting(key, unitsDir, def string) string {
+	v := read(filepath.Join(Dir(), "config"))[key]
 	if v == "~" || strings.HasPrefix(v, "~/") {
 		if home, err := os.UserHomeDir(); err == nil {
 			return filepath.Join(home, v[1:])
 		}
+	}
+	if v == "" && unitsDir != "" {
+		return filepath.Join(StateDir(), def)
 	}
 	return v
 }

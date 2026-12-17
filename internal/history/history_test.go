@@ -250,3 +250,18 @@ func TestConfirmedEndSkipsTheWait(t *testing.T) {
 		t.Error("Confirm replaces the list")
 	}
 }
+
+func TestSaveCreatesItsFolder(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "state", "cc-cockpit", "session-history.json")
+	s := Open(path, (&clock{t0}).now)
+	s.Observe([]Seen{seen("aaaaaaaa-1", "shop")})
+	if _, err := os.Stat(path); err != nil {
+		t.Fatalf("not written: %v", err)
+	}
+	if got := Open(path, (&clock{t0}).now); got == nil {
+		t.Fatal("not reopened")
+	}
+	if e, ok := Open(path, (&clock{t0}).now).Get("aaaaaaaa-1"); !ok || e.Unit != "shop" {
+		t.Errorf("%+v %v", e, ok)
+	}
+}

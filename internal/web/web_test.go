@@ -419,10 +419,10 @@ func TestGo(t *testing.T) {
 func TestStatic(t *testing.T) {
 	e := newEnv(t, "")
 	for path, typ := range map[string]string{
-		"/":            "text/html; charset=utf-8",
-		"/index.html":  "text/html; charset=utf-8",
-		"/cockpit.js":  "text/javascript; charset=utf-8",
-		"/cockpit.css": "text/css; charset=utf-8",
+		"/":                                 "text/html; charset=utf-8",
+		"/index.html":                       "text/html; charset=utf-8",
+		"/cockpit.js":                       "text/javascript; charset=utf-8",
+		"/cockpit.css":                      "text/css; charset=utf-8",
 		"/fonts/barlow-condensed-500.woff2": "font/woff2",
 		"/fonts/barlow-condensed-700.woff2": "font/woff2",
 	} {

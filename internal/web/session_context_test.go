@@ -37,6 +37,9 @@ func (u *unitEnvT) write(t *testing.T, rel, text string) {
 	if err := os.WriteFile(p, []byte(text), 0o644); err != nil {
 		t.Fatal(err)
 	}
+	if !strings.Contains(rel, "/") {
+		u.srv.MigrateUnits() // a unit file with sessions and task_sessions: the server moves them into its state
+	}
 }
 
 func asJSON(v any) string { b, _ := json.Marshal(v); return string(b) }

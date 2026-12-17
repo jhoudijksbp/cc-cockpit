@@ -5,8 +5,6 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-
-	"cc-cockpit/internal/units"
 )
 
 // registerUnitContext adds the routes of a unit's context on the page.
@@ -32,7 +30,7 @@ func (s *Server) openPathLink(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	refuse := func(reason string) { writeJSON(w, http.StatusOK, map[string]any{"ok": false, "reason": reason}) }
-	us, _, err := units.Load(s.cfg.UnitsDir)
+	us, _, err := s.unitStore().Load()
 	if err != nil {
 		refuse("could not read the unit files")
 		return
