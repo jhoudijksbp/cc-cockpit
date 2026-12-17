@@ -224,7 +224,8 @@
 }
 .cc-cockpit .cc-badge:hover { filter: brightness(1.15); }
 .cc-cockpit .cc-state { flex: none; min-width: 6.6em; color: var(--cc-state); font: 600 15px/1 var(--cc-font-strip); letter-spacing: 0.02em; white-space: nowrap; }
-.cc-cockpit .cc-title { flex: 1 1 8em; min-width: 0; font: 600 17px/1.2 var(--cc-font-strip); letter-spacing: 0.005em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The title is read as a sentence, so it keeps the UI face; the condensed face is for short labels. */
+.cc-cockpit .cc-title { flex: 1 1 8em; min-width: 0; font-size: 15px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* The cells on the right: fixed widths, ruled off like the boxes of a strip, so repo, branch and
    age line up down the whole board. */
 .cc-cockpit .cc-place, .cc-cockpit .cc-time {
@@ -687,18 +688,7 @@
   .cc-cockpit .cc-line { flex-wrap: wrap; }
   .cc-cockpit .cc-title { flex-basis: 8em; }
   .cc-cockpit .cc-ctl { padding: 2px 10px; }
-  /* A narrow tab; once a strip wraps, its cells are no longer a column, so they lose their rules. */
-  .cc-cockpit .cc-unit { padding-left: 44px; }
-  .cc-cockpit .cc-unit::before, .cc-cockpit .cc-unit .cc-rank, .cc-cockpit .cc-unit-head .cc-handle { width: 36px; }
-  .cc-cockpit .cc-unit .cc-rank { font-size: 19px; }
-  .cc-cockpit .cc-section, .cc-cockpit .cc-idleunits, .cc-cockpit .cc-unit-foot, .cc-cockpit .cc-parked-head { margin-left: 0; padding-left: 44px; }
-  .cc-cockpit .cc-section { margin-left: 44px; padding-left: 0; }
-  .cc-cockpit .cc-parked-unit > .cc-list { margin-left: 44px; }
-  .cc-cockpit .cc-state { min-width: 0; }
-  .cc-cockpit .cc-place, .cc-cockpit .cc-time { padding: 0; border-left: 0; line-height: 24px; }
-  .cc-cockpit .cc-place { flex: 1 1 0; min-width: 0; width: auto; }
-  .cc-cockpit .cc-time { width: auto; margin-left: 0; }
-  .cc-cockpit .cc-agents { margin-left: 0; }
+  .cc-cockpit .cc-place { max-width: 100%; }
 }
 
 /* New session: first prompt counter and the command preview */
