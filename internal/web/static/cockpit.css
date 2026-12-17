@@ -539,9 +539,9 @@
 /* The tab takes the colour of the most urgent strip in the bay: red when one waits, yellow when it is your turn. */
 .cc-cockpit .cc-unit:has(> .cc-list > .cc-row.cc-st-idle) { --cc-tab-bg: var(--cc-idle); --cc-tab-on: var(--cc-on-state); }
 .cc-cockpit .cc-unit:has(> .cc-list > .cc-row.cc-st-waiting) { --cc-tab-bg: var(--cc-waiting); --cc-tab-on: var(--cc-on-state); }
-/* Only the name is in the strip face; the task count, links and tools keep the UI face. */
+/* The unit's head is in the UI face; only the tab's rank is in the strip face. */
 .cc-cockpit .cc-unit-head { padding: 0 0 5px; font: 400 14px/1.3 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; letter-spacing: normal; }
-.cc-cockpit .cc-unit-head .cc-group-name { font: 700 19px/1.2 var(--cc-font-strip); letter-spacing: 0.01em; }
+.cc-cockpit .cc-unit-head .cc-group-name { font-size: 16px; font-weight: 700; }
 /* The drag handle sits at the foot of the tab. */
 .cc-cockpit .cc-unit-head .cc-handle { position: absolute; bottom: 12px; left: 0; width: 50px; color: var(--cc-tab-on, var(--cc-dim)); text-align: center; opacity: 0.7; }
 .cc-cockpit .cc-unit-head .cc-handle:hover { opacity: 1; }
