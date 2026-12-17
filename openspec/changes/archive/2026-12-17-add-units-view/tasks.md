@@ -11,5 +11,5 @@
 - [x] 2.3 Keys: 1–9 off in the units view; `data-hide-kinds`; `data-units-base`.
 
 ## 3. On the Mac
-- [ ] 3.1 `units=` pointing at the knowledge base's units: the same groups and order as the current cockpit page.
-- [ ] 3.2 The toggle, and Presets after a reload.
+- [x] 3.1 `units=` pointing at the knowledge base's units: the same groups and order as the current cockpit page.
+- [x] 3.2 The toggle, and Presets after a reload.

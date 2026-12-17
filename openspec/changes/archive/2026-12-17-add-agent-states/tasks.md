@@ -13,5 +13,5 @@
 - [x] 2.3 README.
 
 ## 3. On the Mac
-- [ ] 3.1 A session with a team: an idle lead whose teammates work is under "Agents at work", not Needs you.
-- [ ] 3.2 A teammate that never starts: after 5 minutes `stuck?` in red, and the session in Needs you.
+- [x] 3.1 A session with a team: an idle lead whose teammates work is under "Agents at work", not Needs you.
+- [x] 3.2 A teammate that never starts: after 5 minutes `stuck?` in red, and the session in Needs you.

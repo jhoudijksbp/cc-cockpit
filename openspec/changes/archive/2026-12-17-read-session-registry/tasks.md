@@ -22,6 +22,6 @@
 
 ## 2. On the Mac
 
-- [ ] 2.1 (Mac) With claude-docker from #313 and a rebuilt image, run `./install.sh`, start two
+- [x] 2.1 (Mac) With claude-docker from #313 and a rebuilt image, run `./install.sh`, start two
   sessions from the same preset, and check that the inbox shows both with their own state.
-- [ ] 2.2 (Mac) With claude-docker before #313, check that the inbox works as before.
+- [x] 2.2 (Mac) With claude-docker before #313, check that the inbox works as before.

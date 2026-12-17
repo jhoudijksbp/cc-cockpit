@@ -15,5 +15,5 @@
 
 ## 3. On the Mac
 
-- [ ] 3.1 (Mac) Add `env` lines for two presets, start each with `n`, and check that the window
+- [x] 3.1 (Mac) Add `env` lines for two presets, start each with `n`, and check that the window
   shows the command and that `gh auth status` in the session works.
