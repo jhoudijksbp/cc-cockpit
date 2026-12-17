@@ -316,7 +316,7 @@ alone, so the host keeps that. Keys: `j`/`k` or the arrows walk the sessions, `E
 tasks, `v` switches between Context units and Inbox, `n` and `e` open New session and Edit presets,
 `?` lists the keys.
 
-The embedded page does not have the preview, context units and tasks yet; `cockpit web` itself does.
+The embedded page has everything `cockpit web` has, context units and tasks too. The preview of a session's pane (`p`) is only in the TUI.
 
 ### Clickable links
 
