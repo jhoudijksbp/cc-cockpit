@@ -492,7 +492,8 @@
 
 .cc-cockpit .cc-tasks { margin: 4px 0 0; padding: 2px 4px 2px 14px; border-left: 2px solid var(--cc-strip-edge); list-style: none; }
 .cc-cockpit .cc-task { display: flex; flex-wrap: nowrap; align-items: baseline; gap: 2px 8px; padding: 2px 0; }
-.cc-cockpit .cc-task-text { flex: 0 1 auto; min-width: 0; overflow-wrap: anywhere; }
+/* A long task wraps at a readable length; its tags stay on the right. */
+.cc-cockpit .cc-task-text { flex: 0 1 auto; min-width: 0; max-width: 80ch; overflow-wrap: anywhere; }
 .cc-cockpit .cc-task-fill { flex: 1 1 0; min-width: 0; }
 .cc-cockpit .cc-task.is-done .cc-task-text { text-decoration: line-through; color: var(--cc-dim); }
 .cc-cockpit .cc-tag { color: var(--cc-dim); font-size: 12px; white-space: nowrap; }
@@ -590,9 +591,10 @@
 .cc-cockpit .cc-unit.is-dragging, .cc-cockpit .cc-task.is-dragging { opacity: 0.45; }
 .cc-cockpit .drop-before { box-shadow: 0 -2px 0 var(--cc-accent); }
 .cc-cockpit .drop-after { box-shadow: 0 2px 0 var(--cc-accent); }
-.cc-cockpit .cc-task-cb { margin: 0; align-self: center; accent-color: var(--cc-accent); }
+/* Checkbox, dots and ⋯ sit on the first line of a task that wraps, not in its middle. */
+.cc-cockpit .cc-task-cb { margin: 0; align-self: flex-start; margin-top: 0.3em; accent-color: var(--cc-accent); }
 .cc-cockpit .cc-task-cb:disabled { opacity: 0.5; }
-.cc-cockpit .cc-task .cc-ctl { align-self: center; }
+.cc-cockpit .cc-task .cc-ctl { align-self: flex-start; }
 
 .cc-cockpit .cc-umenu {
   position: absolute;
@@ -698,8 +700,8 @@
 
 /* Task rows: a dot per live linked session, coloured like its row's state */
 .cc-cockpit .cc-task-session {
-  flex: 0 0 0.65em; align-self: center; box-sizing: border-box;
-  width: 0.65em; height: 0.65em; min-width: 0; min-height: 0; margin: 0 2px; padding: 0;
+  flex: 0 0 0.65em; align-self: flex-start; box-sizing: border-box;
+  width: 0.65em; height: 0.65em; min-width: 0; min-height: 0; margin: 0.45em 2px 0; padding: 0;
   border: 0; border-radius: 50%; line-height: 0; cursor: pointer;
   background: var(--cc-state, var(--cc-unknown));
 }
