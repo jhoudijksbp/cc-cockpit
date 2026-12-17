@@ -199,7 +199,7 @@ func TestStartResume(t *testing.T) {
 	if _, why := s.StartResume("aaaaaaaa-1", false); why != "" {
 		t.Errorf("ended: %q", why)
 	}
-	s.MarkResumed("aaaaaaaa-1")
+	s.MarkResumed("aaaaaaaa-1", nil)
 	c.t = t0.Add(5*time.Minute + 30*time.Second)
 	if _, why := s.StartResume("aaaaaaaa-1", false); !strings.Contains(why, "already being resumed") {
 		t.Errorf("guard: %q", why)
@@ -235,7 +235,7 @@ func TestConfirmedEndSkipsTheWait(t *testing.T) {
 	if _, why := s.StartResume("bbbbbbbb-2", false); !strings.Contains(why, "moments ago") {
 		t.Errorf("unconfirmed: %q", why)
 	}
-	s.MarkResumed("aaaaaaaa-1")
+	s.MarkResumed("aaaaaaaa-1", nil)
 	if _, why := s.StartResume("aaaaaaaa-1", false); !strings.Contains(why, "already being resumed") {
 		t.Errorf("guard: %q", why)
 	}

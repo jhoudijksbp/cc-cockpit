@@ -1113,6 +1113,38 @@ func TestAResumedSessionShowsTheLaunchOfItsNewProcess(t *testing.T) {
 	}
 }
 
+// A restart from the page remembers the folders and flags it used, so the next
+// Restart form starts from them even when the launcher of the new process is
+// not found by its terminal.
+func TestAResumeRemembersItsLaunchForTheNextRestart(t *testing.T) {
+	u := unitEnv(t)
+	shopWeb, shared := filepath.Join(u.home, "Projects/shop-web"), filepath.Join(u.home, "Projects/shared")
+	u.ended(t, "22222222-bbbb", nil)
+	body := `{"id":"22222222-bbbb","folders":["~/Projects/shop-web","~/Projects/shared"],"flags":["--yolo"]}`
+	if m := u.body(t, u.post("/sessions/resume", body)); m["ok"] != true {
+		t.Fatalf("%v", m)
+	}
+	if e, _ := u.srv.cfg.History.Get("22222222-bbbb"); e.Launch == nil || strings.Join(e.Launch.Folders, " ") != shopWeb+" "+shared || strings.Join(e.Launch.Flags, " ") != "--yolo" {
+		t.Fatalf("history launch: %+v", e.Launch)
+	}
+	// The resumed session runs; its launcher is not found.
+	u.srv.cfg.LaunchOf = func(session.Session) *history.Launch { return nil }
+	u.snap.Sessions = []session.Session{sess("22222222-bbbb", "/workspaces/shop-web", session.Idle, time.Minute)}
+	*u.clock = u.clock.Add(time.Minute)
+	u.srv.Observe()
+	var got *LaunchView
+	for _, g := range u.unitsState(t).Groups {
+		for _, x := range g.Sessions {
+			if x.ID == "22222222-bbbb" {
+				got = x.Launch
+			}
+		}
+	}
+	if got == nil || strings.Join(got.Folders, " ") != "~/Projects/shop-web ~/Projects/shared" || strings.Join(got.Flags, " ") != "--yolo" {
+		t.Fatalf("live launch (the Restart dialog's): %+v", got)
+	}
+}
+
 func TestAConfirmedEndIsResumableAtOnce(t *testing.T) {
 	u := unitEnv(t)
 	shopWeb := filepath.Join(u.home, "Projects/shop-web")
