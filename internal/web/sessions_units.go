@@ -777,7 +777,7 @@ func (s *Server) resume(w http.ResponseWriter, r *http.Request) {
 		no(err.Error())
 		return
 	}
-	s.cfg.History.MarkResumed(req.ID)
+	s.cfg.History.MarkResumed(req.ID, &history.Launch{Folders: folders, Flags: orEmpty(flags)})
 	if slug != "" {
 		if pane == "" && tty == "" {
 			where += " (Ghostty did not say which terminal, so the session cannot be assigned to its unit)"

@@ -357,11 +357,19 @@ func (s *Store) StartResume(id string, restart bool) (Entry, string) {
 	return e, ""
 }
 
-// MarkResumed starts the guard window of a resume that was opened.
-func (s *Store) MarkResumed(id string) {
+// MarkResumed starts the guard window of a resume that was opened, and
+// remembers the launch it was opened with (nil keeps what was known): the
+// next Restart form starts from it even when the launcher of the new process
+// cannot be found by its terminal.
+func (s *Store) MarkResumed(id string, l *Launch) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	now := s.now()
+	if e, ok := s.entries[id]; ok && l != nil && len(l.Folders) > 0 && !sameLaunch(e.Launch, l) {
+		e.Launch = &Launch{Folders: append([]string{}, l.Folders...), Flags: append([]string{}, l.Flags...)}
+		s.entries[id] = e
+		s.saved = time.Time{} // written on the next pass
+	}
 	for k, t := range s.resumed {
 		if now.Sub(t) >= ResumeGuard {
 			delete(s.resumed, k)
