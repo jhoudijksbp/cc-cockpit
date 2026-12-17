@@ -813,7 +813,7 @@ func TestSessionRoutesRefuseBrowsersAndForeignHosts(t *testing.T) {
 	u := unitEnv(t, sess("11111111-aaaa", "/workspaces/shop-web", session.Busy, 0))
 	post := `{"id":"11111111-aaaa","tasks":["x"]}`
 	// Any Origin, even an allowed one, is refused: a browser always sends one.
-	for _, o := range []string{"http://127.0.0.1:47233", "http://127.0.0.1:8000", "http://evil.example"} {
+	for _, o := range []string{"http://127.0.0.1:47232", "http://127.0.0.1:8000", "http://evil.example"} {
 		if code, _ := u.session("GET", "/session/tasks?id=11111111-aaaa", host, o, ""); code != 403 {
 			t.Errorf("GET with %s: %d", o, code)
 		}
@@ -821,14 +821,14 @@ func TestSessionRoutesRefuseBrowsersAndForeignHosts(t *testing.T) {
 			t.Errorf("POST with %s: %d", o, code)
 		}
 	}
-	if code, _ := u.session("GET", "/session/tasks?id=11111111-aaaa", "evil.example:47233", "", ""); code != 403 {
+	if code, _ := u.session("GET", "/session/tasks?id=11111111-aaaa", "evil.example:47232", "", ""); code != 403 {
 		t.Errorf("foreign host: %d", code)
 	}
 	// The container reaches the host by this name; only the session routes accept it.
-	if code, m := u.session("GET", "/session/tasks?id=11111111-aaaa", "host.docker.internal:47233", "", ""); code != 200 || m["ok"] != true {
+	if code, m := u.session("GET", "/session/tasks?id=11111111-aaaa", "host.docker.internal:47232", "", ""); code != 200 || m["ok"] != true {
 		t.Errorf("from a container: %d %v", code, m)
 	}
-	if code, _ := u.session("GET", "/state", "host.docker.internal:47233", "", ""); code != 403 {
+	if code, _ := u.session("GET", "/state", "host.docker.internal:47232", "", ""); code != 403 {
 		t.Errorf("state from a container: %d", code)
 	}
 	if code, _ := u.session("GET", "/session/tasks?id=x", "host.docker.internal:9999", "", ""); code != 403 {
@@ -1322,7 +1322,7 @@ func TestFsHasTheOriginRulesOfTheOtherRoutes(t *testing.T) {
 	if w := u.do2("GET", "/fs?path=~", "evil.example", "", ""); w.Code != 403 {
 		t.Errorf("foreign host = %d", w.Code)
 	}
-	if w := u.do("POST", "/fs", "http://127.0.0.1:47233", "application/json", "{}"); w.Code != 405 {
+	if w := u.do("POST", "/fs", "http://127.0.0.1:47232", "application/json", "{}"); w.Code != 405 {
 		t.Errorf("POST = %d", w.Code)
 	}
 }

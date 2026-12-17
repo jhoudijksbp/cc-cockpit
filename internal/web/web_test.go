@@ -19,7 +19,7 @@ import (
 
 var t0 = time.Date(2026, 12, 10, 12, 0, 0, 0, time.UTC)
 
-const host = "127.0.0.1:47233"
+const host = "127.0.0.1:47232"
 
 type env struct {
 	srv      *Server
@@ -51,7 +51,7 @@ func newEnv(t *testing.T, presetsText string, ss ...session.Session) *env {
 		}
 	}
 	e.srv = New(Config{
-		Port:    47233,
+		Port:    47232,
 		Origins: []string{"http://127.0.0.1:8000"},
 		Fetch:   func() (session.Snapshot, error) { return e.snap, e.feedErr },
 		Prio:    e.prio, Names: e.names, PresetsPath: e.presetsP,
@@ -95,7 +95,7 @@ func (e *env) state(t *testing.T) State {
 }
 
 func (e *env) post(path, body string) *httptest.ResponseRecorder {
-	return e.do("POST", path, "http://127.0.0.1:47233", "application/json", body)
+	return e.do("POST", path, "http://127.0.0.1:47232", "application/json", body)
 }
 
 func ids(g Group) string {
@@ -221,7 +221,7 @@ func TestFeedUnreachable(t *testing.T) {
 
 func TestHostCheck(t *testing.T) {
 	e := newEnv(t, "")
-	for _, h := range []string{"127.0.0.1:47233", "localhost:47233", "[::1]:47233"} {
+	for _, h := range []string{"127.0.0.1:47232", "localhost:47232", "[::1]:47232"} {
 		r := httptest.NewRequest("GET", "/", nil)
 		r.Host = h
 		w := httptest.NewRecorder()
@@ -230,7 +230,7 @@ func TestHostCheck(t *testing.T) {
 			t.Errorf("host %s = %d", h, w.Code)
 		}
 	}
-	for _, h := range []string{"evil.example:47233", "127.0.0.1:1", "127.0.0.1", "127.0.0.1.evil.example:47233"} {
+	for _, h := range []string{"evil.example:47232", "127.0.0.1:1", "127.0.0.1", "127.0.0.1.evil.example:47232"} {
 		for _, path := range []string{"/", "/state", "/cockpit.js"} {
 			r := httptest.NewRequest("GET", path, nil)
 			r.Host = h
@@ -276,7 +276,7 @@ func TestOriginRules(t *testing.T) {
 		t.Errorf("a refused POST changed the priority to %d", got)
 	}
 	// Own origin on localhost.
-	if w := e.do("POST", "/priority", "http://localhost:47233", "application/json", body); w.Code != 200 {
+	if w := e.do("POST", "/priority", "http://localhost:47232", "application/json", body); w.Code != 200 {
 		t.Errorf("POST localhost origin = %d %s", w.Code, w.Body)
 	}
 }
@@ -301,7 +301,7 @@ func TestPreflight(t *testing.T) {
 
 func TestPostValidation(t *testing.T) {
 	e := newEnv(t, "", sess("a", "/workspaces/x", session.Idle, 0))
-	o := "http://127.0.0.1:47233"
+	o := "http://127.0.0.1:47232"
 	cases := []struct {
 		name, ctype, body, path string
 		want                    int
@@ -453,12 +453,12 @@ func TestStatic(t *testing.T) {
 }
 
 func TestValidate(t *testing.T) {
-	for _, a := range []string{"127.0.0.1:47233", "localhost:1", "[::1]:2", "127.0.0.2:3"} {
+	for _, a := range []string{"127.0.0.1:47232", "localhost:1", "[::1]:2", "127.0.0.2:3"} {
 		if err := ValidateListen(a); err != nil {
 			t.Errorf("listen %s: %v", a, err)
 		}
 	}
-	for _, a := range []string{"0.0.0.0:1", ":47233", "192.168.1.5:1", "example.com:1", "127.0.0.1"} {
+	for _, a := range []string{"0.0.0.0:1", ":47232", "192.168.1.5:1", "example.com:1", "127.0.0.1"} {
 		if err := ValidateListen(a); err == nil {
 			t.Errorf("listen %s accepted", a)
 		}

@@ -24,7 +24,7 @@
 ## 4. Getting the context into sessions
 
 - [x] 4.1 `/session/context?format=text` renders the context as Markdown, empty for a session outside a unit; route tests
-- [x] 4.2 `plugins/cu/commands/context.md`: the `/cu:context` command (tries `$CC_COCKPIT_URL`, ports 47233 and 47232; one line on no unit, a refusal or an unreachable cockpit); in the `cu` plugin, with `/cu:update` (was ai-wingman's `/unit-tasks`)
+- [x] 4.2 `plugins/cu/commands/context.md`: the `/cu:context` command (tries `$CC_COCKPIT_URL`, then port 47232; one line on no unit, a refusal or an unreachable cockpit); in the `cu` plugin, with `/cu:update` (was ai-wingman's `/unit-tasks`)
 - [x] 4.3 `cockpit hook install|uninstall|print` (opt-in, not run by `install.sh`): one shell command in an existing `settings.docker.json` (key order and the user's hooks kept, dated backup, idempotent, never creates the file); Go tests on settings files with the user's own hooks, and the command run with `sh` against a stub server (answer, ID from the environment, no ID, server down)
 - [x] 4.4 Review fixes: a pending start goes to one session only; no text for a session outside a unit; appends written last; only the task's own unit folder is read or appended to; tests for each
 - [x] 4.2a The repository is a plugin marketplace (`.claude-plugin/marketplace.json`) with the `cu` plugin; `claude plugin validate .` passes

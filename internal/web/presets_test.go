@@ -597,7 +597,7 @@ func TestNewRoutesNeedOrigin(t *testing.T) {
 		if w := e.post(p, `{}`); w.Code == 403 {
 			t.Errorf("%s refused our own origin", p)
 		}
-		if w := e.do("POST", p, "http://127.0.0.1:47233", "text/plain", `{}`); w.Code != 415 {
+		if w := e.do("POST", p, "http://127.0.0.1:47232", "text/plain", `{}`); w.Code != 415 {
 			t.Errorf("%s as text/plain: %d", p, w.Code)
 		}
 		if w := e.do("GET", p, "", "", ""); w.Code != 405 {

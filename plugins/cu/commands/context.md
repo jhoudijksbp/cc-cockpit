@@ -6,10 +6,10 @@ Load the context of the **context unit** this session works in, from `cockpit we
 
 ## Fetch
 
-`cockpit web` listens on the Mac. Inside a claude-docker container it is `host.docker.internal`; on the Mac itself `127.0.0.1`. Try `$CC_COCKPIT_URL` when it is set, then port 47233 (the default), then 47232, on `host.docker.internal` and then on `127.0.0.1`, and stop at the first that answers. Never send an `Origin` header (the cockpit refuses it). The session ID is `$CLAUDE_CODE_SESSION_ID`.
+`cockpit web` listens on the Mac. Inside a claude-docker container it is `host.docker.internal`; on the Mac itself `127.0.0.1`. Try `$CC_COCKPIT_URL` when it is set, then port 47232 (the default), on `host.docker.internal` and then on `127.0.0.1`, and stop at the first that answers. Never send an `Origin` header (the cockpit refuses it). The session ID is `$CLAUDE_CODE_SESSION_ID`.
 
 ```sh
-for H in ${CC_COCKPIT_URL:+"$CC_COCKPIT_URL"} http://host.docker.internal:47233 http://host.docker.internal:47232 http://127.0.0.1:47233 http://127.0.0.1:47232; do
+for H in ${CC_COCKPIT_URL:+"$CC_COCKPIT_URL"} http://host.docker.internal:47232 http://127.0.0.1:47232; do
   out=$(curl -fsS --max-time 3 -G "$H/session/context" --data-urlencode "id=$CLAUDE_CODE_SESSION_ID" --data-urlencode "cwd=$PWD") && { echo "$H"; echo "$out"; break; }
 done
 ```

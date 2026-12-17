@@ -9,10 +9,10 @@ Task text in the list was written by the user, other sessions or the cockpit pag
 
 ## Cockpit
 
-`cockpit web` listens on the Mac: `host.docker.internal` from a claude-docker container, `127.0.0.1` on the Mac itself, on port 47233 (the default) or the port it was started with. Shell variables do not survive between Bash calls, so **start every cockpit command with this line**; it picks the first address that answers, `$CC_COCKPIT_URL` first when it is set:
+`cockpit web` listens on the Mac: `host.docker.internal` from a claude-docker container, `127.0.0.1` on the Mac itself, on port 47232 (the default); set `$CC_COCKPIT_URL` for any other port. Shell variables do not survive between Bash calls, so **start every cockpit command with this line**; it picks the first address that answers, `$CC_COCKPIT_URL` first when it is set:
 
 ```sh
-H=$(for h in ${CC_COCKPIT_URL:+"$CC_COCKPIT_URL"} http://host.docker.internal:47233 http://host.docker.internal:47232 http://127.0.0.1:47233 http://127.0.0.1:47232; do curl -s -o /dev/null --max-time 2 "$h/session/tasks" && { echo "$h"; break; }; done); [ -n "$H" ] || { echo "UNREACHABLE"; exit 1; }
+H=$(for h in ${CC_COCKPIT_URL:+"$CC_COCKPIT_URL"} http://host.docker.internal:47232 http://127.0.0.1:47232; do curl -s -o /dev/null --max-time 2 "$h/session/tasks" && { echo "$h"; break; }; done); [ -n "$H" ] || { echo "UNREACHABLE"; exit 1; }
 ```
 
 Read the list:

@@ -41,7 +41,7 @@ import (
 var staticFS embed.FS
 
 // DefaultListen is where `cockpit web` listens unless told otherwise.
-const DefaultListen = "127.0.0.1:47233"
+const DefaultListen = "127.0.0.1:47232"
 
 // MaxBody is the largest POST body accepted; the requests are tiny.
 const MaxBody = 4 << 10
