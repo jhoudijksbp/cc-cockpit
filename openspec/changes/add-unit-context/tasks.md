@@ -1,10 +1,10 @@
 ## 1. Unit files: instructions, path links, task documents
 
-- [ ] 1.1 `internal/units`: read the `## Instructions` section (up to the next `##`) into the unit; unit tests for present, absent, last section and a heading inside a code block
-- [ ] 1.2 `internal/units`: accept link kind `path` (absolute path, kept as written); tests for a valid path, a relative path refused, and round-trip through the frontmatter writer (golden output unchanged for existing kinds)
-- [ ] 1.3 `internal/units`: parse a trailing `[doc](<slug>/<name>.md)` link off a task line into the task's document, not its text, owner, waiting-on or due; tests with each tag combination and a link elsewhere in the line (stays text)
-- [ ] 1.4 `internal/units`: keep the document link when a task is edited, moved or ticked; tests on the existing edit, reorder and done operations
-- [ ] 1.5 `internal/units`: create a task document (name from the task text, unique within the unit folder, never renamed) from `doc_template=<file>` (default `templates/task.md` beside the unit template, else a built-in body) and add the link to the task line; refuse when the task has one; tests for both, and for a stale `{line, raw}`
+- [x] 1.1 `internal/units`: read the `## Instructions` section (up to the next `##`) into the unit; unit tests for present, absent, last section and a heading inside a code block
+- [x] 1.2 `internal/units`: accept link kind `path` (absolute path, kept as written); tests for a valid path, a relative path refused, and round-trip through the frontmatter writer (golden output unchanged for existing kinds)
+- [x] 1.3 `internal/units`: parse a trailing `[doc](<slug>/<name>.md)` link off a task line into the task's document, not its text, owner, waiting-on or due; tests with each tag combination and a link elsewhere in the line (stays text)
+- [x] 1.4 `internal/units`: keep the document link when a task is edited, moved or ticked; tests on the existing edit, reorder and done operations
+- [x] 1.5 `internal/units`: create a task document (name from the task text, unique within the unit folder, never renamed) from `doc_template=<file>` (default `templates/task.md` beside the unit template, else a built-in body) and add the link to the task line; refuse when the task has one; tests for both, and for a stale `{line, raw}`
 
 ## 2. Page and its routes
 
