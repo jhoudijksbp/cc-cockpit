@@ -402,7 +402,10 @@ of one of its open tasks) and `prompt` (the first message, at most 4000 characte
 task are checked before anything opens; the session that shows up in the new pane or tab goes to the
 unit's `sessions` and is linked to the task (`task_sessions`). The prompt does not go into the typed
 line (macOS cuts a line typed into a new tab at 1024 bytes): it is written to a private file in
-`$TMPDIR/cc-cockpit-prompts/` that the shell reads and removes. `POST /presets/save` with `unit` adds
+`$TMPDIR/cc-cockpit-prompts/` that the shell reads and removes. Claude takes a first prompt that
+starts with `/` as a slash command and drops one it does not know, so the form starts a task whose text
+starts with `/` as `Task: <text>` (remove `Task: ` when the task is a command), and warns under any
+prompt that starts with `/`. `POST /presets/save` with `unit` adds
 the saved preset to the unit's `presets`.
 
 **History and resume.** With `history=<file>` in the config (`~` expanded; the Python helper's

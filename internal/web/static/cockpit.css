@@ -608,6 +608,8 @@
 /* New session: first prompt counter and the command preview */
 .cc-cockpit .cc-count { display: block; margin-top: 2px; font-size: 12px; }
 .cc-cockpit .cc-count.is-over { color: var(--cc-waiting); }
+.cc-cockpit .cc-slash-hint { display: block; margin-top: 2px; font-size: 12px; color: var(--cc-waiting); }
+.cc-cockpit .cc-slash-hint[hidden] { display: none; }
 .cc-cockpit .cc-preview { margin: 0; padding: 6px 8px; border-radius: 4px; background: var(--cc-hover, rgba(127,127,127,.12)); font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
 
 /* Task rows: a dot per live linked session, coloured like its row's state */
