@@ -19,7 +19,10 @@ func TestParseLauncher(t *testing.T) {
 		{"claude-docker --gh -- \"fix the billing; drop it\"", []string{"--gh"}, true},
 		{"claude-docker $(evil)", nil, false},
 		{"claude-docker a;b", nil, false},
+		{"bash /Users/x/bin/claude-docker /Users/x/git-work/cc-cockpit --yolo --gh -- fix it", []string{"/Users/x/git-work/cc-cockpit", "--yolo", "--gh"}, true},
+		{"/bin/zsh /usr/local/bin/claude-docker --gh", []string{"--gh"}, true},
 		{"vim claude-docker", nil, false},
+		{"bash claude-docker-old --gh", nil, false},
 		{"docker run --rm -it claude-code:local", nil, false},
 		{"claude-docker " + strings.Repeat("a ", 21), nil, false},
 		{"", nil, false},
@@ -38,13 +41,19 @@ const ps = `  101 ttys001  -zsh
   204 ttys007  bash /Users/x/src/claude-docker/run.sh ../infra --gh -- do it
   205 ttys008  claude-docker $(x)
   abc ttys009  claude-docker
+  206 ttys010  bash /opt/homebrew/bin/claude-docker ~/w --gh
+  207 ttys010  bash /opt/homebrew/Cellar/claude-docker/1.6.0/libexec/run.sh ~/w --gh
 `
 
 func TestParseProcs(t *testing.T) {
-	// 202 is bash running the launcher by its installed name, which is not
-	// the launcher's own command line; 203 has no terminal; 205 has a
-	// metacharacter; abc is no pid.
-	want := []Proc{{PID: 204, TTY: "/dev/ttys007", Args: []string{"../infra", "--gh"}}}
+	// 202 is bash running the launcher script (a wrapper in ~/bin, say);
+	// 203 has no terminal; 205 has a metacharacter; abc is no pid; 207 is the
+	// launcher the shim 206 started, with the same arguments, so it counts once.
+	want := []Proc{
+		{PID: 202, TTY: "/dev/ttys004", Args: []string{"--yolo"}},
+		{PID: 204, TTY: "/dev/ttys007", Args: []string{"../infra", "--gh"}},
+		{PID: 206, TTY: "/dev/ttys010", Args: []string{"~/w", "--gh"}},
+	}
 	if got := ParseProcs(ps, Launcher); !reflect.DeepEqual(got, want) {
 		t.Errorf("got %+v", got)
 	}
