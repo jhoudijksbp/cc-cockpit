@@ -95,7 +95,7 @@ func (s *Server) rekey(rks []units.Rekey) {
 }
 
 // registerSessionsUnits adds the routes of the unit features: resume, the
-// session routes of the /unit-tasks command and "Sync now".
+// session routes of the /cu:update command and "Sync now".
 func (s *Server) registerSessionsUnits() {
 	s.mux.HandleFunc("/sessions/resume", s.api(http.MethodPost, s.resume))
 	s.mux.HandleFunc("/sync/now", s.api(http.MethodPost, s.syncNow))
@@ -129,7 +129,7 @@ func (s *Server) sessionHost(r *http.Request) bool {
 	return strings.ToLower(r.Host) == "host.docker.internal:"+fmt.Sprint(s.cfg.Port)
 }
 
-// sessionAPI wraps a route of the /unit-tasks command: no Origin at all (a
+// sessionAPI wraps a route of the /cu:update command: no Origin at all (a
 // browser always sends one, so no web page can call it) and, like every
 // route, a local Host. The session must be live in the feed.
 func (s *Server) sessionAPI(method string, h http.HandlerFunc) http.HandlerFunc {

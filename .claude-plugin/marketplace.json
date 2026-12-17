@@ -1,0 +1,12 @@
+{
+  "name": "cc-cockpit",
+  "owner": { "name": "cc-cockpit" },
+  "description": "Claude Code commands for cc-cockpit.",
+  "plugins": [
+    {
+      "name": "cu",
+      "source": "./plugins/cu",
+      "description": "Context unit commands: /cu:context loads this session's context unit from cockpit web, /cu:update proposes changes to its task list."
+    }
+  ]
+}

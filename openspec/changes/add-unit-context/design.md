@@ -43,9 +43,11 @@ Ticking a task keeps its document.
 session's unit by `sessions`, else its task start, else the one active unit that claims the repo of
 `cwd`.
 
-A session gets it with `/cu:context`, a command file like `/unit-tasks`: commands in
-`~/.claude/commands/` reach every container with no install step and no settings change, and the
-port is written in the command (it tries 47233, then 47232, or `$CC_COCKPIT_URL`). A line in the
+A session gets it with `/cu:context`, a command in the `cu` Claude Code plugin that this repository
+ships as a marketplace (`plugins/cu/`). A plugin is installed once (in claude-docker, in the shared
+volume) and updates with the repository, so the command changes in the same commit as its routes;
+no copy in a dotfiles or ai-wingman repo to drift. `/unit-tasks` moves into it as `/cu:update`. The
+port is written in the commands (they try 47233, then 47232, or `$CC_COCKPIT_URL`). A line in the
 user's global `CLAUDE.md` can ask Claude to run it at the start of a session.
 
 ## C5. The start race
