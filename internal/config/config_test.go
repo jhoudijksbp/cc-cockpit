@@ -171,21 +171,3 @@ func TestDocTemplate(t *testing.T) {
 		t.Fatalf("got %q, want %q", got, want)
 	}
 }
-
-func TestListen(t *testing.T) {
-	dir := t.TempDir()
-	t.Setenv("XDG_CONFIG_HOME", dir)
-	if Listen() != "" {
-		t.Fatal("not unset by default")
-	}
-	cfg := filepath.Join(dir, "cc-cockpit", "config")
-	if err := os.MkdirAll(filepath.Dir(cfg), 0o700); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(cfg, []byte("listen = 127.0.0.1:47232\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if got := Listen(); got != "127.0.0.1:47232" {
-		t.Fatalf("got %q", got)
-	}
-}

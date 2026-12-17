@@ -90,18 +90,45 @@ func TestSessionContextBeforeTheFeedListsTheSession(t *testing.T) {
 		t.Fatalf("%v", m)
 	}
 	// Another repo: not this start. billing-api is in no unit, so the note says so.
-	if m := u.context(t, "fresh", "/workspaces/other"); m["unit"] != nil || !strings.Contains(m["note"].(string), "the repo other is in no context unit") {
+	if m := u.context(t, "other", "/workspaces/other"); m["unit"] != nil || !strings.Contains(m["note"].(string), "the repo other is in no context unit") {
 		t.Fatalf("%v", m)
 	}
-	// Two starts for the same repo: no guess; the repo rule applies (shop-web is the unit's repo).
+	// The start is fresh's now: fresh keeps getting it, another session in the same repo does not.
+	if m := u.context(t, "fresh", "/workspaces/billing-api"); m["unit"] != "Shop checkout" || m["task"] == nil {
+		t.Fatalf("again: %v", m)
+	}
+	if m := u.context(t, "stranger", "/workspaces/billing-api"); m["unit"] != nil {
+		t.Fatalf("stranger got the start: %v", m)
+	}
+	// A second start for the same repo goes to the next session that asks, and only to it.
 	if m := u.body(t, u.post("/sessions/new", newBody(`,"unit":"shop"`))); m["ok"] != true {
 		t.Fatalf("%v", m)
 	}
-	if m := u.context(t, "fresh", "/workspaces/billing-api"); m["unit"] != nil {
-		t.Fatalf("two starts: %v", m)
+	if m := u.context(t, "second", "/workspaces/billing-api"); m["unit"] != "Shop checkout" || m["task"] != nil {
+		t.Fatalf("second start: %v", m)
+	}
+	if m := u.context(t, "third", "/workspaces/billing-api"); m["unit"] != nil {
+		t.Fatalf("third: %v", m)
 	}
 	if m := u.context(t, "fresh", "/workspaces/shop-web/.claude/worktrees/x"); m["unit"] != "Shop checkout" || m["task"] != nil {
 		t.Fatalf("by repo: %v", m)
+	}
+}
+
+func TestSessionDocumentsStayInTheirUnit(t *testing.T) {
+	u := unitEnv(t, sess("aaaa", "/workspaces/shop-web", session.Busy, 0))
+	u.write(t, "shop.md", strings.Replace(ctxUnit, "[doc](shop/fix-the-cart.md)", "[doc](other/secret.md)", 1))
+	u.write(t, "other/secret.md", "not yours\n")
+	m := u.context(t, "aaaa", "")
+	if tv := m["task"].(map[string]any); tv["doc"] != nil || tv["document"] != nil {
+		t.Errorf("read another unit's document: %v", tv)
+	}
+	_, r := u.session("POST", "/session/docs/append", "host.docker.internal:47233", "", `{"id":"aaaa","text":"x"}`)
+	if r["ok"] != false || !strings.Contains(r["reason"].(string), "another unit's folder") {
+		t.Errorf("append: %v", r)
+	}
+	if b, _ := os.ReadFile(filepath.Join(u.dir, "other", "secret.md")); string(b) != "not yours\n" {
+		t.Errorf("other unit's document changed: %q", b)
 	}
 }
 
@@ -219,7 +246,7 @@ func TestSessionContextAsText(t *testing.T) {
 			t.Errorf("missing %q in:\n%s", want, got)
 		}
 	}
-	if got := text("tools-id"); got != "# Context unit\n\nThis session is not in a context unit of the cockpit: the repo tools is in no context unit: assign it to one on the cockpit page.\n" {
+	if got := text("tools-id"); got != "" { // outside a unit: nothing, also not a note
 		t.Errorf("no unit: %q", got)
 	}
 	if got := text(""); got != "" {

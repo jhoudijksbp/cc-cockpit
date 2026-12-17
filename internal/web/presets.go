@@ -694,7 +694,10 @@ type pendingName struct {
 	unit, task string
 	// repo is the repo of the start's first folder: a session asking for its
 	// context before the feed lists it is matched by it.
-	repo   string
+	repo string
+	// asked is the session that got this start's unit and task from
+	// /session/context before the feed listed it; no other session gets them.
+	asked  string
 	since  time.Time
 	before map[string]bool // sessions that were there already
 }

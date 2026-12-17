@@ -9,7 +9,6 @@ import (
 	"path/filepath"
 	"time"
 
-	"cc-cockpit/internal/config"
 	"cc-cockpit/internal/hook"
 	"cc-cockpit/internal/web"
 )
@@ -23,7 +22,7 @@ func runHook(args []string) error {
 	fs := flag.NewFlagSet("hook", flag.ExitOnError)
 	home, _ := os.UserHomeDir()
 	settings := fs.String("settings", filepath.Join(home, ".claude", "settings.docker.json"), "claude-docker's settings file")
-	url := fs.String("url", hookURL(), "cockpit web as a container reaches it")
+	url := fs.String("url", hookURL(), "cockpit web as a container reaches it (its --listen port)")
 	_ = fs.Parse(args[1:])
 	switch args[0] {
 	case "install":
@@ -59,16 +58,9 @@ func runHook(args []string) error {
 	return nil
 }
 
-// hookURL is cockpit web as a container reaches it: host.docker.internal at
-// the port of `listen` in the config, else the default port.
+// hookURL is cockpit web as a container reaches it at the default port; a
+// cockpit web started with another --listen needs --url.
 func hookURL() string {
-	addr := config.Listen()
-	if addr == "" {
-		addr = web.DefaultListen
-	}
-	_, port, err := net.SplitHostPort(addr)
-	if err != nil {
-		_, port, _ = net.SplitHostPort(web.DefaultListen)
-	}
+	_, port, _ := net.SplitHostPort(web.DefaultListen)
 	return "http://host.docker.internal:" + port
 }

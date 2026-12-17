@@ -175,6 +175,9 @@ func opSessionDocAppend(e *Edit, c *opCtx, body map[string]any) error {
 		return err
 	}
 	if t.Doc != "" {
+		if !strings.HasPrefix(t.Doc, slug+"/") {
+			return reject("the task links a document in another unit's folder; fix the link in the unit file")
+		}
 		e.appendDoc(t.Doc, text)
 		return nil
 	}

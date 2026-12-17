@@ -59,7 +59,7 @@ func (s *Server) sessionContext(sid, cwd string) map[string]any {
 	}
 	slug, task := "", ""
 	if !known {
-		slug, task = s.pendingFor(repo)
+		slug, task = s.pendingFor(repo, sid)
 	}
 	if slug == "" {
 		if !known && repo != "" {
@@ -104,7 +104,7 @@ func (s *Server) sessionContext(sid, cwd string) map[string]any {
 		if t.Due != "" {
 			tv["due"] = t.Due
 		}
-		if t.Doc != "" {
+		if t.Doc != "" && strings.HasPrefix(t.Doc, slug+"/") { // a link into another unit's folder is not this task's
 			tv["doc"] = t.Doc
 			if text, ok := s.readDoc(t.Doc); ok {
 				tv["document"] = capText(text, MaxTaskDocument, filepath.Join(s.cfg.UnitsDir, t.Doc))
@@ -117,16 +117,15 @@ func (s *Server) sessionContext(sid, cwd string) map[string]any {
 }
 
 // contextText is the answer as Markdown for Claude's context (what the
-// SessionStart hook prints); "" when the answer is a refusal.
+// SessionStart hook prints); "" for a refusal and for a session outside a
+// unit, so sessions that have nothing to do with units get nothing.
 func (s *Server) contextText(ctx map[string]any, sid string) string {
 	if ctx["ok"] != true {
 		return ""
 	}
 	var b strings.Builder
-	if ctx["unit"] == nil {
-		note, _ := ctx["note"].(string)
-		b.WriteString("# Context unit\n\nThis session is not in a context unit of the cockpit: " + note + ".\n")
-		return b.String()
+	if ctx["unit"] == nil { // nothing to add; the note is in the JSON answer
+		return ""
 	}
 	unit, _ := ctx["unit"].(string)
 	fmt.Fprintf(&b, "# Context unit: %s\n\nThis session works in the context unit %q on the user's cockpit: a piece of work "+
@@ -182,24 +181,34 @@ func noUnit(note string) map[string]any {
 	return map[string]any{"ok": true, "unit": nil, "note": note}
 }
 
-// pendingFor is the unit and task of the one pending page start for a repo.
-func (s *Server) pendingFor(repo string) (slug, task string) {
+// pendingFor is the unit and task of the page start a session that the feed
+// does not list yet came from: the one it got before, else the one start for
+// its repo that no other session has asked for (which is then its own).
+func (s *Server) pendingFor(repo, sid string) (slug, task string) {
 	if repo == "" {
 		return "", ""
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	free := -1
 	n := 0
-	for _, p := range s.pending {
-		if p.unit != "" && p.repo == repo && s.cfg.Now().Sub(p.since) < PendingFor {
-			n++
-			slug, task = p.unit, p.task
+	for i := range s.pending {
+		p := &s.pending[i]
+		if p.unit == "" || p.repo != repo || s.cfg.Now().Sub(p.since) >= PendingFor {
+			continue
+		}
+		if p.asked == sid {
+			return p.unit, p.task
+		}
+		if p.asked == "" {
+			free, n = i, n+1
 		}
 	}
 	if n != 1 {
 		return "", ""
 	}
-	return slug, task
+	s.pending[free].asked = sid
+	return s.pending[free].unit, s.pending[free].task
 }
 
 func groupOfSession(res units.Result, sid string) (units.Group, bool) {

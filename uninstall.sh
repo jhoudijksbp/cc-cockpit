@@ -36,10 +36,6 @@ if command -v tmux >/dev/null 2>&1 && tmux info >/dev/null 2>&1; then
   tmux set-option -g status-right "${right/ \#\($BIN status\)/}" 2>/dev/null || true
 fi
 
-# The unit context hook: out of settings.docker.json, the rest of it stays.
-if [ -x "$BIN" ]; then
-  "$BIN" hook uninstall || say "Could not remove the unit context hook from ~/.claude/settings.docker.json (see above)."
-fi
 rm -f "$BIN"
 if command -v docker >/dev/null 2>&1; then
   docker rm -f "$FEED" >/dev/null 2>&1 || true

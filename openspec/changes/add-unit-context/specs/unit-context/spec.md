@@ -79,14 +79,20 @@ task document at 16 KB, each with a note that names the full file.
 - **THEN** the answer holds its first 16 KB and a note naming the file
 
 ### Requirement: Context before the feed sees the session
-A session that the feed does not know yet SHALL get the context of the page start it came from when
-exactly one pending start is for the repository of `cwd`; else of the one active unit that lists
-that repository.
+A session that the feed does not know yet SHALL get the context of the page start it came from: the
+pending start for the repository of `cwd` it got before, else the only one no other session has
+asked for, which is then its own; else the context of the one active unit that lists that
+repository. Only a document in the task's own unit folder SHALL be read or appended to.
 
 #### Scenario: Asked at the very start
 - **GIVEN** a session started from the page for a task in `/workspaces/shop`, not yet in the feed
 - **WHEN** it asks for its context with that `cwd`
 - **THEN** the answer is that unit and that task
+
+#### Scenario: Another session in the same repository
+- **GIVEN** that start was given to one session that asked
+- **WHEN** another session in `/workspaces/shop`, not yet in the feed, asks
+- **THEN** it does not get that task
 
 ### Requirement: A session outside a unit
 For a session in no unit, the route SHALL answer `unit: null` with a note that says the repository
@@ -107,13 +113,32 @@ same rules as `/session/context`, refuse a session that has no task, and refuse 
 - **WHEN** it appends "The checkout fails on empty carts."
 - **THEN** the task has a document that ends with that text
 
-### Requirement: Context at session start
-A SessionStart hook SHALL, at the start and at the resume of a Claude session in a container, ask
-`/session/context` for that session and give the answer to Claude as context. When the helper does
-not answer within 3 seconds, refuses, or units are not configured, the hook SHALL add nothing and
-SHALL NOT fail the start.
+### Requirement: Context on demand
+The `/cu:context` command SHALL fetch `/session/context` for the session it runs in and give the
+answer to Claude as context, saying in one line which unit and task the session works in, or why
+there is none (the cockpit unreachable, a refusal, or no unit).
+
+#### Scenario: Load the context
+- **GIVEN** a session started from the page for a task
+- **WHEN** the user runs `/cu:context`
+- **THEN** Claude has the unit's instructions, references, the task and its document, and names the unit and task
+
+### Requirement: Opt-in hook
+`cockpit hook install` SHALL add one SessionStart entry to an existing
+`~/.claude/settings.docker.json` that prints the text form of `/session/context`, keeping the rest of
+the file, with a dated backup, and changing nothing when the entry is there; it SHALL NOT create the
+file. `cockpit hook uninstall` SHALL remove exactly that entry. The install script SHALL NOT run it.
+
+#### Scenario: Install twice, then uninstall
+- **GIVEN** a `settings.docker.json` with the user's own hooks
+- **WHEN** `cockpit hook install` runs twice and then `cockpit hook uninstall`
+- **THEN** the file had one unit context entry after the installs, and has the user's hooks and no entry after the uninstall
+
+### Requirement: The hook never stands in the way
+The hook SHALL add nothing, and not fail the start, when the cockpit does not answer within 3
+seconds, refuses, or the session is in no unit.
 
 #### Scenario: The cockpit is not running
-- **GIVEN** `cockpit web` is not running
+- **GIVEN** the hook is installed and `cockpit web` is not running
 - **WHEN** a session starts
 - **THEN** it starts normally, at most 3 seconds later, without unit context

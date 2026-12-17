@@ -35,48 +35,45 @@ reading the file. The task syntax (owner, waiting on, due) is unchanged; the lin
 task's text. `<name>` is derived from the task text when the document is created and never changes.
 Ticking a task keeps its document.
 
-## C4. Sessions pull context through a route; the hook makes that automatic
+## C4. Sessions pull context through a route, by command
 
-`GET /session/context?id=<id>&cwd=<dir>` answers `{ok, unit, instructions, references, task}`.
-It follows the `/session/tasks` rules (no `Origin`, `host.docker.internal` accepted, 404 without
-units). It resolves the unit like the page does: the session's unit by `sessions`, else its task
-start, else the one active unit that claims the repo of `cwd`.
+`GET /session/context?id=<id>&cwd=<dir>` answers `{ok, unit, instructions, references, task}`
+(Markdown with `format=text`). It follows the `/session/tasks` rules (no `Origin`,
+`host.docker.internal` accepted, 404 without units). It resolves the unit like the page does: the
+session's unit by `sessions`, else its task start, else the one active unit that claims the repo of
+`cwd`.
 
-The hook runs at SessionStart (`startup` and `resume`). It reads the session ID and `cwd` from its
-input, calls the route with a 3 s timeout, and prints the answer as `additionalContext`. On any
-failure it prints nothing and exits 0: a missing cockpit must never break a session.
+A session gets it with `/cu:context`, a command file like `/unit-tasks`: commands in
+`~/.claude/commands/` reach every container with no install step and no settings change, and the
+port is written in the command (it tries 47233, then 47232, or `$CC_COCKPIT_URL`). A line in the
+user's global `CLAUDE.md` can ask Claude to run it at the start of a session.
 
 ## C5. The start race
 
-A session's SessionStart hook runs before the feed sees the session, so a session started from the
-page for a task is not yet claimed when the hook asks. The server already holds each pending start
-(pane, unit and task) until the session shows up; it also keeps the start's first folder. The route
-matches an unknown ID against pending starts by repo (the container's `/workspaces/<repo>` against
-the last folder of that host path); with one match it answers
-that unit and task. With none it
-falls back to the repo rule; with several it answers the unit only when they share one.
+A session that asks right at its start may not be in the feed yet, so a session started from the
+page for a task is not yet claimed. The server already holds each pending start (pane, unit and
+task) until the session shows up; it also keeps the start's repo (the last folder of its first
+folder). An unknown session gets the unit and task of the one pending start for the repo of its
+`cwd` that no other session has asked for, and that start is then its own: a second session in the
+same repo never gets the first one's task. With no such start it falls back to the repo rule.
 
-## C6. The hook is one command in claude-docker's settings
+## C6. The automatic hook is opt-in
 
-The hook is a single shell command in `~/.claude/settings.docker.json`, not a script in the volume:
-the feed image is `FROM scratch` (no shell to write a file with), and one command needs nothing in
-the container but `sh`, `sed` and `curl`. It reads the session ID from its input (falling back to
-`$CLAUDE_CODE_SESSION_ID`), asks `GET /session/context?format=text` with a 3 s limit and prints the
-answer, which Claude Code adds to the session's context; on any failure it prints nothing and exits 0.
-A marker in the command (`cc-cockpit-unit-context`) finds it again. The entry has no matcher, so it
-also runs after `/clear` and a compaction, when the context is gone.
+The goal is the right context without asking, and the one place a command cannot reach is a
+compaction or `/clear`: the context is gone and nobody remembers to load it again. A SessionStart
+hook covers that, but a hook only runs when a settings file lists it, and claude-docker reads
+`~/.claude/settings.docker.json` only when it exists (else the volume's settings, which this repo
+never touches). Wiring that into `install.sh` costs a settings editor, backups, an uninstall path
+and a port setting, for a file many users do not have. So `install.sh` does not install it.
 
-`cockpit hook install|uninstall|print` edits the file: Go keeps its key order and the user's other
-hooks, writes a dated backup first and changes nothing when the entry is already there; `install.sh`
-and `uninstall.sh` call it (the Mac has no JSON tool to rely on). The URL is `host.docker.internal`
-at the port of the config's new `listen=` key, which `cockpit web` also uses when no `--listen` is
-given (the flag still wins). A setup that passes `--listen` should move it to the config, or the hook
-points at the wrong port; `install.sh` reruns after a change.
-
-claude-docker reads `settings.docker.json` only when it exists; otherwise the settings in the
-volume apply, and `install.sh` never touches those. So when the file does not exist, `install.sh`
-creates nothing: it prints the entry (`cockpit hook print`) and where to add it. Creating the file
-would silently replace the user's volume settings for every container.
+`cockpit hook install|uninstall|print` does it for whoever wants it: one shell command (no script
+in the volume: the feed image is `FROM scratch`), found again by a marker; it asks
+`GET /session/context?format=text` with a 3 s limit and prints the answer, which Claude Code adds to
+the context, and on any failure prints nothing and exits 0. The entry has no matcher, so it also runs
+after `/clear` and compaction. The Go editor keeps the file's key order and the user's hooks, writes
+a dated backup first, never creates the file, and changes nothing when the entry is there. `--url`
+names the server (default `http://host.docker.internal:47233`). The text answer is empty for a
+session outside a unit, so the hook adds nothing to sessions that have nothing to do with units.
 
 ## C7. Size limits
 
@@ -86,9 +83,10 @@ document 16 KB; a longer one is cut with a note saying where the full file is.
 ## C8. A session outside a unit gets a note, not context
 
 A repo in no unit has an automatic group on the page, which has no file and so no context. That is
-today's situation, not a new problem. The route answers `{ok: true, unit: null, note}` and the hook
-passes the note on: the repo is in no context unit (or in several, naming them), and it can be
-assigned on the cockpit page. Claude can then say so instead of working without knowing. An
+today's situation, not a new problem. The route answers `{ok: true, unit: null, note}`: the repo is
+in no context unit (or in several, naming them), and it can be assigned on the cockpit page.
+`/cu:context` says so in one line. The text form (the hook's) is empty then: a note at every start,
+clear and compaction of every unrelated session would be noise. An
 automatic group still becomes a unit file when a session is started from it, as today.
 
 ## C9. Paths open in Finder
@@ -96,6 +94,12 @@ automatic group still becomes a unit file when a session is started from it, as 
 A `path` reference is shown, passed on to sessions, and opened from the page: `POST /units/links/open`
 runs `open <path>` on the Mac. Only an absolute path inside the user's home folder that exists is
 opened (the same home rule as resume folders); anything else is refused.
+
+## C9a. Documents stay in their unit
+
+A task line is hand-editable, so its link could name another unit's folder. Only a document in the
+task's own unit folder is read for a session or appended to; another link is ignored when reading
+and refused when appending.
 
 ## C10. Decided in review
 

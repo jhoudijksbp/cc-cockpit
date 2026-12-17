@@ -319,9 +319,6 @@ func (e *Edit) write() error {
 	if err := e.writeDocs(root); err != nil { // before the task lines that link to them
 		return err
 	}
-	if err := e.writeAppends(root); err != nil {
-		return err
-	}
 	for _, slug := range sortedKeys(e.removed) {
 		t, err := target(slug)
 		if err != nil {
@@ -351,7 +348,8 @@ func (e *Edit) write() error {
 			return err
 		}
 	}
-	return nil
+	// Last: once text is appended, nothing else can fail and make a retry append it twice.
+	return e.writeAppends(root)
 }
 
 func sortedKeys(m map[string]bool) []string {

@@ -42,7 +42,7 @@ if [ "$1" = build ]; then
   for a in "$@"; do
     case "$a" in type=local,dest=*)
       d=${a#type=local,dest=}; mkdir -p "$d"
-      printf '#!/bin/sh\necho "cockpit $*" >>"$LOG"\necho cockpit\n' >"$d/cockpit-darwin-arm64"
+      printf '#!/bin/sh\necho cockpit\n' >"$d/cockpit-darwin-arm64"
       cp "$d/cockpit-darwin-arm64" "$d/cockpit-darwin-amd64" ;;
     esac
   done
@@ -98,7 +98,6 @@ check "install twice: marked line once" "[ \$(grep -cxF '$line' '$home/.tmux.con
 check "install: user's lines kept" "grep -qx 'set -g mouse on' '$home/.tmux.conf' && grep -qx 'set -g base-index 1' '$home/.tmux.conf'"
 check "install twice: one backup" "[ \$(ls '$home' | grep -c '^.tmux.conf.cc-cockpit-backup-') -eq 1 ] || [ \$(ls -a '$home' | grep -c '^.tmux.conf.cc-cockpit-backup-') -eq 1 ]"
 check "install: backup equals the original" "cmp -s '$WORK/original.conf' \"\$(ls -d '$home'/.tmux.conf.cc-cockpit-backup-* | head -n 1)\""
-check "install: no settings.docker.json: the hook is printed, not installed" "grep -q 'cockpit hook print' '$LOG' && ! grep -q 'cockpit hook install' '$LOG' && [ ! -e '$home/.claude/settings.docker.json' ]"
 check "install: feed started read-only on localhost" "grep -q 'docker run -d --name cc-cockpit-feed .*--read-only.*--pid=host.*-v claude-code-home:/h:ro -p 127.0.0.1:47231:8080' '$LOG'"
 
 printf '{"abc": 1}\n' >"$home/.config/cc-cockpit/priorities.json"
@@ -109,18 +108,14 @@ check "uninstall: own tmux file gone" "[ ! -e '$home/.config/cc-cockpit/tmux.con
 check "uninstall: feed container and image removed" "grep -q 'docker rm -f cc-cockpit-feed' '$LOG' && grep -q 'docker rmi cc-cockpit-feed:local' '$LOG'"
 check "uninstall: priorities kept" "[ -f '$home/.config/cc-cockpit/priorities.json' ]"
 check "uninstall: presets kept" "[ -f '$home/.config/cc-cockpit/presets' ]"
-check "uninstall: the hook is taken out" "grep -q 'cockpit hook uninstall' '$LOG'"
 run "$home" uninstall.sh --purge >/dev/null
 check "uninstall --purge: priorities removed" "[ ! -e '$home/.config/cc-cockpit' ]"
 
 # --- No ~/.tmux.conf before ------------------------------------------------
 home="$WORK/home-fresh"
-mkdir -p "$home/.claude"
-printf '{}\n' >"$home/.claude/settings.docker.json"
-: >"$LOG"
+mkdir -p "$home"
 # shellcheck disable=SC2034 # used in the check string below
 fresh_out=$(run "$home" install.sh)
-check "fresh: settings.docker.json exists: the hook is installed" "grep -q 'cockpit hook install' '$LOG'"
 check "fresh: tip to install terminal-notifier" "printf '%s' \"\$fresh_out\" | grep -q 'brew install terminal-notifier'"
 check "fresh: ~/.tmux.conf created with the line only" "[ \"\$(cat '$home/.tmux.conf')\" = '$(printf '%s' "source-file \"$home/.config/cc-cockpit/tmux.conf\" # cc-cockpit")' ]"
 mkdir -p "$home/.local/state/cc-cockpit"

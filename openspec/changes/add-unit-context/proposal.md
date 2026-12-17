@@ -28,11 +28,12 @@ what they learned (`/cu:update`, a later change that uses this change's routes).
   instructions, references and, for a session started for a task, that task and its document.
   `POST /session/docs/append` lets a session write what it learned
   into its task's document.
-- **SessionStart hook**: `install.sh` adds a hook to `~/.claude/settings.docker.json` that calls the
-  route at start and on resume and gives the answer to Claude as context. `uninstall.sh` removes
-  it. A session in no unit gets a note saying so. Without units, or when the helper is not
-  reachable, the hook adds nothing and never blocks
-  the start for long.
+- **`/cu:context`**: a slash command (in the repo's `commands/cu/`, copied to `~/.claude/commands/cu/`)
+  that loads the session's unit context through that route on demand, the way `/unit-tasks` reaches
+  the task routes today. No install step and no settings change.
+- **Opt-in hook**: `cockpit hook install|uninstall|print` adds or removes a SessionStart hook in
+  `~/.claude/settings.docker.json` that loads the context automatically at start, resume, `/clear`
+  and compaction. `install.sh` does not run it.
 
 ## Out of scope
 
@@ -53,13 +54,12 @@ what they learned (`/cu:update`, a later change that uses this change's routes).
 
 ### Modified Capabilities
 
-- `installation`: the install script adds the SessionStart hook; the uninstall script removes it.
+None.
 
 ## Impact
 
 - `internal/units`: parse `## Instructions`, task document links and `path` links; create documents.
 - `internal/web`: `/session/context`, `/session/docs/append`, `/units/tasks/doc`,
   `/units/links/open`; page rendering in `cockpit.js`.
-- `install.sh` / `uninstall.sh` and a new `cockpit hook` command: the hook in
-  `settings.docker.json`; a new `listen=` config key.
+- A new `cockpit hook` command and the `commands/cu/context.md` command file; `install.sh` is unchanged.
 - Units folders that are also a documentation site get one subfolder per unit with documents.

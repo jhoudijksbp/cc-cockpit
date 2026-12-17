@@ -85,7 +85,6 @@ It checks the prerequisites first and changes nothing when one is missing. Then 
 | an example presets file, only when you have none | `~/.config/cc-cockpit/presets` |
 | one marked line that loads that file | at the end of your tmux config: `~/.config/tmux/tmux.conf` when you have one (so a theme or plugin cannot undo it), else `~/.tmux.conf`; after a dated backup next to it |
 | the feed image and container | `cc-cockpit-feed:local`, `cc-cockpit-feed` (restarts with Docker) |
-| one SessionStart hook that gives each Claude session its context unit, only when the file exists (it is never created: it would replace your settings in the volume; then the hook is printed for you to add) | `~/.claude/settings.docker.json`, after a dated backup next to it |
 
 Run it again after a `git pull`; a second run changes nothing else.
 
@@ -466,14 +465,22 @@ repo of `cwd`, else the unit that claims that repo. A session in no unit, or in 
 claim, gets `unit: null` and a `note` that says so. `POST /session/docs/append {id, text}` (at most
 16 KB) adds text to the document of the session's task, creating the document when it has none.
 
-**Context at session start.** The hook `install.sh` adds to `~/.claude/settings.docker.json` (or that
-`cockpit hook install` adds, `cockpit hook print` shows) asks `GET /session/context?format=text` when a
-session starts or resumes, and after `/clear` or a compaction, and prints the answer, which Claude
-adds to its context: the unit, its instructions and references, the task with its document, or a note
-that the session is in no unit. It reaches `cockpit web` at `host.docker.internal` on the port of
-`listen=` in the config (`listen=127.0.0.1:47232`; default 47233), which `cockpit web` also uses when
-it gets no `--listen`. Run `install.sh` (or `cockpit hook install`) again after changing it. When
-`cockpit web` does not answer within 3 seconds the session starts without unit context.
+**Context in a session: `/cu:context`.** Copy `commands/cu/context.md` to `~/.claude/commands/cu/`
+(in claude-docker containers that folder is shared by all of them). In a session, `/cu:context` asks
+`/session/context` and gives Claude its unit, instructions, references, and its task with the
+document, or says in one line that the session is in no unit or the cockpit is not reachable. It
+tries `$CC_COCKPIT_URL`, then port 47233 (the default) and 47232. To have it run by itself, add a line
+to your global `CLAUDE.md`, for example: "At the start of a session, run /cu:context once."
+
+**Optional: a hook that does it without asking.** A command does not run after `/clear` or a
+compaction, when the context is gone. `cockpit hook install` adds one SessionStart hook to an existing
+`~/.claude/settings.docker.json` (after a dated backup; it never creates the file, which would replace
+your settings in the volume): at every start, resume, `/clear` and compaction it asks
+`GET /session/context?format=text` and prints the answer, which Claude adds to its context. A session
+in no unit gets nothing. It gives up after 3 seconds and never stops a session from starting.
+`--url http://host.docker.internal:<port>` when `cockpit web` does not run on 47233;
+`cockpit hook print` shows the entry, `cockpit hook uninstall` takes it out. `install.sh` does not
+add it.
 
 ## Uninstall
 
@@ -482,9 +489,10 @@ it gets no `--listen`. Run `install.sh` (or `cockpit hook install`) again after 
 ./uninstall.sh --purge    # removes them too
 ```
 
-It takes the line out of your tmux config (the file is then as it was before) and the hook out of
-`~/.claude/settings.docker.json`, removes the binary, the feed container and image, and cc-cockpit's
-tmux file. The backups of your tmux config and settings stay.
+It takes the line out of your tmux config (the file is then as it was before), removes the
+binary, the feed container and image, and cc-cockpit's tmux file. The backups of your tmux
+config stay. If you added the unit context hook (`cockpit hook install`), run
+`cockpit hook uninstall` first.
 
 ## When something is off
 
