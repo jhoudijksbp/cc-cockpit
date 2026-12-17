@@ -423,6 +423,8 @@ func TestStatic(t *testing.T) {
 		"/index.html":  "text/html; charset=utf-8",
 		"/cockpit.js":  "text/javascript; charset=utf-8",
 		"/cockpit.css": "text/css; charset=utf-8",
+		"/fonts/barlow-condensed-500.woff2": "font/woff2",
+		"/fonts/barlow-condensed-700.woff2": "font/woff2",
 	} {
 		w := e.do("GET", path, "", "", "")
 		if w.Code != 200 || w.Header().Get("Content-Type") != typ || w.Body.Len() == 0 {
@@ -438,6 +440,15 @@ func TestStatic(t *testing.T) {
 	// Static GETs do not need an Origin and ignore a foreign one.
 	if w := e.do("GET", "/", "http://evil.example", "", ""); w.Code != 200 || w.Header().Get("Access-Control-Allow-Origin") != "" {
 		t.Errorf("static with foreign origin = %d %v", w.Code, w.Header())
+	}
+	// A font is shared with an allowed origin (an embedding site), never with a foreign one.
+	font := "/fonts/barlow-condensed-500.woff2"
+	if w := e.do("GET", font, "http://evil.example", "", ""); w.Code != 200 || w.Header().Get("Access-Control-Allow-Origin") != "" {
+		t.Errorf("font with foreign origin = %d %v", w.Code, w.Header())
+	}
+	site := "http://127.0.0.1:8000" // the --origin of newEnv
+	if w := e.do("GET", font, site, "", ""); w.Header().Get("Access-Control-Allow-Origin") != site {
+		t.Errorf("font with allowed origin = %v", w.Header())
 	}
 }
 
