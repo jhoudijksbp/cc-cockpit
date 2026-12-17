@@ -55,6 +55,7 @@ const usage = `usage: cockpit <command>
   status          one line for the tmux status bar
   jump <session>  switch tmux to the pane of that session ID
   open <session>  what a click on a notification runs: jump there and bring Ghostty forward
+  hook install    opt in: a SessionStart hook in ~/.claude/settings.docker.json that gives each session its context unit (also: uninstall, print)
   feed            serve the sessions (runs in the feed container)
   version         print the version
 `
@@ -83,6 +84,9 @@ func main() {
 		err = runJump(args)
 	case "open":
 		err = runOpen(args)
+	case "hook":
+		out = os.Stdout
+		err = runHook(args)
 	case "version", "--version":
 		fmt.Println("cockpit", version)
 	case "help", "-h", "--help":
@@ -346,6 +350,7 @@ func runWeb(args []string) error {
 		SyncCommand:  sync,
 		UnitsDir:     units,
 		UnitTemplate: unitTemplate,
+		DocTemplate:  config.DocTemplate(),
 		Port:         ln.Addr().(*net.TCPAddr).Port,
 		Origins:      origins,
 		Fetch:        func() (session.Snapshot, error) { return client.Fetch(url, 2*time.Second) },

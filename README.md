@@ -387,6 +387,26 @@ order), so both can write the same files; the body is only touched to add, tick,
 task lines. New units come from `unit_template=<file>` in the config (default `templates/unit.md`
 two folders above the units folder, else a built-in body). The routes answer 404 without a folder.
 
+**A unit's context.** A context unit is the right context for AI on one piece of work. Besides its
+sessions and tasks it holds:
+
+- **Instructions**: the `## Instructions` section of the body (up to the next `##`), written by hand:
+  what this work is, why it matters, who is involved, how sessions should work on it. They sit one
+  layer above a repo's `CLAUDE.md` (how the code works), so don't repeat that here. The page shows
+  them under "▸ instructions" next to the unit's name; the server never writes the section.
+- **References**: its `links`, and the text of the body's `## References` section. A link can also
+  be a folder or file on the Mac (kind `path`): type an absolute path such as `/Users/me/notes` where
+  you add a link. A click opens a folder in Finder and shows anything else (a file, an app) in its
+  folder, so it never runs anything (`POST /units/links/open`: only a path the unit lists that
+  exists inside your home folder).
+- **Task documents**: what is known about one task, in `<units>/<slug>/<name>.md`. "Create document"
+  in a task's ⋯ menu makes one (`POST /units/tasks/doc`) from `doc_template=<file>` in the config
+  (default `task.md` beside the unit template, else a built-in body; `{{ task }}` and `{{ name }}`
+  are filled in), named after the task, and ends the task line with a link to it:
+  `- [ ] Fix the checkout [doc](webshop/fix-the-checkout.md)`. The link is not part of the task's
+  text and stays with the task when it is edited, moved or ticked. With `data-units-base` on the
+  mount the page links "doc" to the document's page. Deleting a unit leaves its documents folder.
+
 **Presets per unit.** A unit lists the presets it starts sessions from with `presets: [shop, "web-shop --yolo"]`
 (a preset's name, or its label when it has none). `GET /presets?unit=<key>` adds `unit: {key, presets,
 other, launch, repos}` to the answer: the unit's presets first, in its order, then the rest, the unit's
@@ -436,6 +456,32 @@ session's unit through `GET /session/tasks?id=<session id>` and `POST /session/t
 next to the local ones; the session must be live in the feed and in a unit with a file. Bodies and
 limits are the Python helper's (20 tasks, 50 changes).
 
+`GET /session/context?id=<session id>&cwd=<dir>` (same rules) is what a session knows of its unit:
+`{ok, unit, slug, instructions, references: {links, text}, task, note}`, where `task` is the open
+task it was started for, with its document's text (`document`). Instructions are cut at 8 KB,
+references at 4 KB and a document at 16 KB, each with a note naming the full file. A session the feed
+does not list yet (it asks at its very start) gets the unit and task of the one page start for the
+repo of `cwd`, else the unit that claims that repo. A session in no unit, or in a repo several units
+claim, gets `unit: null` and a `note` that says so. `POST /session/docs/append {id, text}` (at most
+16 KB) adds text to the document of the session's task, creating the document when it has none.
+
+**Context in a session: `/cu:context`.** Copy `commands/cu/context.md` to `~/.claude/commands/cu/`
+(in claude-docker containers that folder is shared by all of them). In a session, `/cu:context` asks
+`/session/context` and gives Claude its unit, instructions, references, and its task with the
+document, or says in one line that the session is in no unit or the cockpit is not reachable. It
+tries `$CC_COCKPIT_URL`, then port 47233 (the default) and 47232. To have it run by itself, add a line
+to your global `CLAUDE.md`, for example: "At the start of a session, run /cu:context once."
+
+**Optional: a hook that does it without asking.** A command does not run after `/clear` or a
+compaction, when the context is gone. `cockpit hook install` adds one SessionStart hook to an existing
+`~/.claude/settings.docker.json` (after a dated backup; it never creates the file, which would replace
+your settings in the volume): at every start, resume, `/clear` and compaction it asks
+`GET /session/context?format=text` and prints the answer, which Claude adds to its context. A session
+in no unit gets nothing. It gives up after 3 seconds and never stops a session from starting.
+`--url http://host.docker.internal:<port>` when `cockpit web` does not run on 47233;
+`cockpit hook print` shows the entry, `cockpit hook uninstall` takes it out. `install.sh` does not
+add it.
+
 ## Uninstall
 
 ```bash
@@ -445,7 +491,8 @@ limits are the Python helper's (20 tasks, 50 changes).
 
 It takes the line out of your tmux config (the file is then as it was before), removes the
 binary, the feed container and image, and cc-cockpit's tmux file. The backups of your tmux
-config stay.
+config stay. If you added the unit context hook (`cockpit hook install`), run
+`cockpit hook uninstall` first.
 
 ## When something is off
 

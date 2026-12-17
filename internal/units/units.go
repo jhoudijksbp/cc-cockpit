@@ -42,6 +42,11 @@ type Unit struct {
 	TaskSessions map[string]string // session ID -> text of the task it was started for
 	Links        []Link
 	Tasks        []Task
+	// Instructions is the body's "## Instructions" section: how sessions work
+	// in this unit. Written by hand only.
+	Instructions string
+	// References is the body's "## References" section, as text.
+	References string
 	// Presets are the names or labels of the presets this unit starts sessions
 	// from (frontmatter `presets`).
 	Presets []string
@@ -62,6 +67,7 @@ var (
 		"link": true, "slack-thread": true, "slack-channel": true, "slack-dm": true, "slack-group": true,
 		"github-pr": true, "github-issue": true, "github-repo": true,
 		"gitlab-mr": true, "gitlab-issue": true, "gitlab-repo": true,
+		"path": true,
 	}
 )
 
@@ -182,10 +188,17 @@ func build(slug string, m map[string]any, body string) (Unit, error) {
 			}
 			url, ok1 := lm["url"].(string)
 			label, ok2 := lm["label"].(string)
-			if !ok1 || !ok2 || !strings.HasPrefix(url, "https://") {
+			kind, _ := lm["kind"].(string)
+			if !ok1 || !ok2 {
 				continue
 			}
-			kind, _ := lm["kind"].(string)
+			if kind == "path" {
+				if !validPath(url) {
+					continue
+				}
+			} else if !strings.HasPrefix(url, "https://") {
+				continue
+			}
 			if !linkKinds[kind] {
 				kind = "link"
 			}
@@ -195,6 +208,8 @@ func build(slug string, m map[string]any, body string) (Unit, error) {
 	u.Presets = strs(m["presets"])
 	u.Launch = readLaunch(m["launch"])
 	u.Tasks = OpenTasks(body)
+	u.Instructions = Section(body, "Instructions")
+	u.References = Section(body, "References")
 	return u, nil
 }
 

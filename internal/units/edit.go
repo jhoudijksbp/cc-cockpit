@@ -110,6 +110,12 @@ type Edit struct {
 	removed  map[string]bool
 	// Rekeys are the group keys that became unit files, for the session history.
 	Rekeys []Rekey
+	// docTemplate is the task document template text; "" for the built-in one.
+	docTemplate string
+	// newDocs are task documents to create: "<slug>/<name>.md" -> text.
+	newDocs map[string]string
+	// appends is text to add to existing task documents: "<slug>/<name>.md" -> text.
+	appends map[string]string
 }
 
 func newEdit(dir, templateText string, docs []*doc, migrated map[string]bool) *Edit {
@@ -310,6 +316,9 @@ func (e *Edit) write() error {
 		}
 		return t, nil
 	}
+	if err := e.writeDocs(root); err != nil { // before the task lines that link to them
+		return err
+	}
 	for _, slug := range sortedKeys(e.removed) {
 		t, err := target(slug)
 		if err != nil {
@@ -339,7 +348,8 @@ func (e *Edit) write() error {
 			return err
 		}
 	}
-	return nil
+	// Last: once text is appended, nothing else can fail and make a retry append it twice.
+	return e.writeAppends(root)
 }
 
 func sortedKeys(m map[string]bool) []string {

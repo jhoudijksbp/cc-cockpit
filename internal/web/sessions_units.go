@@ -58,8 +58,9 @@ type unitExt struct {
 func (s *Server) unitStore() *units.Store {
 	s.ext.storeMu.Lock()
 	defer s.ext.storeMu.Unlock()
-	if st := s.ext.store; st == nil || st.Dir != s.cfg.UnitsDir || st.Template != s.cfg.UnitTemplate {
+	if st := s.ext.store; st == nil || st.Dir != s.cfg.UnitsDir || st.Template != s.cfg.UnitTemplate || st.DocTemplate != s.cfg.DocTemplate {
 		s.ext.store = units.NewStore(s.cfg.UnitsDir, s.cfg.UnitTemplate)
+		s.ext.store.DocTemplate = s.cfg.DocTemplate
 	}
 	return s.ext.store
 }
@@ -121,7 +122,8 @@ func (s *Server) registerSessionsUnits() {
 // sessionHost lets a session route be reached as host.docker.internal: the
 // Claude session runs in a container, the server on the Mac.
 func (s *Server) sessionHost(r *http.Request) bool {
-	if r.URL.Path != "/session/tasks" && !strings.HasPrefix(r.URL.Path, "/session/tasks/") {
+	if r.URL.Path != "/session/tasks" && !strings.HasPrefix(r.URL.Path, "/session/tasks/") &&
+		r.URL.Path != "/session/context" && !strings.HasPrefix(r.URL.Path, "/session/docs/") {
 		return false
 	}
 	return strings.ToLower(r.Host) == "host.docker.internal:"+fmt.Sprint(s.cfg.Port)
@@ -155,6 +157,10 @@ func taskView(t units.Task) UnitTask {
 	if t.Due != "" {
 		d := t.Due
 		ut.Due = &d
+	}
+	if t.Doc != "" {
+		d := t.Doc
+		ut.Doc = &d
 	}
 	return ut
 }
@@ -670,9 +676,13 @@ func (s *Server) openSession(p presets.Preset, window, tail string) (where, pane
 
 // addPending waits for the session of a start: it gets the name and goes to
 // the unit (linked to the task) once it shows up in the pane or on the tty.
-func (s *Server) addPending(pane, tty, name, unit, task string, before map[string]bool) {
+func (s *Server) addPending(pane, tty, name, unit, task, folder string, before map[string]bool) {
+	repo := ""
+	if folder != "" {
+		repo, _ = session.Place(filepath.Clean(s.expand(folder)))
+	}
 	s.mu.Lock()
-	s.pending = append(s.pending, pendingName{pane: pane, tty: tty, name: name, unit: unit, task: task, since: s.cfg.Now(), before: before})
+	s.pending = append(s.pending, pendingName{pane: pane, tty: tty, name: name, unit: unit, task: task, repo: repo, since: s.cfg.Now(), before: before})
 	s.mu.Unlock()
 }
 
@@ -782,7 +792,7 @@ func (s *Server) resume(w http.ResponseWriter, r *http.Request) {
 		if pane == "" && tty == "" {
 			where += " (Ghostty did not say which terminal, so the session cannot be assigned to its unit)"
 		} else {
-			s.addPending(pane, tty, "", slug, task, before)
+			s.addPending(pane, tty, "", slug, task, p.Folder, before)
 		}
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "where": where, "state": s.build(snap, nil)})

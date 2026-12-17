@@ -3,6 +3,7 @@ package units
 import (
 	"errors"
 	"os"
+	"path"
 	"path/filepath"
 	"regexp"
 	"strconv"
@@ -19,6 +20,9 @@ type Store struct {
 	Dir string
 	// Template is the unit template file; "" or unreadable: the built-in body.
 	Template string
+	// DocTemplate is the task document template file; "" means task.md beside
+	// Template. Unreadable: the built-in body.
+	DocTemplate string
 
 	mu sync.Mutex
 }
@@ -63,7 +67,7 @@ var Routes = map[string]int64{
 	"/units/unpark": 4 << 10, "/units/delete": 4 << 10, "/units/new": 4 << 10, "/units/ongoing": 4 << 10,
 	"/units/links/add": 4 << 10, "/units/links/remove": 4 << 10, "/units/links/rename": 4 << 10,
 	"/units/tasks/add": 4 << 10, "/units/tasks/done": 4 << 10, "/units/tasks/reopen": 4 << 10,
-	"/units/tasks/update": 64 << 10, "/units/tasks/order": 128 << 10,
+	"/units/tasks/update": 64 << 10, "/units/tasks/order": 128 << 10, "/units/tasks/doc": 4 << 10,
 	"/sessions/move": 4 << 10, "/sessions/task": 4 << 10,
 }
 
@@ -73,8 +77,8 @@ var ops = map[string]op{
 	"/units/links/add": opLinkAdd, "/units/links/remove": opLinkRemove, "/units/links/rename": opLinkRename,
 	"/units/tasks/add": opTaskAdd, "/units/tasks/done": opTaskDone, "/units/tasks/update": opTaskUpdate,
 	"/units/tasks/reopen": opTaskReopen,
-	"/units/tasks/order":  opTaskOrder,
-	"/sessions/move":      opMove, "/sessions/task": opLinkSession,
+	"/units/tasks/order":  opTaskOrder, "/units/tasks/doc": opTaskDoc,
+	"/sessions/move": opMove, "/sessions/task": opLinkSession,
 }
 
 // ErrNoRoute is returned by Apply for a route it does not handle.
@@ -209,6 +213,7 @@ func (s *Store) Apply(route string, body map[string]any, in Input) (WriteResult,
 		}
 	}
 	e := newEdit(s.Dir, tmpl, docs, migrated)
+	e.docTemplate = s.docTemplate()
 	if err := o(e, c, body); err != nil {
 		return WriteResult{}, err
 	}
@@ -220,6 +225,22 @@ func (s *Store) Apply(route string, body map[string]any, in Input) (WriteResult,
 		return WriteResult{}, &WriteError{Reason: "could not write the unit file: " + reasonOf(err)}
 	}
 	return WriteResult{Rekeys: e.Rekeys}, nil
+}
+
+// docTemplate is the task document template text, "" when there is none.
+func (s *Store) docTemplate() string {
+	f := s.DocTemplate
+	if f == "" && s.Template != "" {
+		f = filepath.Join(filepath.Dir(s.Template), "task.md")
+	}
+	if f == "" {
+		return ""
+	}
+	b, err := os.ReadFile(f)
+	if err != nil {
+		return ""
+	}
+	return string(b)
 }
 
 // reasonOf is the OS error text, capitalised like Python's strerror.
@@ -450,11 +471,18 @@ func opLinkAdd(e *Edit, c *opCtx, body map[string]any) error {
 	if err != nil {
 		return err
 	}
-	url, err := cleanURL(body["url"])
-	if err != nil {
-		return err
+	var url, kind, label string
+	if raw, _ := body["url"].(string); strings.HasPrefix(strings.TrimSpace(raw), "/") {
+		if url, err = cleanPath(raw); err != nil {
+			return err
+		}
+		kind, label = "path", path.Base(url)
+	} else {
+		if url, err = cleanURL(body["url"]); err != nil {
+			return err
+		}
+		kind, label = linkKind(url)
 	}
-	kind, label := linkKind(url)
 	if raw, present := body["label"]; present && raw != nil {
 		if s, isStr := raw.(string); !isStr || strings.TrimSpace(s) != "" {
 			if label, err = cleanName(raw, "label"); err != nil {
@@ -677,7 +705,7 @@ func update(e *Edit, slug string, changes any) error {
 			if err != nil {
 				return reject("change %d: %s", n, err.Error())
 			}
-			st.new = item
+			st.new = withDoc(item, ParseTask(c["raw"].(string), 0).Doc) // the document stays with its task
 			t := ParseTask(item, 0).Text
 			relinks[old] = &t
 		} else {
