@@ -80,6 +80,9 @@ func Build(files []session.File, tab procfs.Table, tabErr error, now time.Time) 
 			}
 			s.Liveness = session.Unknown
 		}
+		if s.Status == session.Shell {
+			s.Status = session.Background // Claude goes on when the shell ends
+		}
 		if s.Status != session.Waiting {
 			s.WaitingFor = ""
 		}
@@ -462,9 +465,10 @@ func markCopies(snap *session.Snapshot) {
 // started, or its agents, still work: Claude goes on by itself when they
 // finish, so it is not the user's turn yet. Tasks from before the process
 // started died with the previous one (a resumed session) and do not count. A
-// stuck agent keeps it the user's turn.
+// stuck agent keeps it the user's turn. A session whose state file already
+// says so (session.Shell) only gets its count of tasks.
 func inBackground(s *session.Session) {
-	if s.Status != session.Idle {
+	if s.Status != session.Idle && s.Status != session.Background {
 		return
 	}
 	n := 0
@@ -474,6 +478,10 @@ func inBackground(s *session.Session) {
 				n++
 			}
 		}
+	}
+	if s.Status == session.Background {
+		s.Tasks = n
+		return
 	}
 	working := false
 	for _, a := range s.Agents {

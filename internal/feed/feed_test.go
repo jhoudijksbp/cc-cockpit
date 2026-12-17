@@ -290,6 +290,37 @@ func TestBackgroundTasks(t *testing.T) {
 	}
 }
 
+// Claude Code writes "shell" when the turn ended while a shell command it
+// started still runs: served as background, not as an unknown state.
+func TestShellIsBackground(t *testing.T) {
+	dir, proc, projects := t.TempDir(), t.TempDir(), t.TempDir()
+	must(t, os.Symlink("900", filepath.Join(proc, "self")))
+	writeProc(t, proc, 1, "1", "1")
+	writeProc(t, proc, 4242, "777", "4242\t42")
+	writeProc(t, proc, 4343, "888", "4343\t43")
+	started := `"startedAt":1796500000000` // 2026-12-05T19:46:40Z
+	must(t, os.WriteFile(filepath.Join(dir, "42.json"), []byte(`{"pid":42,"procStart":"777","sessionId":"counted","status":"shell",`+started+`}`), 0o644))
+	must(t, os.WriteFile(filepath.Join(dir, "43.json"), []byte(`{"pid":43,"procStart":"888","sessionId":"bare","status":"shell",`+started+`}`), 0o644))
+	must(t, os.MkdirAll(filepath.Join(projects, "-workspaces-repo"), 0o755))
+	task := `{"type":"user","timestamp":"2026-12-05T19:50:00Z","message":{"content":[{"type":"tool_result","content":"x"}]},"toolUseResult":{"backgroundTaskId":"b1"}}` + "\n"
+	must(t, os.WriteFile(filepath.Join(projects, "-workspaces-repo", "counted.jsonl"), []byte(task), 0o644))
+
+	f := &Feed{SessionsDir: dir, ProcRoot: proc, ProjectsDir: projects}
+	f.Refresh()
+	snap, err := f.Snapshot()
+	must(t, err)
+	got := map[string]session.Session{}
+	for _, s := range snap.Sessions {
+		got[s.ID] = s
+	}
+	if s := got["counted"]; s.Status != session.Background || s.Tasks != 1 {
+		t.Errorf("counted: %+v", s)
+	}
+	if s := got["bare"]; s.Status != session.Background || s.Tasks != 0 {
+		t.Errorf("bare (no task in its transcript): %+v", s)
+	}
+}
+
 // A process whose PID has no state file (the session that wrote it ended) is
 // served when it tells its session; one that does not stays out.
 func TestUnfiledProcess(t *testing.T) {

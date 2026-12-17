@@ -29,6 +29,10 @@ const (
 	Waiting = "waiting"
 	Idle    = "idle"
 	Busy    = "busy"
+	// Shell: the turn ended while a shell command it started still runs (a
+	// background Bash task, such as a loop that waits for a pull request).
+	// The feed serves it as Background.
+	Shell = "shell"
 )
 
 // Background is set by the feed, never by Claude Code: the turn ended, but
