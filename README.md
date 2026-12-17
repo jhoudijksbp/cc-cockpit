@@ -456,6 +456,15 @@ session's unit through `GET /session/tasks?id=<session id>` and `POST /session/t
 next to the local ones; the session must be live in the feed and in a unit with a file. Bodies and
 limits are the Python helper's (20 tasks, 50 changes).
 
+`GET /session/context?id=<session id>&cwd=<dir>` (same rules) is what a session knows of its unit:
+`{ok, unit, slug, instructions, references: {links, text}, task, note}`, where `task` is the open
+task it was started for, with its document's text (`document`). Instructions are cut at 8 KB,
+references at 4 KB and a document at 16 KB, each with a note naming the full file. A session the feed
+does not list yet (it asks at its very start) gets the unit and task of the one page start for the
+repo of `cwd`, else the unit that claims that repo. A session in no unit, or in a repo several units
+claim, gets `unit: null` and a `note` that says so. `POST /session/docs/append {id, text}` (at most
+16 KB) adds text to the document of the session's task, creating the document when it has none.
+
 ## Uninstall
 
 ```bash

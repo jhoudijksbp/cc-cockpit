@@ -16,10 +16,10 @@
 
 ## 3. Context for sessions
 
-- [ ] 3.1 Keep the start's first folder in each pending start; existing pending tests still pass, plus one that checks the folder is kept
-- [ ] 3.2 `GET /session/context?id=&cwd=`: resolve by session, then by a single pending start for the repo of `cwd`, then by the one active unit with that repo; answer instructions, references (links plus `## References` text) and task with document; `unit: null` with a note for none or several units; caps of 8/4/16 KB with a note naming the file; route tests for each scenario in the spec, including `Origin` refused and the `host.docker.internal` Host
-- [ ] 3.3 `POST /session/docs/append {id, text}`: append to the session's task document, creating it when missing; refuse no task and text over 16 KB; route tests
-- [ ] 3.4 README: the session routes and what a session gets at start
+- [x] 3.1 Keep the start's first folder in each pending start; existing pending tests still pass, plus one that checks the folder is kept
+- [x] 3.2 `GET /session/context?id=&cwd=`: resolve by session, then by a single pending start for the repo of `cwd`, then by the one active unit with that repo; answer instructions, references (links plus `## References` text) and task with document; `unit: null` with a note for none or several units; caps of 8/4/16 KB with a note naming the file; route tests for each scenario in the spec, including `Origin` refused and the `host.docker.internal` Host
+- [x] 3.3 `POST /session/docs/append {id, text}`: append to the session's task document, creating it when missing; refuse no task and text over 16 KB; route tests
+- [x] 3.4 README: the session routes and what a session gets at start
 
 ## 4. The SessionStart hook
 

@@ -673,7 +673,7 @@ func (s *Server) newSession(w http.ResponseWriter, r *http.Request) {
 			}
 			where += " (Ghostty did not say which terminal, so " + what + ")"
 		} else {
-			s.addPending(pane, tty, name, start.Slug, start.Task, before)
+			s.addPending(pane, tty, name, start.Slug, start.Task, p.Folder, before)
 		}
 	}
 	out := map[string]any{"ok": true, "where": where}
@@ -692,8 +692,11 @@ type pendingName struct {
 	// unit is the unit file the session goes to, with the text of the task it
 	// was started for ("" without one).
 	unit, task string
-	since      time.Time
-	before     map[string]bool // sessions that were there already
+	// repo is the repo of the start's first folder: a session asking for its
+	// context before the feed lists it is matched by it.
+	repo   string
+	since  time.Time
+	before map[string]bool // sessions that were there already
 }
 
 func (s *Server) paneOf(container string) (string, error) {
