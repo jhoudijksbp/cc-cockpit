@@ -346,6 +346,7 @@ func runWeb(args []string) error {
 		SyncCommand:  sync,
 		UnitsDir:     units,
 		UnitTemplate: unitTemplate,
+		DocTemplate:  config.DocTemplate(),
 		Port:         ln.Addr().(*net.TCPAddr).Port,
 		Origins:      origins,
 		Fetch:        func() (session.Snapshot, error) { return client.Fetch(url, 2*time.Second) },

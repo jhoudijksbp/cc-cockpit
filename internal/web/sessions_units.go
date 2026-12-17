@@ -58,8 +58,9 @@ type unitExt struct {
 func (s *Server) unitStore() *units.Store {
 	s.ext.storeMu.Lock()
 	defer s.ext.storeMu.Unlock()
-	if st := s.ext.store; st == nil || st.Dir != s.cfg.UnitsDir || st.Template != s.cfg.UnitTemplate {
+	if st := s.ext.store; st == nil || st.Dir != s.cfg.UnitsDir || st.Template != s.cfg.UnitTemplate || st.DocTemplate != s.cfg.DocTemplate {
 		s.ext.store = units.NewStore(s.cfg.UnitsDir, s.cfg.UnitTemplate)
+		s.ext.store.DocTemplate = s.cfg.DocTemplate
 	}
 	return s.ext.store
 }
@@ -155,6 +156,10 @@ func taskView(t units.Task) UnitTask {
 	if t.Due != "" {
 		d := t.Due
 		ut.Due = &d
+	}
+	if t.Doc != "" {
+		d := t.Doc
+		ut.Doc = &d
 	}
 	return ut
 }

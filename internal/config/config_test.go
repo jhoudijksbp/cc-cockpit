@@ -152,3 +152,22 @@ func TestHistoryAndSyncCommand(t *testing.T) {
 		t.Errorf("sync_command %q", got)
 	}
 }
+
+func TestDocTemplate(t *testing.T) {
+	dir, home := t.TempDir(), t.TempDir()
+	t.Setenv("XDG_CONFIG_HOME", dir)
+	t.Setenv("HOME", home)
+	if DocTemplate() != "" {
+		t.Fatal("not unset by default")
+	}
+	cfg := filepath.Join(dir, "cc-cockpit", "config")
+	if err := os.MkdirAll(filepath.Dir(cfg), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(cfg, []byte("doc_template = ~/notes/task.md\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := DocTemplate(), filepath.Join(home, "notes", "task.md"); got != want {
+		t.Fatalf("got %q, want %q", got, want)
+	}
+}
