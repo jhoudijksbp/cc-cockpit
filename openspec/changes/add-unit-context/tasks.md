@@ -11,8 +11,8 @@
 - [x] 2.1 `/state`: carry each unit's instructions and each task's document path; test in `internal/web`
 - [x] 2.2 `POST /units/tasks/doc` creates a task's document (answers `{ok, state}` or `{ok: false, reason}`); route test
 - [x] 2.3 `POST /units/links/open` opens a `path` link with `open` through the Runner; only an existing absolute path inside home; route tests for accepted, outside home, missing and relative paths
-- [ ] 2.4 `cockpit.js`: instructions collapsed per unit, a document mark on tasks with "Create document" in the task menu, `path` links clickable (Finder); check in headless Chromium (see project memory) on a units folder with each case
-- [ ] 2.5 README: the `## Instructions` section (and that it does not repeat a repo's CLAUDE.md), `path` links, task documents and `doc_template`; reviewed against the specs
+- [x] 2.4 `cockpit.js`: instructions collapsed per unit, a document mark on tasks with "Create document" in the task menu, `path` links clickable (Finder); check in headless Chromium (see project memory) on a units folder with each case
+- [x] 2.5 README: the `## Instructions` section (and that it does not repeat a repo's CLAUDE.md), `path` links, task documents and `doc_template`; reviewed against the specs
 
 ## 3. Context for sessions
 

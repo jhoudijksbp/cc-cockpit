@@ -674,6 +674,13 @@
 .cc-cockpit .cc-ext { display: inline-flex; align-items: center; gap: 5px; padding: 1px 4px; border: 1px solid transparent; border-radius: 6px; text-decoration: none; }
 .cc-cockpit a.cc-ext:hover { border-color: var(--cc-line); }
 .cc-cockpit .cc-ext.is-dead { color: var(--cc-dim); cursor: default; }
+.cc-cockpit button.cc-ext { background: none; color: inherit; font: inherit; cursor: pointer; }
+.cc-cockpit button.cc-ext:hover { border-color: var(--cc-line); }
+.cc-cockpit button.cc-link-label { padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; text-align: left; }
+.cc-cockpit button.cc-link-label:hover { text-decoration: underline; }
+.cc-cockpit .cc-instr { margin: 0 4px 8px; padding: 6px 10px; border-left: 2px solid var(--cc-line); color: var(--cc-dim); font-size: 13px; white-space: pre-wrap; max-height: 16em; overflow: auto; }
+.cc-cockpit .cc-doc { margin-left: 6px; padding: 0 5px; border: 1px solid var(--cc-line); border-radius: 6px; text-decoration: none; }
+.cc-cockpit a.cc-doc:hover { color: var(--cc-fg); }
 .cc-cockpit .cc-ico { position: relative; display: inline-flex; color: var(--cc-dim); }
 .cc-cockpit .cc-ico-suffix { position: absolute; right: -4px; bottom: -3px; background: var(--cc-bg); border-radius: 50%; }
 .cc-cockpit .cc-for-task { margin: 0 0 8px; font-style: italic; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

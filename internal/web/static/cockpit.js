@@ -1248,6 +1248,22 @@
     return list;
   };
 
+  // docMark: "doc" after a task that has a document: a link to its page when the mount says where
+  // unit pages live (data-units-base), else its path in the tooltip.
+  P.docMark = function (t) {
+    var base = this.root.getAttribute("data-units-base");
+    var label = "doc", tip = "Task document: " + t.doc;
+    if (base && /^[A-Za-z0-9][A-Za-z0-9_-]*\/[a-z0-9][a-z0-9-]*\.md$/.test(t.doc)) {
+      var a = el("a", "cc-tag cc-doc", label);
+      a.href = base + (/\/$/.test(base) ? "" : "/") + t.doc.split("/").map(encodeURIComponent).join("/").replace(/\.md$/, "/");
+      a.title = tip;
+      return a;
+    }
+    var sp = el("span", "cc-tag cc-doc", label);
+    sp.title = tip;
+    return sp;
+  };
+
   P.unitHref = function (g) {
     var base = this.root.getAttribute("data-units-base");
     if (!base || g.auto || !g.slug) return "";
@@ -1345,6 +1361,7 @@
       });
       li.appendChild(cb);
       li.appendChild(el("span", "cc-task-text", t.text));
+      if (t.doc) li.appendChild(self.docMark(t));
       self.taskTags(t, li, g);
       li.appendChild(self.ctlButton("taskmenu:" + g.key + ":" + t.line, "⋯", "Start, link or resume a session; edit, move or remove this task", function (b) {
         self.taskMenu(li, b.getAttribute("data-ctl"), g, tasks, tasks.indexOf(t));
@@ -1429,6 +1446,31 @@
     return tk;
   };
 
+  // instrToggle: "▸ instructions" next to the unit name; open, the unit's instructions show under
+  // its head. Closed by default, per page load.
+  P.instrToggle = function (g) {
+    var self = this;
+    this.openInstr = this.openInstr || {};
+    var open = !!this.openInstr[g.key];
+    var b = el("button", "cc-tasks-toggle cc-instr-toggle", (open ? "▾ " : "▸ ") + "instructions");
+    b.type = "button";
+    b.setAttribute("data-ctl", "instr:" + g.key);
+    b.setAttribute("aria-expanded", open ? "true" : "false");
+    b.title = (open ? "Hide" : "Show") + " how sessions work in this context unit";
+    b.addEventListener("click", function (e) {
+      e.stopPropagation();
+      if (self.openInstr[g.key]) delete self.openInstr[g.key]; else self.openInstr[g.key] = true;
+      self.sig = "";
+      self.render();
+    });
+    return b;
+  };
+
+  // openPath asks the server to open a unit's `path` link in Finder.
+  P.openPath = function (g, l) {
+    this.act("/units/links/open", { key: g.key, url: l.url }, "Opened " + (l.label || l.url) + " in Finder");
+  };
+
   // linkIcons: the unit's links as small icons after its name (label and URL in the tooltip).
   P.linkIcons = function (g) {
     var self = this;
@@ -1444,6 +1486,10 @@
         inner.href = l.url;
         inner.target = "_blank";
         inner.rel = "noopener noreferrer";
+      } else if (l.kind === "path" && isPath(l.url)) {
+        inner = el("button", "cc-ext cc-ext-path");
+        inner.type = "button";
+        inner.addEventListener("click", function (e) { e.stopPropagation(); self.openPath(g, l); });
       } else {
         inner = el("span", "cc-ext is-dead"); // not https: shown so it can be renamed or removed, never opened
       }
@@ -1530,6 +1576,7 @@
       h.appendChild(au);
     }
     if (!plain && !g.auto && (g.tasks || []).length) h.appendChild(this.tasksToggle(g));
+    if (g.instructions) h.appendChild(this.instrToggle(g));
     var lb = this.linkIcons(g);
     if (lb) h.appendChild(lb);
     if (this.openIdle[g.key] && !(g.sessions || []).length && !(g.tasks || []).length) {
@@ -1547,6 +1594,11 @@
       h.appendChild(tools);
     }
     card.appendChild(h);
+    if (g.instructions && this.openInstr && this.openInstr[g.key]) {
+      var ins = el("div", "cc-instr", g.instructions);
+      ins.setAttribute("data-instr", g.key);
+      card.appendChild(ins);
+    }
     if (g.key === AMBIGUOUS) card.appendChild(el("p", "cc-hint-line", "This repo is in more than one context unit."));
     if ((g.sessions || []).length) card.appendChild(this.sessionList(g.sessions, g.name, rows, ids, { group: g }));
     if (((g.tasks || []).length || (this.doneTasks[g.key] || []).length) && this.openTasks[g.key]) card.appendChild(this.taskList(g));
@@ -1976,8 +2028,10 @@
         row.appendChild(button("Cancel", "", function () { d.rename = null; self.renderDialog(); }));
       } else {
         var text = el("div", "cc-opt-text");
-        var a = el(isHttps(l.url) ? "a" : "span", "cc-opt-label cc-link-label");
+        var asPath = l.kind === "path" && isPath(l.url);
+        var a = el(isHttps(l.url) ? "a" : (asPath ? "button" : "span"), "cc-opt-label cc-link-label");
         if (isHttps(l.url)) { a.href = l.url; a.target = "_blank"; a.rel = "noopener noreferrer"; }
+        if (asPath) { a.type = "button"; a.title = "Open in Finder"; a.addEventListener("click", function () { self.openPath(g, l); }); }
         a.appendChild(linkIcon(l.kind));
         a.appendChild(document.createTextNode(" " + (l.label || l.url)));
         text.appendChild(a);
@@ -1998,13 +2052,13 @@
     // Add: the link, and an optional label (else the server names it from the URL).
     var add = function () {
       var url = d.add.url.trim();
-      if (!isHttps(url)) { d.error = "A link must start with https://"; self.renderDialog(); return; }
+      if (!isHttps(url) && !isPath(url)) { d.error = "A link must start with https://, or be a folder or file such as /Users/me/notes"; self.renderDialog(); return; }
       var body = { key: g.key, url: url };
       if (d.add.label.trim()) body.label = d.add.label.trim();
       self.linkPost("/units/links/add", body, function () { d.add = { url: "", label: "" }; });
     };
     var form = el("div", "cc-form cc-link-add");
-    var u = input(d.add.url, "l-url", "https://…", function (v) { d.add.url = v; }, add);
+    var u = input(d.add.url, "l-url", "https://… or /Users/…", function (v) { d.add.url = v; }, add);
     u.maxLength = 2048;
     form.appendChild(field("Add a link", u));
     var lb = input(d.add.label, "l-label", "Optional: a label", function (v) { d.add.label = v; }, add);
@@ -3776,6 +3830,12 @@
         self.act("/sessions/task", { id: s.id, unit: g.key, task: null }, "Unlinked " + (s.title || "the session") + " from: " + t.text);
       } });
     });
+    if (!t.doc) {
+      entries.push({ label: "Create document", fn: function () {
+        self.closeLock(true);
+        self.act("/units/tasks/doc", { key: g.key, line: t.line, raw: t.raw }, "Created a document for: " + t.text);
+      } });
+    }
     entries.push({ sep: true });
     entries.push({ label: "Edit…", fn: function () {
       self.openTaskForm(function () { return host.isConnected ? host : null; }, ctl, g, t);
@@ -3813,6 +3873,7 @@
     "slack-group": [["circle", { cx: 8, cy: 8, r: 2.6 }], ["path", { d: "M10.6 5.6v3.1a1.7 1.7 0 0 0 3.4 0V8a6 6 0 1 0-2.4 4.8" }]],
     "slack-thread": [["path", { d: "M2.5 3h11v7.5H8L5 13.5v-3H2.5z" }]],
     link: [["path", { d: "M6.8 9.2l2.4-2.4M7.4 4.6l.9-.9a2.6 2.6 0 0 1 3.7 3.7l-.9.9M8.6 11.4l-.9.9A2.6 2.6 0 0 1 4 8.6l.9-.9" }]],
+    path: [["path", { d: "M1.5 4.5v8h13v-6.5H7.5L6 4.5z" }]],
     github: [["path", { d: GH_PATH }, true]],
     gitlab: [["path", { d: GL_PATH }, true]]
   };
@@ -3865,6 +3926,7 @@
   }
 
   function isHttps(url) { return typeof url === "string" && url.indexOf("https://") === 0; }
+  function isPath(url) { return typeof url === "string" && url.charAt(0) === "/" && url.length > 1; }
 
   // ---- the unit menu
 
