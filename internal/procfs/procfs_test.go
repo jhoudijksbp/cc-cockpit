@@ -136,3 +136,19 @@ func TestSessionID(t *testing.T) {
 		t.Fatalf("no such process: %q", got)
 	}
 }
+
+// A claude started from a session's shell inherits the shell's output file,
+// which lies in the session's folder: that does not make it the session.
+func TestSessionIDSkipsInheritedStdio(t *testing.T) {
+	root := t.TempDir()
+	fd := filepath.Join(root, "12", "fd")
+	must(t, os.MkdirAll(fd, 0o755))
+	out := "/tmp/claude-501/-workspaces-cc-cockpit/551197dc-8384-4333-b544-0bf1fce82ce0/tasks/b1.output"
+	must(t, os.Symlink("pipe:[7]", filepath.Join(fd, "0")))
+	must(t, os.Symlink(out, filepath.Join(fd, "1")))
+	must(t, os.Symlink(out, filepath.Join(fd, "2")))
+	must(t, os.Symlink(out, filepath.Join(fd, "5"))) // a duplicate of stdout
+	if got := SessionID(root, 12); got != "" {
+		t.Fatalf("got %q, want none from inherited stdio", got)
+	}
+}
