@@ -449,12 +449,12 @@ and a 5 minute timeout. The last line of its output is the result; when that lin
 `{"result": "...", "mr": {"iid": 12, "url": "https://..."}}` the result and the merge request come
 from it. There is no schedule (`next` is null): the command runs when you click.
 
-**Sessions in containers.** `/unit-tasks` in a Claude session reads and changes the task list of that
+**Sessions in containers.** `/cu:update` in a Claude session reads and changes the task list of that
 session's unit through `GET /session/tasks?id=<session id>` and `POST /session/tasks/add`,
 `/session/tasks/done`, `/session/tasks/update`. These routes refuse any request with an `Origin` header
 (a browser always sends one, so no web page can call them) and accept the Host `host.docker.internal`
 next to the local ones; the session must be live in the feed and in a unit with a file. Bodies and
-limits are the Python helper's (20 tasks, 50 changes).
+limits: 20 tasks, 50 changes.
 
 `GET /session/context?id=<session id>&cwd=<dir>` (same rules) is what a session knows of its unit:
 `{ok, unit, slug, instructions, references: {links, text}, task, note}`, where `task` is the open
@@ -465,12 +465,23 @@ repo of `cwd`, else the unit that claims that repo. A session in no unit, or in 
 claim, gets `unit: null` and a `note` that says so. `POST /session/docs/append {id, text}` (at most
 16 KB) adds text to the document of the session's task, creating the document when it has none.
 
-**Context in a session: `/cu:context`.** Copy `commands/cu/context.md` to `~/.claude/commands/cu/`
-(in claude-docker containers that folder is shared by all of them). In a session, `/cu:context` asks
-`/session/context` and gives Claude its unit, instructions, references, and its task with the
-document, or says in one line that the session is in no unit or the cockpit is not reachable. It
-tries `$CC_COCKPIT_URL`, then port 47233 (the default) and 47232. To have it run by itself, add a line
-to your global `CLAUDE.md`, for example: "At the start of a session, run /cu:context once."
+**Commands for sessions: the `cu` plugin.** This repository is a Claude Code plugin marketplace with
+one plugin, `cu` (in `plugins/cu/`). Install it once; in claude-docker containers do it inside one
+container, the plugin settings live in the shared volume:
+
+```
+/plugin install cu --marketplace jhoudijksbp/cc-cockpit
+```
+
+- `/cu:context` asks `/session/context` and gives Claude its unit, instructions, references, and its
+  task with the document, or says in one line that the session is in no unit or the cockpit is not
+  reachable. To have it run by itself, add a line to your global `CLAUDE.md`, for example: "At the
+  start of a session, run /cu:context if the cockpit is reachable."
+- `/cu:update` proposes changes to the unit's task list (done, edit, remove, a few new tasks) from
+  what the session knows; only the items you pick are sent.
+
+Both try `$CC_COCKPIT_URL`, then port 47233 (the default) and 47232, on `host.docker.internal` and
+`127.0.0.1`.
 
 **Optional: a hook that does it without asking.** A command does not run after `/clear` or a
 compaction, when the context is gone. `cockpit hook install` adds one SessionStart hook to an existing

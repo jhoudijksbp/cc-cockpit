@@ -28,7 +28,7 @@ what they learned (`/cu:update`, a later change that uses this change's routes).
   instructions, references and, for a session started for a task, that task and its document.
   `POST /session/docs/append` lets a session write what it learned
   into its task's document.
-- **`/cu:context`**: a slash command (in the repo's `commands/cu/`, copied to `~/.claude/commands/cu/`)
+- **`/cu:context`**: a slash command in the `cu` plugin (`plugins/cu/`, this repository is its marketplace)
   that loads the session's unit context through that route on demand, the way `/unit-tasks` reaches
   the task routes today. No install step and no settings change.
 - **Opt-in hook**: `cockpit hook install|uninstall|print` adds or removes a SessionStart hook in
@@ -61,5 +61,5 @@ None.
 - `internal/units`: parse `## Instructions`, task document links and `path` links; create documents.
 - `internal/web`: `/session/context`, `/session/docs/append`, `/units/tasks/doc`,
   `/units/links/open`; page rendering in `cockpit.js`.
-- A new `cockpit hook` command and the `commands/cu/context.md` command file; `install.sh` is unchanged.
+- A new `cockpit hook` command and the `cu` plugin (`/cu:context`, and `/cu:update` moved here from ai-wingman's `/unit-tasks`); `install.sh` is unchanged.
 - Units folders that are also a documentation site get one subfolder per unit with documents.

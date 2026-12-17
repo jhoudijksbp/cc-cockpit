@@ -9,7 +9,7 @@ import (
 // MaxSessionTasks is the most tasks one /session/tasks/add may hold.
 const MaxSessionTasks = 20
 
-// SessionRoutes are the routes of the /unit-tasks command in a Claude session,
+// SessionRoutes are the routes of the /cu:update command in a Claude session,
 // with their body limit in bytes. Apply handles them like the page's routes;
 // the web package serves them without an Origin (see web/sessions_units.go).
 var SessionRoutes = map[string]int64{
