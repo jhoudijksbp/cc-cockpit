@@ -60,6 +60,6 @@ what they learned (`/cu:update`, a later change that uses this change's routes).
 - `internal/units`: parse `## Instructions`, task document links and `path` links; create documents.
 - `internal/web`: `/session/context`, `/session/docs/append`, `/units/tasks/doc`,
   `/units/links/open`; page rendering in `cockpit.js`.
-- `install.sh` / `uninstall.sh`: the hook in `settings.docker.json` and its script in
-  `/root/.claude/cockpit/`.
+- `install.sh` / `uninstall.sh` and a new `cockpit hook` command: the hook in
+  `settings.docker.json`; a new `listen=` config key.
 - Units folders that are also a documentation site get one subfolder per unit with documents.

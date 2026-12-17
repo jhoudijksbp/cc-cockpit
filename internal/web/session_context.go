@@ -24,7 +24,14 @@ const (
 func (s *Server) registerSessionContext() {
 	s.mux.HandleFunc("/session/context", s.sessionAPI(http.MethodGet, func(w http.ResponseWriter, r *http.Request) {
 		q := r.URL.Query()
-		writeJSON(w, http.StatusOK, s.sessionContext(q.Get("id"), q.Get("cwd")))
+		ctx := s.sessionContext(q.Get("id"), q.Get("cwd"))
+		if q.Get("format") == "text" {
+			w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+			w.Header().Set("X-Content-Type-Options", "nosniff")
+			_, _ = w.Write([]byte(s.contextText(ctx, q.Get("id"))))
+			return
+		}
+		writeJSON(w, http.StatusOK, ctx)
 	}))
 }
 
@@ -107,6 +114,68 @@ func (s *Server) sessionContext(sid, cwd string) map[string]any {
 		break
 	}
 	return out
+}
+
+// contextText is the answer as Markdown for Claude's context (what the
+// SessionStart hook prints); "" when the answer is a refusal.
+func (s *Server) contextText(ctx map[string]any, sid string) string {
+	if ctx["ok"] != true {
+		return ""
+	}
+	var b strings.Builder
+	if ctx["unit"] == nil {
+		note, _ := ctx["note"].(string)
+		b.WriteString("# Context unit\n\nThis session is not in a context unit of the cockpit: " + note + ".\n")
+		return b.String()
+	}
+	unit, _ := ctx["unit"].(string)
+	fmt.Fprintf(&b, "# Context unit: %s\n\nThis session works in the context unit %q on the user's cockpit: a piece of work "+
+		"with its own instructions, references and tasks. Use them; they come from the user.\n", unit, unit)
+	if ins, _ := ctx["instructions"].(string); ins != "" {
+		b.WriteString("\n## Instructions\n\n" + ins + "\n")
+	}
+	refs, _ := ctx["references"].(map[string]any)
+	links, _ := refs["links"].([]units.Link)
+	text, _ := refs["text"].(string)
+	if len(links) > 0 || text != "" {
+		b.WriteString("\n## References\n\n")
+		for _, l := range links {
+			where := l.URL
+			if l.Kind == "path" {
+				where += " (a folder or file on the user's Mac; inside this container only if it is one of the /workspaces folders)"
+			}
+			fmt.Fprintf(&b, "- %s: %s\n", l.Label, where)
+		}
+		if text != "" {
+			if len(links) > 0 {
+				b.WriteString("\n")
+			}
+			b.WriteString(text + "\n")
+		}
+	}
+	if t, ok := ctx["task"].(map[string]any); ok {
+		fmt.Fprintf(&b, "\n## The task of this session\n\n%s\n", t["text"])
+		var tags []string
+		if o, _ := t["owner"].(string); o != "" {
+			tags = append(tags, "owner: "+o)
+		}
+		if w, _ := t["waiting"].(string); w != "" {
+			tags = append(tags, "waiting on: "+w)
+		}
+		if d, _ := t["due"].(string); d != "" {
+			tags = append(tags, "due: "+d)
+		}
+		if len(tags) > 0 {
+			b.WriteString("(" + strings.Join(tags, ", ") + ")\n")
+		}
+		if doc, _ := t["document"].(string); doc != "" {
+			fmt.Fprintf(&b, "\n### Task document (%s)\n\n%s\n", t["doc"], strings.TrimRight(doc, "\n"))
+		}
+		fmt.Fprintf(&b, "\nTo keep what you learn about this task for later sessions, append it to the task document: "+
+			"POST http://host.docker.internal:%d/session/docs/append with JSON {\"id\": %q, \"text\": \"...\"} "+
+			"(no Origin header). Ask the user before you do.\n", s.cfg.Port, sid)
+	}
+	return b.String()
 }
 
 func noUnit(note string) map[string]any {

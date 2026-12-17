@@ -23,10 +23,10 @@
 
 ## 4. The SessionStart hook
 
-- [ ] 4.0 Config key `listen=<addr>`: `cockpit web` uses it when `--listen` is not given (flag wins; loopback only, as the flag); config tests for set, unset and flag-wins; README
+- [x] 4.0 Config key `listen=<addr>`: `cockpit web` uses it when `--listen` is not given (flag wins; loopback only, as the flag); config tests for set, unset and flag-wins; README
 
-- [ ] 4.1 Hook script: read `session_id` and `cwd` from stdin, call `/session/context` with a 3 s timeout, print `additionalContext` (unit, instructions, references, task and document, or the note); print nothing and exit 0 on any failure; shell tests with a stub server for a normal answer, a note, a timeout and a refusal
-- [ ] 4.2 `install.sh`: write the hook into `/root/.claude/cockpit/` in the volume through a one-off container, with the URL from the config's `listen` (default port 47233); add one SessionStart entry to an existing `~/.claude/settings.docker.json` with a backup and only when missing, and only print the entry when the file does not exist; `uninstall.sh` removes exactly that entry and the hook; tests on a copy of a settings file with the user's own hooks, run twice
+- [x] 4.1 The hook: one shell command (session ID from its input, else `$CLAUDE_CODE_SESSION_ID`; `GET /session/context?format=text` with a 3 s timeout; nothing and exit 0 on any failure), built and checked by `internal/hook`; `/session/context?format=text` renders the context as Markdown; tests run the command with `sh` against a stub server (answer, ID from the environment, no ID, server down)
+- [x] 4.2 `cockpit hook install|uninstall|print` edits `settings.docker.json` (key order and the user's hooks kept, dated backup, idempotent, never creates the file); `install.sh` installs it when the file exists and prints it otherwise, `uninstall.sh` removes it; Go tests on settings files with the user's own hooks, run twice; `tests/install_test.sh` checks both paths
 - [ ] 4.3 (Mac) Run `install.sh`, start a session from the page for a task with a document, and check that Claude knows the unit, the task and the document at its first turn; start one in a repo in no unit and check the note
 - [ ] 4.4 (Mac) Stop `cockpit web`, start a session, and check it starts within 3 s without unit context
 

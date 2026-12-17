@@ -56,21 +56,27 @@ the last folder of that host path); with one match it answers
 that unit and task. With none it
 falls back to the repo rule; with several it answers the unit only when they share one.
 
-## C6. Where the hook script and URL live
+## C6. The hook is one command in claude-docker's settings
 
-The script goes in `/root/.claude/cockpit/` (the volume, cc-cockpit's own directory). The hook must
-know the helper's port, and `cockpit web` can be started with any `--listen` (a documentation site
-may start it on its own port). So the config gets a `listen=` key that `cockpit web` uses when no
-`--listen` is given (the flag still wins), and `install.sh` bakes the same port into the hook, with
-`host.docker.internal` as the host. A setup that passes `--listen` should move it to the config, or
-the hook points at the wrong port; `install.sh` reruns after a change. The script is written into the volume through a one-off container, the way
-`install.sh` already reads the volume for the feed. `install.sh` adds one SessionStart entry to
-`settings.docker.json` with a backup, idempotently; `uninstall.sh` removes exactly that entry.
+The hook is a single shell command in `~/.claude/settings.docker.json`, not a script in the volume:
+the feed image is `FROM scratch` (no shell to write a file with), and one command needs nothing in
+the container but `sh`, `sed` and `curl`. It reads the session ID from its input (falling back to
+`$CLAUDE_CODE_SESSION_ID`), asks `GET /session/context?format=text` with a 3 s limit and prints the
+answer, which Claude Code adds to the session's context; on any failure it prints nothing and exits 0.
+A marker in the command (`cc-cockpit-unit-context`) finds it again. The entry has no matcher, so it
+also runs after `/clear` and a compaction, when the context is gone.
+
+`cockpit hook install|uninstall|print` edits the file: Go keeps its key order and the user's other
+hooks, writes a dated backup first and changes nothing when the entry is already there; `install.sh`
+and `uninstall.sh` call it (the Mac has no JSON tool to rely on). The URL is `host.docker.internal`
+at the port of the config's new `listen=` key, which `cockpit web` also uses when no `--listen` is
+given (the flag still wins). A setup that passes `--listen` should move it to the config, or the hook
+points at the wrong port; `install.sh` reruns after a change.
 
 claude-docker reads `settings.docker.json` only when it exists; otherwise the settings in the
 volume apply, and `install.sh` never touches those. So when the file does not exist, `install.sh`
-creates nothing: it prints the entry to add and where, like its other tips. Creating the file would
-silently replace the user's volume settings for every container.
+creates nothing: it prints the entry (`cockpit hook print`) and where to add it. Creating the file
+would silently replace the user's volume settings for every container.
 
 ## C7. Size limits
 

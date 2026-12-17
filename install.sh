@@ -8,6 +8,8 @@
 #                                        (backup first): ~/.config/tmux/tmux.conf when you
 #                                        have one, else ~/.tmux.conf
 #   Docker: image cc-cockpit-feed:local and container cc-cockpit-feed (read-only)
+#   ~/.claude/settings.docker.json       when it exists: one SessionStart hook that gives each
+#                                        session its context unit (backup first); never created
 set -euo pipefail
 
 REPO=$(cd "$(dirname "$0")" && pwd)
@@ -157,6 +159,14 @@ if ! command -v terminal-notifier >/dev/null 2>&1 && [ ! -x /opt/homebrew/bin/te
 fi
 # claude-docker uses settings.docker.json only when it exists; without it the
 # settings in the shared volume apply, which install.sh does not touch.
+# The unit context hook: in settings.docker.json when it exists, else a tip.
+if [ -f "$HOME/.claude/settings.docker.json" ]; then
+  "$BIN" hook install || say "Could not add the unit context hook to ~/.claude/settings.docker.json (see above)."
+else
+  say "Tip: to give Claude sessions in containers the context of their context unit, add the hook below to"
+  say "the settings Claude uses there (or create ~/.claude/settings.docker.json and run install.sh again):"
+  "$BIN" hook print || true
+fi
 if [ -f "$HOME/.claude/settings.docker.json" ] && ! grep -qs FORCE_HYPERLINK "$HOME/.claude/settings.docker.json"; then
   say "Tip: for clickable links in Claude Code, add to ~/.claude/settings.docker.json:  \"env\": {\"FORCE_HYPERLINK\": \"1\"}"
 fi

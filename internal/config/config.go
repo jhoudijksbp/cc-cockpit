@@ -109,6 +109,13 @@ func SyncCommand() string {
 	return read(filepath.Join(Dir(), "config"))["sync_command"]
 }
 
+// Listen is listen in <Dir>/config: the address `cockpit web` serves on when
+// --listen is not given (the install script reads it too, for the session
+// hook's URL). "" when unset.
+func Listen() string {
+	return read(filepath.Join(Dir(), "config"))["listen"]
+}
+
 // DocTemplate is doc_template in <Dir>/config: the file new task documents
 // are made from (a leading "~" expanded). "" when unset: task.md beside the
 // unit template, else the built-in body.

@@ -55,6 +55,7 @@ const usage = `usage: cockpit <command>
   status          one line for the tmux status bar
   jump <session>  switch tmux to the pane of that session ID
   open <session>  what a click on a notification runs: jump there and bring Ghostty forward
+  hook install    add the SessionStart hook that gives each session its context unit (also: uninstall, print)
   feed            serve the sessions (runs in the feed container)
   version         print the version
 `
@@ -83,6 +84,9 @@ func main() {
 		err = runJump(args)
 	case "open":
 		err = runOpen(args)
+	case "hook":
+		out = os.Stdout
+		err = runHook(args)
 	case "version", "--version":
 		fmt.Println("cockpit", version)
 	case "help", "-h", "--help":
@@ -281,7 +285,7 @@ func (o *originFlag) Set(v string) error {
 // runWeb serves the web page on the host, where tmux and the stores are.
 func runWeb(args []string) error {
 	fs := flag.NewFlagSet("web", flag.ExitOnError)
-	listen := fs.String("listen", web.DefaultListen, "loopback address to serve on")
+	listen := fs.String("listen", "", "loopback address to serve on (default: listen in the config file, else "+web.DefaultListen+")")
 	var origins originFlag
 	fs.Var(&origins, "origin", "extra origin allowed to call the API, e.g. http://127.0.0.1:8000 (repeatable)")
 	unitsDir := fs.String("units", "", "folder of context unit files (default: units in the config file)")
@@ -289,6 +293,12 @@ func runWeb(args []string) error {
 	syncCmd := fs.String("sync-command", "", "shell command behind Sync now (default: sync_command in the config file)")
 	template := fs.String("unit-template", "", "template for a new unit file (default: unit_template in the config file)")
 	_ = fs.Parse(args)
+	if *listen == "" {
+		*listen = config.Listen()
+	}
+	if *listen == "" {
+		*listen = web.DefaultListen
+	}
 	if err := web.ValidateListen(*listen); err != nil {
 		return err
 	}

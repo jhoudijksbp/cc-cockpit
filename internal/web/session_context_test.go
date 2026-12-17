@@ -193,3 +193,36 @@ func TestSessionDocAppend(t *testing.T) {
 		t.Errorf("missing: %v", m)
 	}
 }
+
+func TestSessionContextAsText(t *testing.T) {
+	u := unitEnv(t, sess("aaaa", "/workspaces/shop-web", session.Busy, 0), sess("tools-id", "/workspaces/tools", session.Busy, 0))
+	u.write(t, "shop.md", strings.Replace(ctxUnit, "links:\n", "links:\n- {url: /Users/me/shop, label: repo, kind: path}\n", 1))
+	u.write(t, "shop/fix-the-cart.md", "# Fix the cart\n\nTotals are off.\n")
+	text := func(id string) string {
+		w := u.do2("GET", "/session/context?format=text&id="+id, "host.docker.internal:47233", "", "")
+		if w.Code != 200 || !strings.HasPrefix(w.Header().Get("Content-Type"), "text/plain") {
+			t.Fatalf("%d %s", w.Code, w.Header().Get("Content-Type"))
+		}
+		return w.Body.String()
+	}
+	got := text("aaaa")
+	for _, want := range []string{
+		"# Context unit: Shop checkout\n",
+		"\n## Instructions\n\nAnswer in Dutch.\n",
+		"\n## References\n\n- repo: /Users/me/shop (a folder or file on the user's Mac",
+		"- board: https://example.com/board\n\n- Slack #shop\n",
+		"\n## The task of this session\n\nFix the cart\n(owner: Jan, due: 2026-12-15)\n",
+		"\n### Task document (shop/fix-the-cart.md)\n\n# Fix the cart\n\nTotals are off.\n",
+		`POST http://host.docker.internal:47233/session/docs/append with JSON {"id": "aaaa", "text": "..."}`,
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("missing %q in:\n%s", want, got)
+		}
+	}
+	if got := text("tools-id"); got != "# Context unit\n\nThis session is not in a context unit of the cockpit: the repo tools is in no context unit: assign it to one on the cockpit page.\n" {
+		t.Errorf("no unit: %q", got)
+	}
+	if got := text(""); got != "" {
+		t.Errorf("refusal: %q", got)
+	}
+}

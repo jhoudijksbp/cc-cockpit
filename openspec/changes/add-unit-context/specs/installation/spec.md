@@ -3,11 +3,11 @@
 ## ADDED Requirements
 
 ### Requirement: The unit context hook
-The install script SHALL put the unit context hook in cc-cockpit's directory in the Claude volume
-and add one SessionStart entry for it to `~/.claude/settings.docker.json`, keeping the rest of that
-file and a backup of it, and adding nothing when the entry is already there. The hook SHALL reach
-`cockpit web` on `host.docker.internal` at the port of the config's `listen` key (47233 when unset).
-The uninstall script SHALL remove exactly that entry and the hook.
+The install script SHALL add one SessionStart entry, the unit context hook, to
+`~/.claude/settings.docker.json`, keeping the rest of that file and a backup of it, and adding
+nothing when the entry is already there. The hook SHALL reach `cockpit web` on
+`host.docker.internal` at the port of the config's `listen` key (47233 when unset). The uninstall
+script SHALL remove exactly that entry.
 
 #### Scenario: Install twice
 - **GIVEN** a `settings.docker.json` with the user's own hooks
