@@ -1798,11 +1798,11 @@
     var dkey = kind === "new" && !opts.resume ? draftKey(opts.unit, opts.task) : "";
     var draft = dkey && opts.name == null && opts.prompt == null ? this.drafts[dkey] : null;
     // The prompt the form starts with when there is no draft: what "untouched" is measured against.
-    var prompt0 = opts.prompt != null ? opts.prompt : (opts.task ? opts.task.text : "");
+    var prompt0 = opts.prompt != null ? opts.prompt : (opts.task ? taskPrompt(opts.task.text) : "");
     if (draft) { opts.name = draft.name; opts.prompt = draft.prompt; }
     this.dlg = { kind: kind, sel: 0, ctx: opts.unit ? { unit: opts.unit, task: opts.task || null } : null, name: opts.name || "", busy: false, error: "", loadError: "", form: null, confirm: "",
       // New session: the first prompt (a task's text to begin with) and a preset to select once loaded.
-      prompt: opts.prompt != null ? opts.prompt : (opts.task ? opts.task.text : ""), want: opts.select || null,
+      prompt: opts.prompt != null ? opts.prompt : prompt0, want: opts.select || null,
       // The New session form: folders, flags (checked ones, other words), the preset picked, the inline save.
       folders: [], checked: [], other: "", addFolder: "", pick: "new", ac: null, acSeq: 0, acOpen: false, fs: {}, fstate: {}, save: null, inited: false, refs: null,
       // Resume: {id, title, launch} turns the form into "restart this session with these options".
@@ -2801,6 +2801,18 @@
     return b;
   }
 
+  // isSlashPrompt: Claude takes a first prompt that starts with / as a slash
+  // command, and one it does not know is dropped with "Unknown command".
+  function isSlashPrompt(v) { return /^\//.test(String(v || "").trim()); }
+
+  // taskPrompt: a task's text as the first prompt. Task text is meant as text,
+  // so one that starts with / gets a word before it; the form shows it, and it
+  // can be removed when the task really is a command.
+  function taskPrompt(text) {
+    text = String(text || "");
+    return isSlashPrompt(text) ? "Task: " + text.trim() : text;
+  }
+
   function field(label, input) {
     var w = el("label", "cc-field");
     w.appendChild(el("span", "cc-field-label", label));
@@ -2857,6 +2869,7 @@
       r.addBtn.disabled = !d.addFolder.trim() || st === "bad" || st === "partial";
     }
     if (r.pre) r.pre.textContent = this.commandLine();
+    if (r.slash) r.slash.hidden = !isSlashPrompt(d.prompt);
     if (r.count) {
       var n = Array.from(d.prompt.trim()).length;
       r.count.textContent = n ? n + " / " + MAX_PROMPT : "";
@@ -3046,6 +3059,12 @@
       cnt.setAttribute("aria-live", "polite");
       d.refs.count = cnt;
       pw.appendChild(cnt);
+      var sl = el("span", "cc-dim cc-slash-hint");
+      sl.setAttribute("data-f", "slash-hint");
+      sl.textContent = "Starts with /: Claude runs it as a command. Put a word before it to send it as text.";
+      sl.hidden = !isSlashPrompt(d.prompt);
+      d.refs.slash = sl;
+      pw.appendChild(sl);
       box.appendChild(pw);
     }
 
