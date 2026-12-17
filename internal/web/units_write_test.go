@@ -12,7 +12,7 @@ import (
 	"cc-cockpit/internal/units"
 )
 
-const unitsOrigin = "http://127.0.0.1:47233"
+const unitsOrigin = "http://127.0.0.1:47232"
 
 func unitsEnv(t *testing.T) (*env, string) {
 	t.Helper()

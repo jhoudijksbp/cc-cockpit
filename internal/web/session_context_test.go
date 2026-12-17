@@ -21,7 +21,7 @@ func (u *unitEnvT) context(t *testing.T, id, cwd string) map[string]any {
 	if cwd != "" {
 		q.Set("cwd", cwd)
 	}
-	code, m := u.session("GET", "/session/context?"+q.Encode(), "host.docker.internal:47233", "", "")
+	code, m := u.session("GET", "/session/context?"+q.Encode(), "host.docker.internal:47232", "", "")
 	if code != 200 {
 		t.Fatalf("GET /session/context = %d %v", code, m)
 	}
@@ -123,7 +123,7 @@ func TestSessionDocumentsStayInTheirUnit(t *testing.T) {
 	if tv := m["task"].(map[string]any); tv["doc"] != nil || tv["document"] != nil {
 		t.Errorf("read another unit's document: %v", tv)
 	}
-	_, r := u.session("POST", "/session/docs/append", "host.docker.internal:47233", "", `{"id":"aaaa","text":"x"}`)
+	_, r := u.session("POST", "/session/docs/append", "host.docker.internal:47232", "", `{"id":"aaaa","text":"x"}`)
 	if r["ok"] != false || !strings.Contains(r["reason"].(string), "another unit's folder") {
 		t.Errorf("append: %v", r)
 	}
@@ -153,13 +153,13 @@ func TestSessionContextOutsideAUnit(t *testing.T) {
 
 func TestSessionContextRules(t *testing.T) {
 	u := unitEnv(t, sess("aaaa", "/workspaces/shop-web", session.Busy, 0))
-	if code, _ := u.session("GET", "/session/context?id=aaaa", host, "http://127.0.0.1:47233", ""); code != 403 {
+	if code, _ := u.session("GET", "/session/context?id=aaaa", host, "http://127.0.0.1:47232", ""); code != 403 {
 		t.Errorf("with an Origin: %d", code)
 	}
-	if code, _ := u.session("POST", "/session/docs/append", host, "http://127.0.0.1:47233", `{"id":"aaaa","text":"x"}`); code != 403 {
+	if code, _ := u.session("POST", "/session/docs/append", host, "http://127.0.0.1:47232", `{"id":"aaaa","text":"x"}`); code != 403 {
 		t.Errorf("append with an Origin: %d", code)
 	}
-	if code, _ := u.session("GET", "/session/context?id=aaaa", "evil.example:47233", "", ""); code != 403 {
+	if code, _ := u.session("GET", "/session/context?id=aaaa", "evil.example:47232", "", ""); code != 403 {
 		t.Errorf("foreign host: %d", code)
 	}
 	// The feed being down does not stop a session from getting its unit by repo.
@@ -182,7 +182,7 @@ func TestSessionDocAppend(t *testing.T) {
 	u := unitEnv(t, sess("aaaa", "/workspaces/shop-web", session.Busy, 0), sess("bbbb", "/workspaces/shop-web", session.Busy, 0))
 	u.write(t, "shop.md", strings.Replace(ctxUnit, " [doc](shop/fix-the-cart.md)", "", 1))
 	post := func(body string) map[string]any {
-		_, m := u.session("POST", "/session/docs/append", "host.docker.internal:47233", "", body)
+		_, m := u.session("POST", "/session/docs/append", "host.docker.internal:47232", "", body)
 		return m
 	}
 	if m := post(`{"id":"aaaa","text":"Totals are off by one cent."}`); m["ok"] != true {
@@ -226,7 +226,7 @@ func TestSessionContextAsText(t *testing.T) {
 	u.write(t, "shop.md", strings.Replace(ctxUnit, "links:\n", "links:\n- {url: /Users/me/shop, label: repo, kind: path}\n", 1))
 	u.write(t, "shop/fix-the-cart.md", "# Fix the cart\n\nTotals are off.\n")
 	text := func(id string) string {
-		w := u.do2("GET", "/session/context?format=text&id="+id, "host.docker.internal:47233", "", "")
+		w := u.do2("GET", "/session/context?format=text&id="+id, "host.docker.internal:47232", "", "")
 		if w.Code != 200 || !strings.HasPrefix(w.Header().Get("Content-Type"), "text/plain") {
 			t.Fatalf("%d %s", w.Code, w.Header().Get("Content-Type"))
 		}
@@ -240,7 +240,7 @@ func TestSessionContextAsText(t *testing.T) {
 		"- board: https://example.com/board\n\n- Slack #shop\n",
 		"\n## The task of this session\n\nFix the cart\n(owner: Jan, due: 2026-12-15)\n",
 		"\n### Task document (shop/fix-the-cart.md)\n\n# Fix the cart\n\nTotals are off.\n",
-		`POST http://host.docker.internal:47233/session/docs/append with JSON {"id": "aaaa", "text": "..."}`,
+		`POST http://host.docker.internal:47232/session/docs/append with JSON {"id": "aaaa", "text": "..."}`,
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("missing %q in:\n%s", want, got)

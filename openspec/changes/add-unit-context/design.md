@@ -47,7 +47,7 @@ A session gets it with `/cu:context`, a command in the `cu` Claude Code plugin t
 ships as a marketplace (`plugins/cu/`). A plugin is installed once (in claude-docker, in the shared
 volume) and updates with the repository, so the command changes in the same commit as its routes;
 no copy in a dotfiles or ai-wingman repo to drift. `/unit-tasks` moves into it as `/cu:update`. The
-port is written in the commands (they try 47233, then 47232, or `$CC_COCKPIT_URL`). A line in the
+port is written in the commands (they try `$CC_COCKPIT_URL`, then port 47232). A line in the
 user's global `CLAUDE.md` can ask Claude to run it at the start of a session.
 
 ## C5. The start race
@@ -74,7 +74,7 @@ in the volume: the feed image is `FROM scratch`), found again by a marker; it as
 the context, and on any failure prints nothing and exits 0. The entry has no matcher, so it also runs
 after `/clear` and compaction. The Go editor keeps the file's key order and the user's hooks, writes
 a dated backup first, never creates the file, and changes nothing when the entry is there. `--url`
-names the server (default `http://host.docker.internal:47233`). The text answer is empty for a
+names the server (default `http://host.docker.internal:47232`). The text answer is empty for a
 session outside a unit, so the hook adds nothing to sessions that have nothing to do with units.
 
 ## C7. Size limits

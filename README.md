@@ -237,7 +237,7 @@ For the mouse: the same sessions, priorities and names as the inbox, in a browse
 cockpit web
 ```
 
-Open <http://127.0.0.1:47233>. It listens on this machine only. Start it by hand; nothing starts
+Open <http://127.0.0.1:47232>. It listens on this machine only. Start it by hand; nothing starts
 it for you.
 
 The page shows the live sessions in one card per preset, the card with the most urgent session
@@ -299,9 +299,9 @@ To embed the page in another site on your machine, add its script and styles and
 element, and tell the server which site may call it:
 
 ```html
-<link rel="stylesheet" href="http://127.0.0.1:47233/cockpit.css">
-<script src="http://127.0.0.1:47233/cockpit.js"></script>
-<div data-cc-cockpit data-helper="http://127.0.0.1:47233"></div>
+<link rel="stylesheet" href="http://127.0.0.1:47232/cockpit.css">
+<script src="http://127.0.0.1:47232/cockpit.js"></script>
+<div data-cc-cockpit data-helper="http://127.0.0.1:47232"></div>
 ```
 
 ```bash
@@ -480,7 +480,7 @@ container, the plugin settings live in the shared volume:
 - `/cu:update` proposes changes to the unit's task list (done, edit, remove, a few new tasks) from
   what the session knows; only the items you pick are sent.
 
-Both try `$CC_COCKPIT_URL`, then port 47233 (the default) and 47232, on `host.docker.internal` and
+Both try `$CC_COCKPIT_URL`, then port 47232 (the default), on `host.docker.internal` and then
 `127.0.0.1`.
 
 **Optional: a hook that does it without asking.** A command does not run after `/clear` or a
@@ -489,7 +489,7 @@ compaction, when the context is gone. `cockpit hook install` adds one SessionSta
 your settings in the volume): at every start, resume, `/clear` and compaction it asks
 `GET /session/context?format=text` and prints the answer, which Claude adds to its context. A session
 in no unit gets nothing. It gives up after 3 seconds and never stops a session from starting.
-`--url http://host.docker.internal:<port>` when `cockpit web` does not run on 47233;
+`--url http://host.docker.internal:<port>` when `cockpit web` does not run on 47232;
 `cockpit hook print` shows the entry, `cockpit hook uninstall` takes it out. `install.sh` does not
 add it.
 
