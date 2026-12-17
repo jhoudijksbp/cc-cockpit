@@ -53,6 +53,12 @@ links:
 	if !reflect.DeepEqual(u.Parents, []string{"platform", "other"}) || !reflect.DeepEqual(u.Repos, []string{"billing-api", "billing-infra"}) {
 		t.Fatalf("lists: %+v", u)
 	}
+	if len(u.Sessions) != 0 || len(u.TaskSessions) != 0 { // the file's keys are not read
+		t.Fatalf("sessions %v, task_sessions %v", u.Sessions, u.TaskSessions)
+	}
+	st := newState()
+	st.Units["billing-api"] = &UnitState{Sessions: []string{"s1", "pid:12", "s2"}, TaskSessions: map[string]string{"s1": "Fix the invoice export", "pid:9": "nope", "s3": ""}}
+	u.applyState(st.Units["billing-api"])
 	if !reflect.DeepEqual(u.Sessions, []string{"s1", "s2"}) {
 		t.Fatalf("sessions: %v", u.Sessions)
 	}
@@ -105,7 +111,7 @@ func TestLoad(t *testing.T) {
 	w("index.md", "---\nname: I\n---\n")
 	w("Not_A_Slug.md", "---\nname: N\n---\n")
 	w("notes.txt", "x")
-	us, errs, err := Load(dir)
+	us, errs, err := Load(dir, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -115,7 +121,7 @@ func TestLoad(t *testing.T) {
 	if len(errs) != 1 || !strings.HasPrefix(errs[0], "bad.md: ") {
 		t.Fatalf("errs: %v", errs)
 	}
-	if _, _, err := Load(filepath.Join(dir, "missing")); err == nil {
+	if _, _, err := Load(filepath.Join(dir, "missing"), nil); err == nil {
 		t.Fatal("missing dir: no error")
 	}
 }

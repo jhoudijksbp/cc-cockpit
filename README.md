@@ -183,7 +183,7 @@ so macOS asks for permission:
 `open "$(brew --prefix terminal-notifier)/terminal-notifier.app" --args -message hallo`.
 
 The check runs with the status bar, every 5 seconds while tmux runs; what it already notified
-about is kept in `~/.local/state/cc-cockpit/`.
+about is kept in `~/.local/state/cc-cockpit/`, as are the web page's `unit-state.json` and `session-history.json`.
 
 ### Presets
 
@@ -374,17 +374,31 @@ tasks (`- [ ]` items in the body, with optional `(Owner)`, `(waiting on Name)` a
 links and live sessions; sessions of parked units are listed apart, sessions whose repo several
 active units claim go to "Which unit?", and a repo in no unit gets its own group. Frontmatter keys:
 `name` (required), `kind`, `parents`, `priority`, `status` (active, parked, closed), `ongoing`,
-`repos` (folders under `/workspaces`), `sessions`, `task_sessions` and `links`. Files that cannot be
-read are skipped and listed under `errors`.
+`repos` (folders under `/workspaces`), `links` and `presets`. Files that cannot be read are skipped
+and listed under `errors`.
+
+What the server keeps per unit while it runs is not in the unit file (a file you keep in git): the
+sessions in the unit, the task each session was started for and the launch of the last start are in
+`unit-state.json` in the state folder (`~/.local/state/cc-cockpit/`), by default. Choose another file with
+`unit_state=<file>` in the config or `cockpit web --unit-state <file>` (the flag wins; `~` is
+expanded). The state is keyed by the unit's file name: rename a file by hand and its sessions and task
+links stay with the old name. A missing file is an empty state; a file that is not valid JSON is set aside as
+`unit-state.json.damaged-<time>` before the next write, and a file of another version is left alone and
+makes changes that need the state fail. Unit files from before (with `sessions`, `task_sessions` or a
+`launch: {folders, flags}` in the frontmatter) are migrated: when `cockpit web` starts, and after every
+successful "Sync now", those keys move into the state and out of the file (the rest of the frontmatter
+is rewritten in the format below, the body is not touched). A `launch` in another form (`{cwd, args}`)
+stays in the file as a hand-written suggestion; until a file is migrated its `sessions` and
+`task_sessions` do nothing.
 
 The page can also change units: reorder (projects among projects, ongoing units among ongoing units; by dragging or Move up/down in the ⋯ menu), rename, merge, park, unpark, delete and create
 a unit, mark it ongoing, add, remove and rename links, add, tick, edit and reorder tasks, move a
 session to a unit and link a session to a task (`POST /units/order`, `/units/rename`, `/units/merge`,
 `/units/park`, `/units/unpark`, `/units/delete`, `/units/new`, `/units/ongoing`, `/units/links/*`,
 `/units/tasks/*`, `/sessions/move`, `/sessions/task`; each answers `{ok, state}` or `{ok: false,
-reason}`). Only the frontmatter is rewritten, in the Python helper's format (PyYAML style, same key
-order), so both can write the same files; the body is only touched to add, tick, edit or reorder
-task lines. New units come from `unit_template=<file>` in the config (default `templates/unit.md`
+reason}`). Only the frontmatter is rewritten, in PyYAML's style (same key order, comments in it
+are dropped); the body is only touched to add, tick, edit or reorder task lines. Moving a session,
+linking it to a task, starting and resuming change the unit state, not the file. New units come from `unit_template=<file>` in the config (default `templates/unit.md`
 two folders above the units folder, else a built-in body). The routes answer 404 without a folder.
 
 **A unit's context.** A context unit is the right context for AI on one piece of work. Besides its
@@ -410,17 +424,18 @@ sessions and tasks it holds:
 **Presets per unit.** A unit lists the presets it starts sessions from with `presets: [shop, "web-shop --yolo"]`
 (a preset's name, or its label when it has none). `GET /presets?unit=<key>` adds `unit: {key, presets,
 other, launch, repos}` to the answer: the unit's presets first, in its order, then the rest, the unit's
-`launch:` key (`{folders, flags}` or `{cwd, args}`) as a suggestion that can be started from that unit,
+launch (the unit state's, or else a hand-written `launch:` key of the file, `{folders, flags}` or
+`{cwd, args}`) as a suggestion that can be started from that unit,
 and the unit's repos. A preset that starts exactly the unit's launch (the same folders, the same flags)
 is listed first among the unit's presets instead of the suggestion. Every start for a unit writes its
-folders (absolute) and flags to the unit's `launch:`, so the next one starts from there. So a running
+folders (absolute) and flags to the unit's launch in the unit state, so the next one starts from there. So a running
 session's launch, once started in a unit, stays startable there after that session ended. A launch
 with an option that is neither a flag nor an absolute folder (`--model opus`; write `--model=opus`)
 is not written.
 `POST /sessions/new` takes `unit` (a group key; an auto group becomes a unit file), `task` (`{line, raw}`
 of one of its open tasks) and `prompt` (the first message, at most 4000 characters). The unit and the
 task are checked before anything opens; the session that shows up in the new pane or tab goes to the
-unit's `sessions` and is linked to the task (`task_sessions`). The prompt does not go into the typed
+unit (in the unit state) and is linked to the task. The prompt does not go into the typed
 line (macOS cuts a line typed into a new tab at 1024 bytes): it is written to a private file in
 `$TMPDIR/cc-cockpit-prompts/` that the shell reads and removes. Claude takes a first prompt that
 starts with `/` as a slash command and drops one it does not know, so the form starts a task whose text
@@ -428,9 +443,10 @@ starts with `/` as `Task: <text>` (remove `Task: ` when the task is a command), 
 prompt that starts with `/`. `POST /presets/save` with `unit` adds
 the saved preset to the unit's `presets`.
 
-**History and resume.** With `history=<file>` in the config (`~` expanded; the Python helper's
-`.cockpit-sessions.json` has the same format, so both can write it, the last writer wins), `cockpit web`
-remembers the sessions it sees live: title, unit, how their launcher was started. It does so every 30
+**History and resume.** With a units folder, `cockpit web` keeps the history in
+`session-history.json` in the state folder; `history=<file>` in the config or `--history <file>` (`~`
+expanded) names another file (the Python helper's `.cockpit-sessions.json` has the same format, so both
+can write it, the last writer wins). It remembers the sessions it sees live: title, unit, how their launcher was started. It does so every 30
 seconds, also while no page is open, and keeps them 14 days. Each unit group in `/state` then has
 `recent: [{id, title, endedAt, task, resumable, confirmed}]`, the ended sessions newest first, at most 8:
 those the feed saw end for certain (`confirmed`: the container publishes to claude-docker's session
@@ -439,7 +455,7 @@ out of the feed. The launch shown is that of the session's current process: a re
 looked up again. Every folder can be changed on resume, the first too: Claude Code finds the
 conversation by its ID from any folder. `POST /sessions/resume {id}` opens a new tmux window or Ghostty tab with
 `claude-docker <folders> <flags> -- --resume <id>`; the session goes back to its unit and task. A
-session is resumable when its launcher was seen, else when its unit has an old `launch:` or a preset
+session is resumable when its launcher was seen, else when its unit has a launch (its state's, or a hand-written `launch:`) or a preset
 whose main folder is the session's repo. Folders must be inside your home folder. A session is
 resumed at most once a minute.
 

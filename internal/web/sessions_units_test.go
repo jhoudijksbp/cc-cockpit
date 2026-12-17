@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -52,6 +53,7 @@ func unitEnv(t *testing.T, ss ...session.Session) *unitEnvT {
 	u.hist = history.Open(filepath.Join(root, "sessions.json"), func() time.Time { return *u.clock })
 	e.srv.cfg.Now = func() time.Time { return *u.clock }
 	e.srv.cfg.UnitsDir, e.srv.cfg.History, e.srv.cfg.Home = dir, u.hist, home
+	e.srv.cfg.UnitState = filepath.Join(root, "state", "unit-state.json")
 	e.srv.cfg.PromptDir = filepath.Join(root, "prompts")
 	e.srv.cfg.PaneOf = func(c string) (string, error) {
 		if c == "c-new" {
@@ -114,11 +116,56 @@ func (u *unitEnvT) ended(t *testing.T, id string, launch *history.Launch) {
 	u.srv.Observe()
 }
 
-// withTaskLink adds a task_sessions entry to the shop unit.
+// unitState is the unit state of a unit as the server keeps it (the state
+// file, not the unit file): its sessions, task links and launch.
+func (u *unitEnvT) unitState(t *testing.T, slug string) (sessions []string, links map[string]string, launch map[string]any) {
+	t.Helper()
+	b, err := os.ReadFile(u.srv.cfg.UnitState)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, nil, nil
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	var st struct {
+		Units map[string]struct {
+			Sessions     []string          `json:"sessions"`
+			TaskSessions map[string]string `json:"task_sessions"`
+			Launch       map[string]any    `json:"launch"`
+		} `json:"units"`
+	}
+	if err := json.Unmarshal(b, &st); err != nil {
+		t.Fatal(err)
+	}
+	e := st.Units[slug]
+	return e.Sessions, e.TaskSessions, e.Launch
+}
+
+// withTaskLink links a session to a task of the shop unit in the unit state
+// (replacing the unit's links).
 func (u *unitEnvT) withTaskLink(t *testing.T, id, task string) {
 	t.Helper()
-	text := strings.Replace(shopUnit, "---\n## Open", "task_sessions:\n  "+id+": "+task+"\n---\n## Open", 1)
-	if err := os.WriteFile(filepath.Join(u.dir, "shop.md"), []byte(text), 0o644); err != nil {
+	st := map[string]any{"version": 1}
+	if b, err := os.ReadFile(u.srv.cfg.UnitState); err == nil {
+		if err := json.Unmarshal(b, &st); err != nil {
+			t.Fatal(err)
+		}
+	}
+	units, _ := st["units"].(map[string]any)
+	if units == nil {
+		units = map[string]any{}
+	}
+	shop, _ := units["shop"].(map[string]any)
+	if shop == nil {
+		shop = map[string]any{}
+	}
+	shop["task_sessions"] = map[string]string{id: task}
+	units["shop"], st["units"] = shop, units
+	b, _ := json.Marshal(st)
+	if err := os.MkdirAll(filepath.Dir(u.srv.cfg.UnitState), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(u.srv.cfg.UnitState, b, 0o600); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -222,8 +269,11 @@ func TestResumeOpensTheSessionInTmuxAndPutsItBackInTheUnit(t *testing.T) {
 	if shop == nil || len(shop.Sessions) != 1 || shop.Sessions[0].ID != "new" || shop.Sessions[0].Task != "Write notes" {
 		t.Fatalf("shop: %+v", shop)
 	}
-	if !strings.Contains(u.unitFile(t, "shop"), "sessions: [new]") {
-		t.Errorf("not in sessions:\n%s", u.unitFile(t, "shop"))
+	if ss, _, _ := u.unitState(t, "shop"); !reflect.DeepEqual(ss, []string{"new"}) {
+		t.Errorf("not in the state's sessions: %v", ss)
+	}
+	if strings.Contains(u.unitFile(t, "shop"), "sessions:") {
+		t.Errorf("the unit file got sessions:\n%s", u.unitFile(t, "shop"))
 	}
 }
 
@@ -466,6 +516,9 @@ func TestATypedLaunchStartsOnceTheMacSaysYes(t *testing.T) {
 		if strings.Contains(u.unitFile(t, "shop"), "launch:") {
 			t.Error("launch written for a start that did not happen")
 		}
+		if _, _, l := u.unitState(t, "shop"); l != nil {
+			t.Errorf("launch in the state for a start that did not happen: %v", l)
+		}
 	}
 	c := &confirmFake{answer: true}
 	u.srv.cfg.Confirm = c.fn
@@ -617,16 +670,16 @@ func TestNewSessionForAUnitTaskWithAPrompt(t *testing.T) {
 	if shop == nil || len(shop.Sessions) != 1 || shop.Sessions[0].ID != "new" || shop.Sessions[0].Task != "Fix the cart" {
 		t.Fatalf("shop %+v", shop)
 	}
-	if got := u.unitFile(t, "shop"); !strings.Contains(got, "sessions: [new]") || !strings.Contains(got, "new: Fix the cart") {
-		t.Errorf("unit file:\n%s", got)
+	ss, links, launch := u.unitState(t, "shop")
+	if !reflect.DeepEqual(ss, []string{"new"}) || !reflect.DeepEqual(links, map[string]string{"new": "Fix the cart"}) {
+		t.Errorf("state: sessions %v, links %v", ss, links)
 	}
-	if strings.Contains(u.unitFile(t, "shop"), "[old") || strings.Contains(u.unitFile(t, "shop"), "old:") {
-		t.Error("old session claimed")
+	if got := u.unitFile(t, "shop"); strings.Contains(got, "sessions:") || strings.Contains(got, "task_sessions:") || strings.Contains(got, "launch:") {
+		t.Errorf("runtime state in the unit file:\n%s", got)
 	}
 	// The start is the unit's launch now: absolute folders and the flags.
-	want := "launch:\n  folders: [/Users/me/Projects/billing-api]\n  flags: [--gh]\n" // the presets file's ~
-	if got := u.unitFile(t, "shop"); !strings.Contains(got, want) {
-		t.Errorf("launch, want %q in:\n%s", want, got)
+	if want := map[string]any{"folders": []any{"/Users/me/Projects/billing-api"}, "flags": []any{"--gh"}}; !reflect.DeepEqual(launch, want) { // the presets file's ~
+		t.Errorf("launch %v, want %v", launch, want)
 	}
 }
 
@@ -650,6 +703,9 @@ func TestStartWithAFlagValueLeavesTheLaunchAlone(t *testing.T) {
 	// "opus" is no folder: the launch would come back as --model with a folder opus.
 	if got := u.unitFile(t, "shop"); strings.Contains(got, "launch:") {
 		t.Errorf("launch written:\n%s", got)
+	}
+	if _, _, l := u.unitState(t, "shop"); l != nil {
+		t.Errorf("launch in the state: %v", l)
 	}
 }
 
@@ -1346,5 +1402,33 @@ func TestFsAllowsExtraRoots(t *testing.T) {
 	}
 	if m := u.fs(t, "?path=/etc", ""); m["reason"] != "outside your home folder and "+extra {
 		t.Errorf("%v", m)
+	}
+}
+
+func TestSyncMigratesUnitFilesThatItBrought(t *testing.T) {
+	var u *unitEnvT
+	u = syncEnv(t, func(ctx context.Context, command string) (string, error) {
+		// The sync command pulled a unit file that still carries runtime keys.
+		text := strings.Replace(shopUnit, "---\n## Open", "sessions: [pulled-session]\n---\n## Open", 1)
+		return "pulled\n", os.WriteFile(filepath.Join(u.dir, "shop.md"), []byte(text), 0o644)
+	})
+	if m := u.body(t, u.post("/sync/now", `{}`)); m["ok"] != true {
+		t.Fatalf("%v", m)
+	}
+	if ss, _, _ := u.unitState(t, "shop"); !reflect.DeepEqual(ss, []string{"pulled-session"}) {
+		t.Errorf("state sessions %v", ss)
+	}
+	if strings.Contains(u.unitFile(t, "shop"), "pulled-session") {
+		t.Errorf("still in the file:\n%s", u.unitFile(t, "shop"))
+	}
+	// A failed sync migrates nothing.
+	text := strings.Replace(shopUnit, "---\n## Open", "sessions: [other]\n---\n## Open", 1)
+	u.srv.cfg.SyncRun = func(context.Context, string) (string, error) {
+		_ = os.WriteFile(filepath.Join(u.dir, "shop.md"), []byte(text), 0o644)
+		return "", errors.New("boom")
+	}
+	u.post("/sync/now", `{}`)
+	if !strings.Contains(u.unitFile(t, "shop"), "sessions: [other]") {
+		t.Errorf("migrated after a failed sync:\n%s", u.unitFile(t, "shop"))
 	}
 }

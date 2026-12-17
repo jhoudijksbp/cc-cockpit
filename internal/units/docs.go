@@ -165,7 +165,7 @@ func opSessionDocAppend(e *Edit, c *opCtx, body map[string]any) error {
 		return reject("'text' must be 1 to %d bytes", MaxDocAppend)
 	}
 	d := e.docs[slug]
-	u, ok := unitOf(d)
+	u, ok := unitOf(d, e.state)
 	if !ok {
 		return reject("this session is not in a context unit yet: assign it on the cockpit page first")
 	}

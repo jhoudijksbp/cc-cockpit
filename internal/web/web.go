@@ -91,6 +91,9 @@ type Config struct {
 	PresetsPath string
 	// UnitsDir is the folder of context unit files; "" shows no units view.
 	UnitsDir string
+	// UnitState is the file that holds the sessions, task links and launch of
+	// the units; needed with UnitsDir.
+	UnitState string
 	// UnitTemplate is the file a new unit is made from; "" uses the built-in body.
 	UnitTemplate string
 	// DocTemplate is the file a new task document is made from; "" uses task.md

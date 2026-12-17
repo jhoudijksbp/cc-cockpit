@@ -58,11 +58,28 @@ type unitExt struct {
 func (s *Server) unitStore() *units.Store {
 	s.ext.storeMu.Lock()
 	defer s.ext.storeMu.Unlock()
-	if st := s.ext.store; st == nil || st.Dir != s.cfg.UnitsDir || st.Template != s.cfg.UnitTemplate || st.DocTemplate != s.cfg.DocTemplate {
+	if st := s.ext.store; st == nil || st.Dir != s.cfg.UnitsDir || st.Template != s.cfg.UnitTemplate || st.DocTemplate != s.cfg.DocTemplate || st.StatePath != s.cfg.UnitState {
 		s.ext.store = units.NewStore(s.cfg.UnitsDir, s.cfg.UnitTemplate)
 		s.ext.store.DocTemplate = s.cfg.DocTemplate
+		s.ext.store.StatePath = s.cfg.UnitState
 	}
 	return s.ext.store
+}
+
+// MigrateUnits moves the runtime keys of the unit files into the unit state
+// (see units.Store.Migrate) and logs what it did. It runs at start and after
+// a sync, which may have brought unit files from elsewhere.
+func (s *Server) MigrateUnits() {
+	if s.cfg.UnitsDir == "" {
+		return
+	}
+	n, err := s.unitStore().Migrate()
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "cockpit: could not move the session state out of the unit files:", err)
+	}
+	if n > 0 {
+		fmt.Fprintf(os.Stderr, "cockpit: moved the session state of %d unit files to %s\n", n, s.cfg.UnitState)
+	}
 }
 
 // unitInput is what a unit write needs to know about the feed.
@@ -175,7 +192,7 @@ func (s *Server) sessionTasks(sid string) map[string]any {
 	if err != nil {
 		return reject("the session feed is unreachable")
 	}
-	us, _, err := units.Load(s.cfg.UnitsDir)
+	us, _, err := s.unitStore().Load()
 	if err != nil {
 		return reject("could not read the unit files: " + err.Error())
 	}
@@ -734,7 +751,7 @@ func (s *Server) resume(w http.ResponseWriter, r *http.Request) {
 		no(why)
 		return
 	}
-	us, _, _ := units.Load(s.cfg.UnitsDir)
+	us, _, _ := s.unitStore().Load()
 	var u *units.Unit
 	for i := range us {
 		if us[i].Slug == entry.Unit {
@@ -832,7 +849,7 @@ func (s *Server) unitOf(key string) *units.Unit {
 	if s.cfg.UnitsDir == "" || key == "" {
 		return nil
 	}
-	us, _, _ := units.Load(s.cfg.UnitsDir)
+	us, _, _ := s.unitStore().Load()
 	for i := range us {
 		if us[i].Slug == key {
 			return &us[i]

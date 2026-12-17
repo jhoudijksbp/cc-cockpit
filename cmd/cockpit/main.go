@@ -290,6 +290,7 @@ func runWeb(args []string) error {
 	fs.Var(&origins, "origin", "extra origin allowed to call the API, e.g. http://127.0.0.1:8000 (repeatable)")
 	unitsDir := fs.String("units", "", "folder of context unit files (default: units in the config file)")
 	histFile := fs.String("history", "", "file of ended sessions, for Resume (default: history in the config file)")
+	unitStateFile := fs.String("unit-state", "", "file of the sessions, task links and launch of the units (default: unit_state in the config file, else unit-state.json in the state folder)")
 	syncCmd := fs.String("sync-command", "", "shell command behind Sync now (default: sync_command in the config file)")
 	template := fs.String("unit-template", "", "template for a new unit file (default: unit_template in the config file)")
 	_ = fs.Parse(args)
@@ -329,9 +330,13 @@ func runWeb(args []string) error {
 	if *unitsDir != "" {
 		units = tilde(*unitsDir)
 	}
-	histPath := config.History()
+	histPath := config.History(units)
 	if *histFile != "" {
 		histPath = tilde(*histFile)
+	}
+	unitState := config.UnitState(units)
+	if *unitStateFile != "" {
+		unitState = tilde(*unitStateFile)
 	}
 	var hist *history.Store
 	if histPath != "" && units != "" {
@@ -349,6 +354,7 @@ func runWeb(args []string) error {
 		History:      hist,
 		SyncCommand:  sync,
 		UnitsDir:     units,
+		UnitState:    unitState,
 		UnitTemplate: unitTemplate,
 		DocTemplate:  config.DocTemplate(),
 		Port:         ln.Addr().(*net.TCPAddr).Port,
@@ -370,6 +376,7 @@ func runWeb(args []string) error {
 	})
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+	h.MigrateUnits()
 	if hist != nil { // the history is also kept while no page is open
 		h.SweepPrompts()
 		go func() {

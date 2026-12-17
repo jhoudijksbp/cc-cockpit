@@ -38,6 +38,8 @@ func TestStateUnits(t *testing.T) {
 	write("old.md", "---\nname: Old thing\nstatus: parked\nrepos: [legacy]\nsessions: [s4]\n---\n")
 	write("broken.md", "no frontmatter")
 	e.srv.cfg.UnitsDir = dir
+	e.srv.cfg.UnitState = filepath.Join(t.TempDir(), "unit-state.json")
+	e.srv.MigrateUnits() // the files carry sessions and task links the old way
 
 	var st struct {
 		Units struct {

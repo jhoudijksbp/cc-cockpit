@@ -21,8 +21,10 @@ func unitsEnv(t *testing.T) (*env, string) {
 		sess("s2", "/workspaces/b", session.Busy, mins(9)),
 		sess("s3", "/workspaces/b", session.Waiting, mins(1)),
 	)
-	dir := filepath.Join(t.TempDir(), "units")
+	root := t.TempDir()
+	dir := filepath.Join(root, "units")
 	e.srv.cfg.UnitsDir = dir
+	e.srv.cfg.UnitState = filepath.Join(root, "state", "unit-state.json")
 	return e, dir
 }
 
@@ -102,8 +104,12 @@ func TestUnitWritesFullFlow(t *testing.T) {
 		t.Fatalf("group: %+v", g)
 	}
 	b, _ := os.ReadFile(filepath.Join(dir, "billing-api.md"))
-	if !strings.Contains(string(b), "task_sessions: {s1: Fix invoice export}") || !strings.Contains(string(b), "ongoing: true") {
+	if strings.Contains(string(b), "task_sessions") || strings.Contains(string(b), "sessions:") || !strings.Contains(string(b), "ongoing: true") {
 		t.Fatalf("file: %s", b)
+	}
+	sb, _ := os.ReadFile(e.srv.cfg.UnitState)
+	if !strings.Contains(string(sb), `"s1": "Fix invoice export"`) {
+		t.Fatalf("state: %s", sb)
 	}
 	if code, out := e.unitsPost("/units/delete", map[string]any{"key": "billing-api"}); code != 200 || string(out["ok"]) != "true" {
 		t.Fatal(string(out["reason"]))

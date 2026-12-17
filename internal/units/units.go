@@ -1,7 +1,8 @@
 // Package units reads context units: Markdown files with YAML frontmatter in
 // one folder, each a piece of work (a project, an area) with repos, open
-// tasks and the sessions that belong to it. Read-only: nothing here writes a
-// unit file.
+// tasks and the sessions that belong to it. Reading only: what the server
+// keeps per unit at run time (sessions, task links, launch) is in the unit
+// state (state.go), not in the file; writing is in write.go.
 package units
 
 import (
@@ -30,16 +31,19 @@ type Link struct {
 
 // Unit is one context unit file.
 type Unit struct {
-	Slug         string
-	Name         string
-	Kind         string
-	Parents      []string
-	Priority     int
-	Status       string // active | parked | closed
-	Ongoing      bool
-	Repos        []string
-	Sessions     []string
-	TaskSessions map[string]string // session ID -> text of the task it was started for
+	Slug     string
+	Name     string
+	Kind     string
+	Parents  []string
+	Priority int
+	Status   string // active | parked | closed
+	Ongoing  bool
+	Repos    []string
+	// Sessions are the IDs pinned to the unit, from the unit state.
+	Sessions []string
+	// TaskSessions maps a session ID to the text of the task it was started
+	// for, from the unit state.
+	TaskSessions map[string]string
 	Links        []Link
 	Tasks        []Task
 	// Instructions is the body's "## Instructions" section: how sessions work
@@ -50,15 +54,15 @@ type Unit struct {
 	// Presets are the names or labels of the presets this unit starts sessions
 	// from (frontmatter `presets`).
 	Presets []string
-	// Launch is the `launch` key (folders and flags): the last start from the
-	// page in this unit, or an old hand-written key. Read as a suggestion.
+	// Launch is the last start from the page in this unit (the unit state), or
+	// else a hand-written `launch` key of the file. Read as a suggestion.
 	Launch *Launch
 }
 
 // Launch is how a session was started: workspace folders and launcher flags.
 type Launch struct {
-	Folders []string
-	Flags   []string
+	Folders []string `json:"folders"`
+	Flags   []string `json:"flags"`
 }
 
 var (
@@ -71,9 +75,10 @@ var (
 	}
 )
 
-// Load reads every unit in dir. Unreadable files are skipped and reported in
-// errs as "<file>: <reason>"; err is set when the folder itself cannot be read.
-func Load(dir string) (us []Unit, errs []string, err error) {
+// Load reads every unit in dir and puts the unit state on it (nil is an empty
+// state). Unreadable files are skipped and reported in errs as
+// "<file>: <reason>"; err is set when the folder itself cannot be read.
+func Load(dir string, st *State) (us []Unit, errs []string, err error) {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		return nil, nil, err
@@ -96,6 +101,9 @@ func Load(dir string) (us []Unit, errs []string, err error) {
 		if err != nil {
 			errs = append(errs, name+": "+err.Error())
 			continue
+		}
+		if st != nil {
+			u.applyState(st.Units[slug])
 		}
 		us = append(us, u)
 	}
@@ -130,7 +138,9 @@ func split(text string) (front, body string, ok bool) {
 	return "", "", false
 }
 
-// Parse reads one unit file's text.
+// Parse reads one unit file's text. The `sessions` and `task_sessions` keys
+// are not read (the unit state holds them); a `launch` key is, as the
+// hand-written fallback.
 func Parse(slug, text string) (Unit, error) {
 	front, body, ok := split(text)
 	if !ok {
@@ -168,18 +178,6 @@ func build(slug string, m map[string]any, body string) (Unit, error) {
 	}
 	u.Ongoing, _ = m["ongoing"].(bool)
 	u.Repos = strs(m["repos"])
-	for _, id := range strs(m["sessions"]) {
-		if !synthetic(id) {
-			u.Sessions = append(u.Sessions, id)
-		}
-	}
-	if ts, ok := m["task_sessions"].(map[string]any); ok {
-		for id, v := range ts {
-			if t, ok := v.(string); ok && t != "" && !synthetic(id) {
-				u.TaskSessions[id] = t
-			}
-		}
-	}
 	if ls, ok := m["links"].([]any); ok {
 		for _, it := range ls {
 			lm, ok := it.(map[string]any)

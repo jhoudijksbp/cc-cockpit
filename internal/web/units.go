@@ -69,7 +69,7 @@ type NeedsView struct {
 // buildUnits reads the units folder and groups the sessions (in feed order, names applied) under it.
 func (s *Server) buildUnits(rows []session.Session, prio map[string]int) *UnitsView {
 	v := &UnitsView{Groups: []UnitGroup{}, Parked: []ParkedUnit{}, NeedsYou: []NeedsView{}, Errors: []string{}}
-	us, errs, err := units.Load(s.cfg.UnitsDir)
+	us, errs, err := s.unitStore().Load()
 	if err != nil {
 		v.Errors = append(v.Errors, err.Error())
 		return v

@@ -43,7 +43,7 @@ func (s *Server) sessionContext(sid, cwd string) map[string]any {
 	if sid == "" {
 		return map[string]any{"ok": false, "reason": "'id' is missing: pass the session ID"}
 	}
-	us, _, err := units.Load(s.cfg.UnitsDir)
+	us, _, err := s.unitStore().Load()
 	if err != nil {
 		return map[string]any{"ok": false, "reason": "could not read the unit files: " + err.Error()}
 	}

@@ -2,6 +2,7 @@ package units
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"path"
 	"path/filepath"
@@ -23,8 +24,17 @@ type Store struct {
 	// DocTemplate is the task document template file; "" means task.md beside
 	// Template. Unreadable: the built-in body.
 	DocTemplate string
+	// StatePath is the unit state file (sessions, task links and launch of the
+	// units). Without one, no state can be written.
+	StatePath string
+	// Logf logs a problem with the state file (once); default: stderr.
+	Logf func(format string, args ...any)
 
-	mu sync.Mutex
+	mu       sync.Mutex
+	lastWarn string
+	// afterMigrateState is a test hook: it runs between the state write and
+	// the unit-file writes of Migrate.
+	afterMigrateState func()
 }
 
 // NewStore returns a Store for the folder.
@@ -117,24 +127,52 @@ func toGo(v any) any {
 	return v
 }
 
-// unitOf is the Unit view of a loaded file; false when it is not a valid unit.
-func unitOf(d *doc) (Unit, bool) {
+// unitOf is the Unit view of a loaded file with the unit state on it; false
+// when it is not a valid unit.
+func unitOf(d *doc, st *State) (Unit, bool) {
 	m, _ := toGo(d.Meta).(map[string]any)
 	u, err := build(d.Slug, m, d.Body)
+	if err == nil && st != nil {
+		u.applyState(st.Units[d.Slug])
+	}
 	return u, err == nil
 }
 
+// readState reads the state file and logs a problem with it once. Call it
+// with s.mu held.
+func (s *Store) readState() stateFile {
+	sf := readState(s.StatePath)
+	msg := stateProblem(s.StatePath, sf)
+	if msg != s.lastWarn {
+		s.lastWarn = msg
+		if msg != "" {
+			logf := s.Logf
+			if logf == nil {
+				logf = func(format string, args ...any) { fmt.Fprintf(os.Stderr, "cockpit: "+format+"\n", args...) }
+			}
+			logf("%s", msg)
+		}
+	}
+	return sf
+}
+
+// Load reads the units of the folder with their unit state, like the
+// package's Load.
+func (s *Store) Load() (us []Unit, errs []string, err error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return Load(s.Dir, s.readState().State)
+}
+
 // loadDocs reads the unit files of dir like Load; files that are not units
-// are skipped. migrated are the files whose temporary session IDs were
-// dropped; they are written again with the next write.
-func loadDocs(dir string) (docs []*doc, migrated map[string]bool, err error) {
-	migrated = map[string]bool{}
+// are skipped.
+func loadDocs(dir string) (docs []*doc, err error) {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		if os.IsNotExist(err) {
-			return nil, migrated, nil
+			return nil, nil
 		}
-		return nil, nil, err
+		return nil, err
 	}
 	for _, en := range entries {
 		name := en.Name()
@@ -153,17 +191,14 @@ func loadDocs(dir string) (docs []*doc, migrated map[string]bool, err error) {
 		if err != nil {
 			continue
 		}
-		if dropTemporary(d.Meta) {
-			migrated[slug] = true
-		}
-		if u, ok := unitOf(d); ok {
+		if u, ok := unitOf(d, nil); ok {
 			d.Tasks, d.Status = u.Tasks, u.Status
 		} else {
 			d.Tasks, d.Status = OpenTasks(d.Body), "active"
 		}
 		docs = append(docs, d)
 	}
-	return docs, migrated, nil
+	return docs, nil
 }
 
 // Apply runs one write route against the unit files. The error is a *Reject
@@ -176,13 +211,14 @@ func (s *Store) Apply(route string, body map[string]any, in Input) (WriteResult,
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	docs, migrated, err := loadDocs(s.Dir)
+	docs, err := loadDocs(s.Dir)
 	if err != nil {
 		return WriteResult{}, &WriteError{Reason: "could not read the unit files: " + reasonOf(err)}
 	}
+	sf := s.readState()
 	var us []Unit
 	for _, d := range docs {
-		if u, ok := unitOf(d); ok {
+		if u, ok := unitOf(d, sf.State); ok {
 			us = append(us, u)
 		}
 	}
@@ -212,14 +248,15 @@ func (s *Store) Apply(route string, body map[string]any, in Input) (WriteResult,
 			tmpl = string(b)
 		}
 	}
-	e := newEdit(s.Dir, tmpl, docs, migrated)
+	e := newEdit(s.Dir, tmpl, docs, sf, s.StatePath)
 	e.docTemplate = s.docTemplate()
 	if err := o(e, c, body); err != nil {
 		return WriteResult{}, err
 	}
 	if err := e.write(); err != nil {
 		var rj *Reject
-		if errors.As(err, &rj) {
+		var we *WriteError
+		if errors.As(err, &rj) || errors.As(err, &we) {
 			return WriteResult{}, err
 		}
 		return WriteResult{}, &WriteError{Reason: "could not write the unit file: " + reasonOf(err)}
@@ -358,8 +395,8 @@ func opMerge(e *Edit, c *opCtx, body map[string]any) error {
 	if dst != into {
 		e.Rekeys = append(e.Rekeys, Rekey{dst, into})
 	}
-	repos, sess := e.listed(into, "repos"), e.listed(into, "sessions")
-	var movedRepos, movedSess []any
+	repos := e.listed(into, "repos")
+	var movedRepos []any
 	if c.shown[src].Auto {
 		movedRepos = []any{c.shown[src].Repo}
 	} else {
@@ -367,15 +404,19 @@ func opMerge(e *Edit, c *opCtx, body map[string]any) error {
 		if l, ok := d.Meta.Val("repos").(*List); ok {
 			movedRepos = append(movedRepos, l.Items...)
 		}
-		if l, ok := d.Meta.Val("sessions").(*List); ok {
-			movedSess = append(movedSess, l.Items...)
-		}
 		e.listed(src, "repos").Items = []any{}
-		e.listed(src, "sessions").Items = []any{}
 		e.meta(src).Set("status", "closed")
+		if from := e.state.Units[src]; from != nil {
+			to := e.state.entry(into)
+			for _, id := range from.Sessions {
+				if !to.hasSession(id) {
+					to.Sessions = append(to.Sessions, id)
+				}
+			}
+			from.Sessions = nil
+		}
 	}
 	appendMissing(repos, movedRepos)
-	appendMissing(sess, movedSess)
 	return nil
 }
 
@@ -414,10 +455,10 @@ func opPark(e *Edit, c *opCtx, body map[string]any) error {
 		return err
 	}
 	slug := e.materialise(key, nil)
-	pinned := e.listed(slug, "sessions") // live sessions stay visible under the parked unit
+	pinned := e.state.entry(slug) // live sessions stay visible under the parked unit
 	for _, id := range c.shown[key].Sessions {
-		if !hasString(pinned, id) && !synthetic(id) {
-			pinned.Items = append(pinned.Items, id)
+		if !pinned.hasSession(id) && !synthetic(id) {
+			pinned.Sessions = append(pinned.Sessions, id)
 		}
 	}
 	e.meta(slug).Set("status", "parked")
@@ -429,7 +470,7 @@ func opNew(e *Edit, c *opCtx, body map[string]any) error {
 	if err != nil {
 		return err
 	}
-	e.create(name, nil, nil) // bottom: next priority
+	e.create(name, nil) // bottom: next priority
 	return nil
 }
 
@@ -863,11 +904,7 @@ func opLinkSession(e *Edit, c *opCtx, body map[string]any) error {
 		slug = g.Key
 	}
 	if body["task"] == nil { // wherever the link is, whichever unit the page named
-		for _, other := range append([]string(nil), e.order...) {
-			if _, ok := e.links(other).Get(sid); ok {
-				e.unlinkSession(other, sid)
-			}
-		}
+		e.unlinkEverywhere(sid)
 		return nil
 	}
 	text, err := checkTask(e, slug, body["task"])
@@ -913,7 +950,7 @@ func opMove(e *Edit, c *opCtx, body map[string]any) error {
 		}
 	}
 	if hasNew {
-		target = e.create(newName, nil, nil)
+		target = e.create(newName, nil)
 	} else {
 		target = e.materialise(target, nil)
 		if v, _ := e.docs[target].Meta.Val("status").(string); v == "parked" { // moving into a parked unit unparks it
