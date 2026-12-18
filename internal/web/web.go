@@ -189,6 +189,7 @@ func New(cfg Config) *Server {
 	s.registerSessionsUnits()
 	s.registerUnitContext()
 	s.registerSessionContext()
+	s.registerSessionUnits()
 	return s
 }
 

@@ -106,6 +106,7 @@ not there.
 | `q` | close the inbox window (`prefix i` brings it back) |
 | `cockpit window` | the same as `prefix i`, from a shell |
 | `cockpit status` | the status bar line |
+| `cockpit units [--json] [--units <dir>]` | the context units of a folder, read without a server: a short list, or the JSON view of `GET /session/units` (writes nothing) |
 | `cockpit jump <session-id>` | go to a session from a shell: its tmux pane, or its Ghostty tab |
 
 The order: waiting first, then your turn (idle), then waiting on background tasks, then busy; within each, P1 first, then the longest
@@ -518,6 +519,21 @@ null` and a `note` that says so; so does a session of an archived unit (`the con
 archived`). With `&format=text` the answer is Markdown for Claude's context: the unit's name, the
 task, the page as it is, then the links as a list; empty when `unit` is null.
 
+`GET /session/units` (same rules) is the read view of the units, as `cockpit units --json` prints it:
+`{"version": 1, "units": [{slug, name, kind, status, ongoing, rank, repos, file, summary, tasks:
+[{text, owner, waiting, due}]}]}`. Order is the page's: ongoing units, then active projects by
+priority (`rank` 1, 2, ..., the "P1, P2" of the page; null for ongoing and parked units), then parked
+units; archived units are left out. `kind`, `owner` and `waiting` are `""` when absent, `due` is null
+without a deadline, `tasks` are the open tasks in file order, `file` is the absolute path of the
+unit file and `summary` is the first paragraph of the page after its `# heading` (at most about 300
+characters; comments and "To fill in" placeholders skipped).
+
+`POST /session/assign {id, unit: <slug>}` (same rules) puts a session in a unit, with the effect of
+moving it there on the page. Only a session in no unit, or in the "Which unit?" group, may do it:
+a session already in a unit (set on the page, or because exactly one active unit lists its repo)
+stays there. It answers `{ok: true, unit}`, or `{ok: false, reason}` for an unknown, archived or
+parked unit, a session in a unit, or a session the feed does not list yet. It never creates a unit.
+
 `POST /session/page/edit {id, edits: [{old, new}]}` (same rules) applies a page change the owner
 approved in the session: 1 to 20 edits, in order, to the unit file's body only, never the
 frontmatter. Each `old` must occur exactly once in the body as it is at that edit; `old: ""` appends
@@ -540,7 +556,8 @@ containers do it inside one container, the plugin settings live in the shared vo
 - `/cu:context` asks `/session/context` and gives Claude its unit's page whole, with the links and
   its task, and the rules a session works by: what it acts on and what is evidence, what it cannot
   reach from where it runs, and that the page changes only with your approval. A session in no unit
-  gets one line and nothing else. To have it run by itself, add a line to your global `CLAUDE.md`,
+  gets one line and, when your prompt says what the work is, at most three units it may fit, from
+  `/session/units`; it assigns one with `/session/assign` only when you pick it. To have it run by itself, add a line to your global `CLAUDE.md`,
   for example: "At the start of a session, run /cu:context if the cockpit is reachable."
 - `/cu:update` proposes what to write back from the session: changes to the task list, changes to
   the unit's page, and items for a team place. Only the items you pick are sent.

@@ -153,7 +153,8 @@ func (s *Server) registerSessionsUnits() {
 // Claude session runs in a container, the server on the Mac.
 func (s *Server) sessionHost(r *http.Request) bool {
 	if r.URL.Path != "/session/tasks" && !strings.HasPrefix(r.URL.Path, "/session/tasks/") &&
-		r.URL.Path != "/session/context" && r.URL.Path != "/session/page/edit" {
+		r.URL.Path != "/session/context" && r.URL.Path != "/session/page/edit" &&
+		r.URL.Path != "/session/units" && r.URL.Path != "/session/assign" {
 		return false
 	}
 	return strings.ToLower(r.Host) == "host.docker.internal:"+fmt.Sprint(s.cfg.Port)
