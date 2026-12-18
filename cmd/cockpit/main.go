@@ -12,9 +12,11 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
 	"os"
@@ -42,6 +44,7 @@ import (
 	"cc-cockpit/internal/priority"
 	"cc-cockpit/internal/session"
 	"cc-cockpit/internal/status"
+	"cc-cockpit/internal/units"
 	"cc-cockpit/internal/web"
 )
 
@@ -55,6 +58,7 @@ const usage = `usage: cockpit <command>
   status          one line for the tmux status bar
   jump <session>  switch tmux to the pane of that session ID
   open <session>  what a click on a notification runs: jump there and bring Ghostty forward
+  units           list the context units (--json for the machine view; --units <dir>)
   feed            serve the sessions (runs in the feed container)
   version         print the version
 `
@@ -73,6 +77,8 @@ func main() {
 		err = runInbox(args)
 	case "web":
 		err = runWeb(args)
+	case "units":
+		err = runUnits(args, os.Stdout)
 	case "window":
 		// tmux's run-shell shows standard output, not standard error.
 		out = os.Stdout
@@ -275,6 +281,47 @@ func (o *originFlag) Set(v string) error {
 		return err
 	}
 	*o = append(*o, v)
+	return nil
+}
+
+// runUnits prints the context units of the units folder without a server:
+// the JSON view with --json, else a short list. It writes no file.
+func runUnits(args []string, w io.Writer) error {
+	fs := flag.NewFlagSet("units", flag.ExitOnError)
+	unitsDir := fs.String("units", "", "folder of context unit files (default: units in the config file)")
+	asJSON := fs.Bool("json", false, "print the JSON view (version 1) instead of a list")
+	_ = fs.Parse(args)
+	dir := config.Units()
+	if *unitsDir != "" {
+		dir = *unitsDir
+	}
+	if home, err := os.UserHomeDir(); err == nil && (dir == "~" || strings.HasPrefix(dir, "~/")) {
+		dir = filepath.Join(home, dir[1:])
+	}
+	if dir == "" {
+		return errors.New("no units folder: pass --units <dir> or set units= in the config file")
+	}
+	us, errs, err := units.Load(dir, nil)
+	if err != nil {
+		return err
+	}
+	for _, e := range errs {
+		fmt.Fprintln(os.Stderr, "cockpit: skipped", e)
+	}
+	v := units.BuildView(dir, us)
+	if *asJSON {
+		return json.NewEncoder(w).Encode(v)
+	}
+	for _, u := range v.Units {
+		where := "parked"
+		switch {
+		case u.Ongoing:
+			where = "ongoing"
+		case u.Rank != nil:
+			where = fmt.Sprintf("P%d", *u.Rank)
+		}
+		fmt.Fprintf(w, "%-8s %s (%s): %d open tasks\n", where, u.Name, u.Slug, len(u.Tasks))
+	}
 	return nil
 }
 

@@ -18,7 +18,8 @@ Answer: `{ok, unit, slug, page, bytes, links: [{label, url, kind}], task, note}`
 
 - **Nothing answered:** one line: the cockpit is not reachable (is `cockpit web` running on the Mac?). Stop.
 - **`ok: false`:** quote `reason` in one line. Stop.
-- **`unit: null`:** quote `note` in one line. Stop.
+- **`unit: null`:** quote `note` in one line. If the owner's prompt says what the work is, fetch `GET /session/units` (same host, same `curl`) and, when one to three units clearly fit, propose them in one line each with the reason; otherwise say nothing more.
+  - Never hold up the work; ask once per session. Assign nothing without the owner's pick: then `POST /session/assign` with `{"id": "$CLAUDE_CODE_SESSION_ID", "unit": "<slug>"}` and fetch the context again.
 
 With no unit this session has no page and none of the duties below: it works as any Claude Code session.
 
