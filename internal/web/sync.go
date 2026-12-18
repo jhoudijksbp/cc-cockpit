@@ -123,6 +123,9 @@ func (s *Server) runSync() {
 	if err == nil && ctx.Err() != nil {
 		err = ctx.Err()
 	}
+	if err == nil {
+		s.MigrateUnits() // a pull may have brought unit files with the old keys
+	}
 
 	now := s.cfg.Now().Format("2006-01-02T15:04:05")
 	st.mu.Lock()

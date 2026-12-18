@@ -100,13 +100,10 @@ func TestUnits(t *testing.T) {
 func TestUnitTemplate(t *testing.T) {
 	root := t.TempDir()
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(root, "cfg"))
-	units := filepath.Join(root, "docs", "context-units")
-	if got := UnitTemplate(units); got != "" {
-		t.Fatalf("no template anywhere: %q", got)
+	if got := UnitTemplate(); got != "" {
+		t.Fatalf("no config: %q", got)
 	}
-	if got := UnitTemplate(""); got != "" {
-		t.Fatalf("no units folder: %q", got)
-	}
+	// A templates/unit.md near the units folder is not a default any more.
 	def := filepath.Join(root, "templates", "unit.md")
 	if err := os.MkdirAll(filepath.Dir(def), 0o755); err != nil {
 		t.Fatal(err)
@@ -114,8 +111,8 @@ func TestUnitTemplate(t *testing.T) {
 	if err := os.WriteFile(def, []byte("x"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if got := UnitTemplate(units); got != def {
-		t.Fatalf("default: %q, want %q", got, def)
+	if got := UnitTemplate(); got != "" {
+		t.Fatalf("no default folder layout: %q", got)
 	}
 	cfg := filepath.Join(root, "cfg", "cc-cockpit", "config")
 	if err := os.MkdirAll(filepath.Dir(cfg), 0o755); err != nil {
@@ -124,7 +121,7 @@ func TestUnitTemplate(t *testing.T) {
 	if err := os.WriteFile(cfg, []byte("unit_template=/etc/unit.md\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if got := UnitTemplate(units); got != "/etc/unit.md" {
+	if got := UnitTemplate(); got != "/etc/unit.md" {
 		t.Fatalf("configured: %q", got)
 	}
 }
@@ -134,7 +131,7 @@ func TestHistoryAndSyncCommand(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("XDG_CONFIG_HOME", dir)
 	t.Setenv("HOME", home)
-	if History() != "" || SyncCommand() != "" {
+	if History("") != "" || SyncCommand() != "" {
 		t.Fatal("not unset by default")
 	}
 	cfg := filepath.Join(dir, "cc-cockpit", "config")
@@ -145,10 +142,39 @@ func TestHistoryAndSyncCommand(t *testing.T) {
 	if err := os.WriteFile(cfg, []byte(body), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if got := History(); got != filepath.Join(home, "notes/.sessions.json") {
+	if got := History("/units"); got != filepath.Join(home, "notes/.sessions.json") {
 		t.Errorf("history %q", got)
 	}
 	if got := SyncCommand(); got != "cd ~/notes && ./sync.sh --now" {
 		t.Errorf("sync_command %q", got)
+	}
+}
+
+func TestUnitStateAndHistoryDefaults(t *testing.T) {
+	dir, home, state := t.TempDir(), t.TempDir(), t.TempDir()
+	t.Setenv("XDG_CONFIG_HOME", dir)
+	t.Setenv("XDG_STATE_HOME", state)
+	t.Setenv("HOME", home)
+	if UnitState("") != "" || History("") != "" {
+		t.Fatal("a file without a units folder")
+	}
+	if got, want := UnitState("/units"), filepath.Join(state, "cc-cockpit", "unit-state.json"); got != want {
+		t.Errorf("unit state default %q, want %q", got, want)
+	}
+	if got, want := History("/units"), filepath.Join(state, "cc-cockpit", "session-history.json"); got != want {
+		t.Errorf("history default %q, want %q", got, want)
+	}
+	cfg := filepath.Join(dir, "cc-cockpit", "config")
+	if err := os.MkdirAll(filepath.Dir(cfg), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(cfg, []byte("unit_state = ~/s/state.json\nhistory = /h.json\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if got := UnitState("/units"); got != filepath.Join(home, "s/state.json") {
+		t.Errorf("unit_state %q", got)
+	}
+	if got := History("/units"); got != "/h.json" {
+		t.Errorf("history %q", got)
 	}
 }

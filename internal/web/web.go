@@ -41,7 +41,7 @@ import (
 var staticFS embed.FS
 
 // DefaultListen is where `cockpit web` listens unless told otherwise.
-const DefaultListen = "127.0.0.1:47233"
+const DefaultListen = "127.0.0.1:47232"
 
 // MaxBody is the largest POST body accepted; the requests are tiny.
 const MaxBody = 4 << 10
@@ -91,6 +91,9 @@ type Config struct {
 	PresetsPath string
 	// UnitsDir is the folder of context unit files; "" shows no units view.
 	UnitsDir string
+	// UnitState is the file that holds the sessions, task links and launch of
+	// the units; needed with UnitsDir.
+	UnitState string
 	// UnitTemplate is the file a new unit is made from; "" uses the built-in body.
 	UnitTemplate string
 	// Rekey is told when an auto group became a unit file (key -> slug), so
@@ -184,6 +187,9 @@ func New(cfg Config) *Server {
 	s.mux.HandleFunc("/sessions/new", s.api(http.MethodPost, s.newSession))
 	s.registerUnitWrites()
 	s.registerSessionsUnits()
+	s.registerUnitContext()
+	s.registerSessionContext()
+	s.registerSessionUnits()
 	return s
 }
 
@@ -201,6 +207,9 @@ var staticFiles = map[string]struct{ file, typ string }{
 	"/index.html":  {"static/index.html", "text/html; charset=utf-8"},
 	"/cockpit.js":  {"static/cockpit.js", "text/javascript; charset=utf-8"},
 	"/cockpit.css": {"static/cockpit.css", "text/css; charset=utf-8"},
+	// Barlow Condensed (SIL OFL 1.1, static/fonts/OFL.txt), the face of the strip titles.
+	"/fonts/barlow-condensed-500.woff2": {"static/fonts/barlow-condensed-500.woff2", "font/woff2"},
+	"/fonts/barlow-condensed-700.woff2": {"static/fonts/barlow-condensed-700.woff2", "font/woff2"},
 }
 
 func (s *Server) static(w http.ResponseWriter, r *http.Request) {
@@ -218,6 +227,12 @@ func (s *Server) static(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		http.NotFound(w, r)
 		return
+	}
+	// A site that embeds the page loads the fonts cross-origin, and browsers only use a font
+	// across origins with CORS: allow the sites the API allows, no others.
+	if origin := r.Header.Get("Origin"); origin != "" && s.origins[origin] && strings.HasPrefix(r.URL.Path, "/fonts/") {
+		w.Header().Add("Vary", "Origin")
+		w.Header().Set("Access-Control-Allow-Origin", origin)
 	}
 	w.Header().Set("Content-Type", f.typ)
 	w.Header().Set("Cache-Control", "no-cache")

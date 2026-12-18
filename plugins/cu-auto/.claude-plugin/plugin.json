@@ -1,0 +1,6 @@
+{
+  "name": "cu-auto",
+  "version": "0.1.0",
+  "description": "Optional: at session start, load the context unit of this session from cockpit web without asking. Needs the cu plugin for /cu:context.",
+  "repository": "https://github.com/jhoudijksbp/cc-cockpit"
+}

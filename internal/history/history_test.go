@@ -199,7 +199,7 @@ func TestStartResume(t *testing.T) {
 	if _, why := s.StartResume("aaaaaaaa-1", false); why != "" {
 		t.Errorf("ended: %q", why)
 	}
-	s.MarkResumed("aaaaaaaa-1")
+	s.MarkResumed("aaaaaaaa-1", nil)
 	c.t = t0.Add(5*time.Minute + 30*time.Second)
 	if _, why := s.StartResume("aaaaaaaa-1", false); !strings.Contains(why, "already being resumed") {
 		t.Errorf("guard: %q", why)
@@ -207,5 +207,61 @@ func TestStartResume(t *testing.T) {
 	c.t = t0.Add(7 * time.Minute)
 	if _, why := s.StartResume("aaaaaaaa-1", false); why != "" {
 		t.Errorf("after guard: %q", why)
+	}
+}
+
+// A session whose end the feed confirmed is listed and resumable at once; an
+// unconfirmed one still waits EndedAfter, and the resume guard still applies.
+func TestConfirmedEndSkipsTheWait(t *testing.T) {
+	c := &clock{t0}
+	s := Open("", c.now)
+	s.Observe([]Seen{seen("aaaaaaaa-1", "shop"), seen("bbbbbbbb-2", "shop")})
+	c.t = t0.Add(10 * time.Second)
+	s.Observe(nil) // both left the feed
+	s.Confirm([]string{"aaaaaaaa-1", "unknown-xyz"})
+	if !s.Confirmed("aaaaaaaa-1") || s.Confirmed("bbbbbbbb-2") || s.Confirmed("unknown-xyz") {
+		t.Fatalf("confirmed: %v", s.confirmed)
+	}
+	var ids []string
+	for _, e := range s.EndedIn("shop", nil) {
+		ids = append(ids, e.ID)
+	}
+	if strings.Join(ids, " ") != "aaaaaaaa-1" {
+		t.Errorf("listed: %v, want only the confirmed one", ids)
+	}
+	if _, why := s.StartResume("aaaaaaaa-1", false); why != "" {
+		t.Errorf("confirmed: %q", why)
+	}
+	if _, why := s.StartResume("bbbbbbbb-2", false); !strings.Contains(why, "moments ago") {
+		t.Errorf("unconfirmed: %q", why)
+	}
+	s.MarkResumed("aaaaaaaa-1", nil)
+	if _, why := s.StartResume("aaaaaaaa-1", false); !strings.Contains(why, "already being resumed") {
+		t.Errorf("guard: %q", why)
+	}
+	// Seen live again (resumed): no longer confirmed; the feed's next list replaces the last.
+	s.Observe([]Seen{seen("aaaaaaaa-1", "shop")})
+	if s.Confirmed("aaaaaaaa-1") {
+		t.Error("a live session is not confirmed ended")
+	}
+	s.Confirm([]string{"bbbbbbbb-2"})
+	s.Confirm(nil)
+	if s.Confirmed("bbbbbbbb-2") {
+		t.Error("Confirm replaces the list")
+	}
+}
+
+func TestSaveCreatesItsFolder(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "state", "cc-cockpit", "session-history.json")
+	s := Open(path, (&clock{t0}).now)
+	s.Observe([]Seen{seen("aaaaaaaa-1", "shop")})
+	if _, err := os.Stat(path); err != nil {
+		t.Fatalf("not written: %v", err)
+	}
+	if got := Open(path, (&clock{t0}).now); got == nil {
+		t.Fatal("not reopened")
+	}
+	if e, ok := Open(path, (&clock{t0}).now).Get("aaaaaaaa-1"); !ok || e.Unit != "shop" {
+		t.Errorf("%+v %v", e, ok)
 	}
 }

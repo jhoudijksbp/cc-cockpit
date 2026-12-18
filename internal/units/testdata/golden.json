@@ -12956,12 +12956,6 @@ false
 "shop-checkout",
 "shop-infra"
 ],
-"sessions": [
-"5d3f0a7e-9c1b-4e52-8a46-0b7e1c2d3f90"
-],
-"task_sessions": {
-"5d3f0a7e-9c1b-4e52-8a46-0b7e1c2d3f90": "Fix the invoice export"
-},
 "links": [
 {
 "url": "https://github.com/acme/shop/pull/12",
@@ -12969,19 +12963,35 @@ false
 "kind": "github-pr"
 }
 ],
-"launch": {
-"folders": [
-"/workspaces/shop-checkout"
+"tags": [
+"context-unit"
+]
+},
+"yaml": "name: Shop checkout\nkind: customer\nparents: []\npriority: 3\nstatus: active\nongoing: true\nrepos: [shop-checkout, shop-infra]\nlinks:\n- {url: 'https://github.com/acme/shop/pull/12', label: shop#12, kind: github-pr}\ntags: [context-unit]\n"
+},
+{
+"name": "unit-handwritten-launch",
+"value": {
+"name": "Shop checkout",
+"kind": "task",
+"parents": [],
+"priority": 3,
+"status": "active",
+"repos": [
+"shop-checkout"
 ],
-"flags": [
-"--yolo"
+"launch": {
+"cwd": "/home/me/shop",
+"args": [
+"--yolo",
+"../shared"
 ]
 },
 "tags": [
 "context-unit"
 ]
 },
-"yaml": "name: Shop checkout\nkind: customer\nparents: []\npriority: 3\nstatus: active\nongoing: true\nrepos: [shop-checkout, shop-infra]\nsessions: [5d3f0a7e-9c1b-4e52-8a46-0b7e1c2d3f90]\ntask_sessions: {5d3f0a7e-9c1b-4e52-8a46-0b7e1c2d3f90: Fix the invoice export}\nlinks:\n- {url: 'https://github.com/acme/shop/pull/12', label: shop#12, kind: github-pr}\nlaunch:\n  folders: [/workspaces/shop-checkout]\n  flags: [--yolo]\ntags: [context-unit]\n"
+"yaml": "name: Shop checkout\nkind: task\nparents: []\npriority: 3\nstatus: active\nrepos: [shop-checkout]\nlaunch:\n  cwd: /home/me/shop\n  args: [--yolo, ../shared]\ntags: [context-unit]\n"
 },
 {
 "name": "unit-unicode",
@@ -12994,12 +13004,11 @@ false
 "priority": 12,
 "status": "parked",
 "repos": [],
-"sessions": [],
 "tags": [
 "context-unit"
 ]
 },
-"yaml": "name: Café ☕ naïve — 日本語\nkind: task\nparents: [billing-api]\npriority: 12\nstatus: parked\nrepos: []\nsessions: []\ntags: [context-unit]\n"
+"yaml": "name: Café ☕ naïve — 日本語\nkind: task\nparents: [billing-api]\npriority: 12\nstatus: parked\nrepos: []\ntags: [context-unit]\n"
 },
 {
 "name": "unit-quoted-name",
@@ -13010,12 +13019,11 @@ false
 "priority": 1,
 "status": "active",
 "repos": [],
-"sessions": [],
 "tags": [
 "context-unit"
 ]
 },
-"yaml": "name: 'Billing API: v2 #3'\nkind: task\nparents: []\npriority: 1\nstatus: active\nrepos: []\nsessions: []\ntags: [context-unit]\n"
+"yaml": "name: 'Billing API: v2 #3'\nkind: task\nparents: []\npriority: 1\nstatus: active\nrepos: []\ntags: [context-unit]\n"
 },
 {
 "name": "unknown-keys",

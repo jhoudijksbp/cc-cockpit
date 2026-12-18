@@ -65,16 +65,18 @@ add("deep", {"a": [{"b": [{"c": [{"d": 1}]}]}]})
 add("list-of-list-of-dict", {"a": [[{"b": 1}], [{"c": [1]}]]})
 add("unit", {
     "name": "Shop checkout", "kind": "customer", "parents": [], "priority": 3, "status": "active",
-    "ongoing": True, "repos": ["shop-checkout", "shop-infra"], "sessions": ["5d3f0a7e-9c1b-4e52-8a46-0b7e1c2d3f90"],
-    "task_sessions": {"5d3f0a7e-9c1b-4e52-8a46-0b7e1c2d3f90": "Fix the invoice export"},
+    "ongoing": True, "repos": ["shop-checkout", "shop-infra"],
     "links": [{"url": "https://github.com/acme/shop/pull/12", "label": "shop#12", "kind": "github-pr"}],
-    "launch": {"folders": ["/workspaces/shop-checkout"], "flags": ["--yolo"]},
     "tags": ["context-unit"],
 })
+add("unit-handwritten-launch", {
+    "name": "Shop checkout", "kind": "task", "parents": [], "priority": 3, "status": "active",
+    "repos": ["shop-checkout"], "launch": {"cwd": "/home/me/shop", "args": ["--yolo", "../shared"]}, "tags": ["context-unit"],
+})
 add("unit-unicode", {"name": "Café ☕ naïve — 日本語", "kind": "task", "parents": ["billing-api"], "priority": 12,
-                     "status": "parked", "repos": [], "sessions": [], "tags": ["context-unit"]})
+                     "status": "parked", "repos": [], "tags": ["context-unit"]})
 add("unit-quoted-name", {"name": "Billing API: v2 #3", "kind": "task", "parents": [], "priority": 1, "status": "active",
-                         "repos": [], "sessions": [], "tags": ["context-unit"]})
+                         "repos": [], "tags": ["context-unit"]})
 add("unknown-keys", {"zeta": 1, "alpha": {"x": [1, 2]}, "name": "N", "extra": [None, "a b"], "when": "2026-01-01"})
 
 SOURCES = {

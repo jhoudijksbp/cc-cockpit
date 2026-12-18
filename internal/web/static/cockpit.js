@@ -184,8 +184,8 @@
   function Cockpit(root) {
     this.root = root;
     this.base = (root.getAttribute("data-helper") || "").replace(/\/+$/, "");
-    // The server counts a session as ended 90 s after it left the feed (history.EndedAfter); the
-    // attributes let a test use short times.
+    // The server counts a session as ended 90 s after it left the feed (history.EndedAfter), or at
+    // once when the feed confirmed its end (recent[].confirmed); the attributes let a test use short times.
     var ms = function (name, dflt) { var v = parseInt(root.getAttribute(name), 10); return v >= 0 ? v : dflt; };
     this.endedAfter = ms("data-ended-after-ms", 90000);
     this.resumeMargin = ms("data-resume-margin-ms", 5000);
@@ -196,7 +196,7 @@
     this.armTimer = 0;
     this.state = null;        // last /state
     this.problem = "";        // "cockpit web not reachable" and the like
-    this.lastOk = null;       // Date of the last state that arrived: shown while the helper is down
+    this.lastOk = null;       // Date of the last state that arrived: shown while the cockpit is down
     this.warnOpen = loadWarnOpen();   // the warnings list is expanded
     this.selected = "";       // session id
     this.menuId = "";         // session whose priority menu is open
@@ -220,6 +220,7 @@
     this.doneTasks = {};                 // unit key -> tasks ticked on this page, until reload (untick reopens)
     this.openIdle = {};       // unit key -> true when a unit without sessions was opened from the "No live sessions" line
     this.parkedOpen = false;
+    this.archivedOpen = false;
     this.lock = null;         // "menu" | "input" | "drag": no re-render while set (dirty marks one held back)
     this.dirty = false;
     this.activeEl = null;     // the open menu or inline form
@@ -510,6 +511,11 @@
   P.unitGroups = function () {
     var self = this;
     return ((this.state && this.state.units && this.state.units.groups) || []).filter(function (g) { return self.shown(g); });
+  };
+
+  P.unitArchived = function () {
+    var self = this;
+    return ((this.state && this.state.units && this.state.units.archived) || []).filter(function (g) { return self.shown(g); });
   };
 
   P.unitParked = function () {
@@ -879,7 +885,7 @@
     this.syncToggle();
     head.textContent = "";
     this.head.classList.toggle("is-bad", !!this.problem);
-    // Old data must not look live: dim the list while the helper is down.
+    // Old data must not look live: dim the list while the cockpit is down.
     this.body.classList.toggle("is-stale", !!this.problem && !!this.state);
     if (this.problem) {
       var when = this.state && this.lastOk ? " · last update " + pad2(this.lastOk.getHours()) + ":" + pad2(this.lastOk.getMinutes()) : "";
@@ -1429,6 +1435,11 @@
     return tk;
   };
 
+  // openPath asks the server to open a unit's `path` link in Finder.
+  P.openPath = function (g, l) {
+    this.act("/units/links/open", { key: g.key, url: l.url }, "Opened " + (l.label || l.url) + " in Finder");
+  };
+
   // linkIcons: the unit's links as small icons after its name (label and URL in the tooltip).
   P.linkIcons = function (g) {
     var self = this;
@@ -1444,6 +1455,10 @@
         inner.href = l.url;
         inner.target = "_blank";
         inner.rel = "noopener noreferrer";
+      } else if (l.kind === "path" && isPath(l.url)) {
+        inner = el("button", "cc-ext cc-ext-path");
+        inner.type = "button";
+        inner.addEventListener("click", function (e) { e.stopPropagation(); self.openPath(g, l); });
       } else {
         inner = el("span", "cc-ext is-dead"); // not https: shown so it can be renamed or removed, never opened
       }
@@ -1463,8 +1478,9 @@
     card.setAttribute("data-kind", g.kind || "");
     card.setAttribute("data-key", g.key);
     var h = el("h3", "cc-group cc-unit-head");
-    var ranked = g.key !== AMBIGUOUS && g.key !== OTHER && !g.ongoing;
-    if (ranked) {
+    // Projects reorder among projects, ongoing units among ongoing units (they have no rank).
+    var sortable = g.key !== AMBIGUOUS && g.key !== OTHER;
+    if (sortable) {
       var handle = el("span", "cc-handle", "⠿");
       handle.draggable = true;
       handle.setAttribute("aria-hidden", "true");
@@ -1473,6 +1489,7 @@
         self.closeLock(false, true);
         self.lock = "drag";
         self.dragKey = g.key;
+        self.dragOngoing = !!g.ongoing;
         e.dataTransfer.effectAllowed = "move";
         e.dataTransfer.setData("text/plain", g.key);
         if (e.dataTransfer.setDragImage) e.dataTransfer.setDragImage(card, 10, 10);
@@ -1486,7 +1503,7 @@
       });
       h.appendChild(handle);
       card.addEventListener("dragover", function (e) {
-        if (!self.dragKey || self.dragKey === g.key) return;
+        if (!self.dragKey || self.dragKey === g.key || self.dragOngoing !== !!g.ongoing) return;
         e.preventDefault();
         self.clearDropMarks();
         card.classList.add(self.dropBefore(e, card) ? "drop-before" : "drop-after");
@@ -1495,17 +1512,17 @@
         if (!card.contains(e.relatedTarget)) card.classList.remove("drop-before", "drop-after");
       });
       card.addEventListener("drop", function (e) {
-        if (!self.dragKey || self.dragKey === g.key) return;
+        if (!self.dragKey || self.dragKey === g.key || self.dragOngoing !== !!g.ongoing) return;
         e.preventDefault();
         var before = self.dropBefore(e, card);
         var moved = self.dragKey;
-        var keys = self.projectKeys();
+        var keys = self.peerKeys(g);
         var k = keys.filter(function (x) { return x !== moved; });
         k.splice(k.indexOf(g.key) + (before ? 0 : 1), 0, moved);
         self.clearDropMarks();
         self.dragKey = null;
         self.closeLock(false, true);
-        if (k.join("\n") !== keys.join("\n")) self.setOrder(self.withOngoing(k), null);
+        if (k.join("\n") !== keys.join("\n")) self.setOrder(self.fullOrder(g, k), null);
         else self.closeLock(false);
       });
     }
@@ -1557,6 +1574,7 @@
     var ids = [];
     var groups = this.unitGroups();
     var parked = this.unitParked();
+    var archived = this.unitArchived();
 
     var list = el("div", "cc-units");
     var idle = [];
@@ -1615,6 +1633,15 @@
       tb.addEventListener("click", function () { self.parkedOpen = !self.parkedOpen; self.render(); });
       foot.appendChild(tb);
     }
+    if (archived.length) {
+      foot.appendChild(el("span", "cc-spacer"));
+      var aopen = this.archivedOpen;
+      var atb = el("button", "cc-link cc-parked-toggle cc-archived-toggle", (aopen ? "▾ " : "▸ ") + "Archived (" + archived.length + ")");
+      atb.type = "button";
+      atb.setAttribute("aria-expanded", aopen ? "true" : "false");
+      atb.addEventListener("click", function () { self.archivedOpen = !self.archivedOpen; self.render(); });
+      foot.appendChild(atb);
+    }
     frag.appendChild(foot);
 
     if (parked.length && this.parkedOpen) {
@@ -1635,6 +1662,24 @@
         pc.appendChild(box);
       });
       frag.appendChild(pc);
+    }
+    if (archived.length && this.archivedOpen) {
+      var ac = el("section", "cc-parked cc-archived");
+      archived.forEach(function (g) {
+        var box = el("div", "cc-parked-unit");
+        box.setAttribute("data-kind", g.kind || "");
+        var ah = el("div", "cc-parked-head");
+        ah.appendChild(el("span", "cc-group-name", g.name));
+        var ua = el("button", "cc-link cc-unpark", "Unarchive");
+        ua.type = "button";
+        ua.setAttribute("data-ctl", "unarchive:" + g.key);
+        ua.title = "Make " + g.name + " an active unit again";
+        ua.addEventListener("click", function () { self.act("/units/unarchive", { key: g.key }, "Unarchived " + (g.name || g.key) + "."); });
+        ah.appendChild(ua);
+        box.appendChild(ah);
+        ac.appendChild(box);
+      });
+      frag.appendChild(ac);
     }
     if (this.state.feed === "ok" && !groups.length && !parked.length) {
       frag.appendChild(el("p", "cc-empty", "No context units."));
@@ -1798,11 +1843,11 @@
     var dkey = kind === "new" && !opts.resume ? draftKey(opts.unit, opts.task) : "";
     var draft = dkey && opts.name == null && opts.prompt == null ? this.drafts[dkey] : null;
     // The prompt the form starts with when there is no draft: what "untouched" is measured against.
-    var prompt0 = opts.prompt != null ? opts.prompt : (opts.task ? opts.task.text : "");
+    var prompt0 = opts.prompt != null ? opts.prompt : (opts.task ? taskPrompt(opts.task.text) : "");
     if (draft) { opts.name = draft.name; opts.prompt = draft.prompt; }
     this.dlg = { kind: kind, sel: 0, ctx: opts.unit ? { unit: opts.unit, task: opts.task || null } : null, name: opts.name || "", busy: false, error: "", loadError: "", form: null, confirm: "",
       // New session: the first prompt (a task's text to begin with) and a preset to select once loaded.
-      prompt: opts.prompt != null ? opts.prompt : (opts.task ? opts.task.text : ""), want: opts.select || null,
+      prompt: opts.prompt != null ? opts.prompt : prompt0, want: opts.select || null,
       // The New session form: folders, flags (checked ones, other words), the preset picked, the inline save.
       folders: [], checked: [], other: "", addFolder: "", pick: "new", ac: null, acSeq: 0, acOpen: false, fs: {}, fstate: {}, save: null, inited: false, refs: null,
       // Resume: {id, title, launch} turns the form into "restart this session with these options".
@@ -1974,8 +2019,10 @@
         row.appendChild(button("Cancel", "", function () { d.rename = null; self.renderDialog(); }));
       } else {
         var text = el("div", "cc-opt-text");
-        var a = el(isHttps(l.url) ? "a" : "span", "cc-opt-label cc-link-label");
+        var asPath = l.kind === "path" && isPath(l.url);
+        var a = el(isHttps(l.url) ? "a" : (asPath ? "button" : "span"), "cc-opt-label cc-link-label");
         if (isHttps(l.url)) { a.href = l.url; a.target = "_blank"; a.rel = "noopener noreferrer"; }
+        if (asPath) { a.type = "button"; a.title = "Open in Finder"; a.addEventListener("click", function () { self.openPath(g, l); }); }
         a.appendChild(linkIcon(l.kind));
         a.appendChild(document.createTextNode(" " + (l.label || l.url)));
         text.appendChild(a);
@@ -1996,13 +2043,13 @@
     // Add: the link, and an optional label (else the server names it from the URL).
     var add = function () {
       var url = d.add.url.trim();
-      if (!isHttps(url)) { d.error = "A link must start with https://"; self.renderDialog(); return; }
+      if (!isHttps(url) && !isPath(url)) { d.error = "A link must start with https://, or be a folder or file such as /Users/me/notes"; self.renderDialog(); return; }
       var body = { key: g.key, url: url };
       if (d.add.label.trim()) body.label = d.add.label.trim();
       self.linkPost("/units/links/add", body, function () { d.add = { url: "", label: "" }; });
     };
     var form = el("div", "cc-form cc-link-add");
-    var u = input(d.add.url, "l-url", "https://…", function (v) { d.add.url = v; }, add);
+    var u = input(d.add.url, "l-url", "https://… or /Users/…", function (v) { d.add.url = v; }, add);
     u.maxLength = 2048;
     form.appendChild(field("Add a link", u));
     var lb = input(d.add.label, "l-label", "Optional: a label", function (v) { d.add.label = v; }, add);
@@ -2200,7 +2247,6 @@
     if (d.resume) {
       var l = d.resume.launch;
       d.folders = l && l.folders ? l.folders.slice() : [];
-      d.resume.locked = d.folders.length > 0; // the first folder is where the conversation lives
       this.setFlags(l && l.flags ? l.flags : []);
       return;
     }
@@ -2487,9 +2533,10 @@
       path = "/sessions/resume";
       body = { id: d.resume.id, folders: folders, flags: this.curFlags() };
       // Still running, or ended only moments ago: wait for the server's guard instead of failing.
+      // An end the feed confirmed needs no wait.
       var ended = Date.parse(d.resume.endedAt || ""), now = Date.now();
       var live = this.isLive(d.resume.id);
-      if (live || (!isNaN(ended) && now < ended + this.endedAfter + this.resumeMargin)) {
+      if (live || (!d.resume.confirmed && !isNaN(ended) && now < ended + this.endedAfter + this.resumeMargin)) {
         this.arm({ id: d.resume.id, title: d.resume.title || "the session", body: body, phase: live ? "wait" : "count",
           until: live ? 0 : ended + this.endedAfter + this.resumeMargin, tries: 0 });
         if (live) {
@@ -2541,7 +2588,7 @@
     var secs = Math.max(0, Math.ceil((a.until - Date.now()) / 1000));
     if (a.phase === "wait") return "Resumes once the session has ended — type /quit in it now";
     if (a.phase === "count") return "Resuming in " + secs + "s";
-    if (a.phase === "retry") return "The helper says it ended moments ago; trying again in " + secs + "s";
+    if (a.phase === "retry") return "The cockpit says it ended moments ago; trying again in " + secs + "s";
     return "Resuming…";
   };
 
@@ -2801,6 +2848,18 @@
     return b;
   }
 
+  // isSlashPrompt: Claude takes a first prompt that starts with / as a slash
+  // command, and one it does not know is dropped with "Unknown command".
+  function isSlashPrompt(v) { return /^\//.test(String(v || "").trim()); }
+
+  // taskPrompt: a task's text as the first prompt. Task text is meant as text,
+  // so one that starts with / gets a word before it; the form shows it, and it
+  // can be removed when the task really is a command.
+  function taskPrompt(text) {
+    text = String(text || "");
+    return isSlashPrompt(text) ? "Task: " + text.trim() : text;
+  }
+
   function field(label, input) {
     var w = el("label", "cc-field");
     w.appendChild(el("span", "cc-field-label", label));
@@ -2857,6 +2916,7 @@
       r.addBtn.disabled = !d.addFolder.trim() || st === "bad" || st === "partial";
     }
     if (r.pre) r.pre.textContent = this.commandLine();
+    if (r.slash) r.slash.hidden = !isSlashPrompt(d.prompt);
     if (r.count) {
       var n = Array.from(d.prompt.trim()).length;
       r.count.textContent = n ? n + " / " + MAX_PROMPT : "";
@@ -2944,11 +3004,6 @@
         row.classList.add("is-missing");
         fcode.title = f + " is " + why + ": starting will fail";
         row.appendChild(el("span", "cc-folder-flag", why));
-      }
-      if (resume && resume.locked && i === 0) {
-        row.appendChild(el("span", "cc-dim cc-folder-lock", "where the conversation lives"));
-        fw.appendChild(row);
-        return;
       }
       // A click on an added folder takes it back into the field to edit.
       fcode.classList.add("is-editable");
@@ -3051,6 +3106,12 @@
       cnt.setAttribute("aria-live", "polite");
       d.refs.count = cnt;
       pw.appendChild(cnt);
+      var sl = el("span", "cc-dim cc-slash-hint");
+      sl.setAttribute("data-f", "slash-hint");
+      sl.textContent = "Starts with /: Claude runs it as a command. Put a word before it to send it as text.";
+      sl.hidden = !isSlashPrompt(d.prompt);
+      d.refs.slash = sl;
+      pw.appendChild(sl);
       box.appendChild(pw);
     }
 
@@ -3317,6 +3378,16 @@
   P.withOngoing = function (projects) {
     var self = this;
     return this.shownKeys().filter(function (k) { return self.isOngoing(k); }).concat(projects);
+  };
+  // The units a unit reorders among: the projects, or for an ongoing unit the other ongoing units.
+  P.peerKeys = function (g) {
+    var self = this;
+    if (!g.ongoing) return this.projectKeys();
+    return this.shownKeys().filter(function (k) { return self.isOngoing(k); });
+  };
+  // fullOrder: the order to save after g's peers were put in the order k.
+  P.fullOrder = function (g, k) {
+    return g.ongoing ? k.concat(this.projectKeys()) : this.withOngoing(k);
   };
 
   // setOrder shows the new order at once and posts it; on failure the old state comes back.
@@ -3684,7 +3755,7 @@
   P.resumeEntry = function (r, label) {
     var self = this;
     return { label: label || endedLabel(r), fn: function () {
-      self.openDialog("new", { resume: { id: r.id, title: r.title || "session", launch: r.launch || null, endedAt: r.endedAt || "" } });
+      self.openDialog("new", { resume: { id: r.id, title: r.title || "session", launch: r.launch || null, endedAt: r.endedAt || "", confirmed: !!r.confirmed } });
     } };
   };
 
@@ -3787,6 +3858,7 @@
     "slack-group": [["circle", { cx: 8, cy: 8, r: 2.6 }], ["path", { d: "M10.6 5.6v3.1a1.7 1.7 0 0 0 3.4 0V8a6 6 0 1 0-2.4 4.8" }]],
     "slack-thread": [["path", { d: "M2.5 3h11v7.5H8L5 13.5v-3H2.5z" }]],
     link: [["path", { d: "M6.8 9.2l2.4-2.4M7.4 4.6l.9-.9a2.6 2.6 0 0 1 3.7 3.7l-.9.9M8.6 11.4l-.9.9A2.6 2.6 0 0 1 4 8.6l.9-.9" }]],
+    path: [["path", { d: "M1.5 4.5v8h13v-6.5H7.5L6 4.5z" }]],
     github: [["path", { d: GH_PATH }, true]],
     gitlab: [["path", { d: GL_PATH }, true]]
   };
@@ -3839,6 +3911,7 @@
   }
 
   function isHttps(url) { return typeof url === "string" && url.indexOf("https://") === 0; }
+  function isPath(url) { return typeof url === "string" && url.charAt(0) === "/" && url.length > 1; }
 
   // ---- the unit menu
 
@@ -3880,19 +3953,19 @@
       } });
     }
     // Moving up or down is the keyboard alternative to dragging the handle.
-    var ks = this.projectKeys();
-    var at = ks.indexOf(g.key); // -1 for an ongoing unit: it has no rank to move
+    var ks = this.peerKeys(g);
+    var at = ks.indexOf(g.key);
     entries.push({ sep: true });
     if (at > 0) {
       entries.push({ label: "Move up", fn: function () {
         var k = ks.slice(); k.splice(at, 1); k.splice(at - 1, 0, g.key);
-        self.closeLock(false); self.setOrder(self.withOngoing(k), ctl);
+        self.closeLock(false); self.setOrder(self.fullOrder(g, k), ctl);
       } });
     }
     if (at >= 0 && at < ks.length - 1) {
       entries.push({ label: "Move down", fn: function () {
         var k = ks.slice(); k.splice(at, 1); k.splice(at + 1, 0, g.key);
-        self.closeLock(false); self.setOrder(self.withOngoing(k), ctl);
+        self.closeLock(false); self.setOrder(self.fullOrder(g, k), ctl);
       } });
     }
     if (g.key !== OTHER && g.key !== AMBIGUOUS) {
@@ -3910,6 +3983,18 @@
       self.closeLock(true);
       self.act("/units/park", { key: g.key }, { text: "Parked " + g.name, undo: { key: g.key, name: g.name } });
     } });
+    if (!g.auto && g.key !== OTHER && g.key !== AMBIGUOUS) {
+      entries.push({ label: "Archive…", fn: function (menu) {
+        self.fillMenu(menu, [
+          { heading: true, label: "Archive " + g.name + "? It leaves the board; its page is kept and it can be unarchived." },
+          { label: "Yes, archive", fn: function () {
+            self.closeLock(true);
+            self.act("/units/archive", { key: g.key }, "Archived " + g.name + ".");
+          } },
+          { label: "Cancel", fn: function () { self.closeLock(true); } }
+        ]);
+      } });
+    }
     if (!g.auto) {
       // Deleting removes the file (git keeps the history): confirm in the menu.
       entries.push({ sep: true });

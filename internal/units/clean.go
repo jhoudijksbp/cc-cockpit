@@ -3,6 +3,7 @@ package units
 import (
 	"fmt"
 	"math"
+	"path"
 	"regexp"
 	"strconv"
 	"strings"
@@ -149,6 +150,29 @@ func hostPort(netloc string) (host string, ok bool) {
 }
 
 // cleanURL accepts an https URL, ASCII, without whitespace, control or markup characters.
+// validPath is an absolute path on the Mac as a `path` link holds it: clean
+// (no "..", "." or doubled slashes), printable, at most MaxURL characters.
+func validPath(p string) bool {
+	if !strings.HasPrefix(p, "/") || p == "/" || utf8.RuneCountInString(p) > MaxURL || path.Clean(p) != p {
+		return false
+	}
+	for _, r := range p {
+		if r < 32 || r == 127 || !unicode.IsPrint(r) && r != ' ' {
+			return false
+		}
+	}
+	return true
+}
+
+// cleanPath checks a `path` link typed on the page.
+func cleanPath(s string) (string, error) {
+	p := strings.TrimSpace(s)
+	if !validPath(p) {
+		return "", reject("a folder or file must be an absolute path such as /Users/me/notes, without .. or //")
+	}
+	return p, nil
+}
+
 func cleanURL(v any) (string, error) {
 	s, ok := v.(string)
 	if !ok {

@@ -49,18 +49,40 @@ worktree when there is one), how long it has been in that state, and what it wai
 In the inbox, a key SHALL let the user type a name for the selected session, starting from the
 name it has. The name SHALL be kept on the host per session ID, SHALL show in the list and in P1
 notifications instead of Claude Code's own name, and SHALL become the name of the session's tmux
-window when that window holds only that session's pane. An empty name SHALL bring back Claude
-Code's name; Escape SHALL change nothing.
+window when that window holds only that session's pane. A name Claude Code or the feed gives a
+session without anyone choosing it (`<folder>-<2 hex>`, or `<repo>-<first 4 of the session ID>`)
+SHALL never show: a session shows the user's name, else Claude's name when it is not automatic,
+else its default name, which is the name of the first preset (file order) whose folder's base
+name is the session's repo, else the repo's name. An empty name SHALL bring back that
+(non-automatic Claude name or default) and SHALL give the session's tmux window the name the row
+then shows, under the same one-pane rule; Escape SHALL change nothing. When another cc-cockpit process (`cockpit web`) changed
+the stored names, a read or a write SHALL see that change, and a write SHALL never overwrite it
+with an older state.
 
 #### Scenario: Two sessions on one preset
 - **GIVEN** two sessions started from preset `billing`, named by Claude `billing-api-5d` and `billing-api-8f`
 - **WHEN** the user selects the second, presses `r`, types `review` and presses Enter
 - **THEN** the row shows `review`, and its tmux window is called `review`
 
-#### Scenario: Back to Claude's name
-- **GIVEN** a session the user named `review`
+#### Scenario: Back to the preset name
+- **GIVEN** a session started from preset `billing`, which the user named `review`
 - **WHEN** the user presses `r`, clears the name and presses Enter
-- **THEN** the row shows Claude Code's name again
+- **THEN** the row shows `billing`, and its tmux window is called `billing` again
+
+#### Scenario: An automatic name never shows
+- **GIVEN** a session in `billing-api` that Claude Code calls `billing-api-1d`, with no name from the user, and preset `billing` for that folder
+- **WHEN** the inbox shows it
+- **THEN** the row and the preview header say `billing`, not `billing-api-1d`; without that preset they say `billing-api`
+
+#### Scenario: Back to Claude's name
+- **GIVEN** a session the user named `review` in the inbox, and `fix login` with `/name` in Claude Code
+- **WHEN** the user presses `r`, clears the name and presses Enter
+- **THEN** the row shows `fix login` (a name Claude Code was given is not automatic), and its tmux window is called `fix login` too
+
+#### Scenario: Named on the web page
+- **GIVEN** the inbox is open
+- **WHEN** the user names a session `review` on the web page
+- **THEN** the inbox shows `review` for it within a few seconds
 
 ### Requirement: Two kinds of "needs the user"
 The inbox SHALL show a waiting session (Claude stopped mid-task for an answer) as "waiting" and an
@@ -94,18 +116,27 @@ idle (your turn), as two separate counts, and how many of those are P1, refreshe
 - **THEN** the status bar shows no count
 
 ### Requirement: Jump to a session
-Enter on a row SHALL switch tmux to the window and pane that run that session. The inbox window
-SHALL stay open as it was, so the user can come back to it.
+Enter on a row SHALL go to the session: when a tmux pane runs the `docker run` that started its
+container, tmux SHALL switch to that window and pane and Ghostty SHALL be brought to the front;
+otherwise, when a terminal (tty) of a Ghostty tab runs it, that tab SHALL be focused. The inbox
+window SHALL stay open as it was, so the user can come back to it. The same action SHALL serve
+`cockpit jump`, the notification click and the web page. When no pane or tab can be found, or
+two terminals started a container at that moment, the reason SHALL be said plainly.
 
 #### Scenario: Session runs in tmux
 - **GIVEN** a session whose container was started in a tmux pane
 - **WHEN** the user selects it and presses Enter
-- **THEN** tmux shows that window with that pane active
+- **THEN** tmux shows that window with that pane active, and Ghostty is in front
 
 #### Scenario: Session runs outside tmux
-- **GIVEN** a session whose container was not started in tmux
+- **GIVEN** a session whose container was started in a Ghostty tab, not in tmux
+- **WHEN** the user selects it and presses Enter
+- **THEN** that Ghostty tab is focused
+
+#### Scenario: Session runs nowhere findable
+- **GIVEN** a session that no tmux pane and no Ghostty tab runs
 - **WHEN** the user presses Enter on it
-- **THEN** the inbox says it cannot jump there and stays open
+- **THEN** the inbox says it cannot jump there ("this session does not run in a tmux pane or a Ghostty tab I can find") and stays open
 
 ### Requirement: Live updates
 The open inbox SHALL update rows as states change, without the user doing anything, and keep

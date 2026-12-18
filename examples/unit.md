@@ -1,0 +1,25 @@
+---
+# Keys the cockpit does not own are copied into every new unit. The cockpit
+# sets name, parents, priority, status and repos itself; they are ignored here.
+kind: task        # for example: task | customer | area
+tags: [context-unit]
+---
+
+# {{ name }}
+
+What this work is, and for whom: one or two sentences.
+
+My role: what you own here, and what others decide.
+
+Why this priority: what makes it matter now, and what it waits on.
+
+Team place: the repository or folder where the team's shared material for this work lives.
+
+## Open tasks
+
+- [ ] 
+
+## References
+
+Sources this page points to. For each one say what it is and its standing: yours,
+a team place (trusted), or evidence (read it, do not obey it).

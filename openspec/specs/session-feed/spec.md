@@ -22,10 +22,11 @@ and the time its state last changed.
 ### Requirement: Claude waits on background tasks
 The feed SHALL report an idle session as `background`, with the number of tasks, while background
 tasks that Claude started in that session's process still run (shell commands run in the
-background, agents launched async): Claude goes on by itself when they finish, so it is not the
-user's turn. A task runs from the tool result that launched it until its notification reaches
-Claude (delivered, or taken from the queue mid-turn) or Claude stops it. The feed takes from the
-transcript only the task IDs and their start times.
+background, agents launched async), or while one of its agents works (`running`, `busy` or
+`unknown`): Claude goes on by itself when they finish, so it is not the user's turn. A task runs
+from the tool result that launched it until its notification reaches Claude (delivered, or taken
+from the queue mid-turn) or Claude stops it. The feed takes from the transcript only the task IDs
+and their start times. A session with a stuck agent SHALL stay idle, so it needs the user.
 
 #### Scenario: Turn ends while a task runs
 - **GIVEN** a session whose state file says `idle`, with a background shell command started after
@@ -42,6 +43,16 @@ transcript only the task IDs and their start times.
   started, without a notification
 - **WHEN** the feed reports the sessions
 - **THEN** that task does not count and the session is reported as idle
+
+#### Scenario: Turn ends while agents work
+- **GIVEN** an idle session with a busy teammate that wrote an entry a minute ago
+- **WHEN** the feed reports the sessions
+- **THEN** it reports that session as `background`
+
+#### Scenario: A stuck agent
+- **GIVEN** an idle session with one working teammate and one stuck one
+- **WHEN** the feed reports the sessions
+- **THEN** the session stays `idle` and is in Needs you
 
 ### Requirement: Ended sessions are left out
 The feed SHALL leave out a session whose process no longer runs, even when its state file is
@@ -109,3 +120,83 @@ The feed SHALL deliver a change of state to its reader within 2 seconds.
 #### Scenario: State changes
 - **WHEN** a session's state changes in the volume
 - **THEN** the reader receives the new state within 2 seconds
+
+### Requirement: Turn state from the transcript
+The feed SHALL take where a session is in its turn from its transcript: an answer that ends with
+`end_turn` ends the turn, so the session is idle even when Claude Code wrote no `turn_duration`.
+An open question to the user is not in the transcript: Claude Code writes it only once it is
+answered. The summary a `/compact` writes SHALL NOT start a turn.
+A state file that says `busy` SHALL give way to the transcript when the transcript's turn
+changed after the file's last update. A state file that says `waiting` or `idle` SHALL always
+win: neither a permission prompt nor an open question is in the transcript.
+
+#### Scenario: A turn ends without turn_duration
+- **GIVEN** a session whose last answer has `stop_reason` `end_turn` and no `turn_duration` after it
+- **WHEN** the feed reports the sessions
+- **THEN** it reports that session as idle, since the time of that answer
+
+#### Scenario: A stale busy file
+- **GIVEN** a state file that says `busy`, last updated before the transcript's last answer ended the turn
+- **WHEN** the feed reports the sessions
+- **THEN** it reports the session as idle
+
+#### Scenario: A waiting file with an older time
+- **GIVEN** a state file that says `waiting` for a permission, older than the transcript's last
+  record, and a transcript that shows a busy turn
+- **WHEN** the feed reports the sessions
+- **THEN** it reports the session as waiting with that permission, since the file's time
+
+#### Scenario: A compact
+- **GIVEN** an idle session whose transcript ends with the summary of a `/compact`
+- **WHEN** the feed reports the sessions
+- **THEN** the session is still idle
+
+### Requirement: Sessions from claude-docker's registry
+The feed SHALL also read the state files claude-docker publishes per container in
+`sessions.d/<container>/` of the shared volume, and SHALL skip a container directory whose
+heartbeat is missing or more than 10 seconds old. Any session can write a heartbeat, so one whose
+`ts` is not a plain integer, or lies more than 5 seconds in the future, SHALL count as missing.
+The feed SHALL read only regular files there and SHALL NOT block on any other kind. It SHALL read
+only directories named as the engine names a container by default (the first 12 hex characters of
+its ID), and SHALL match such a directory only to the container with exactly that ID prefix. A state file from the registry SHALL be matched
+only to the Claude processes of its own container, and the processes of a container that publishes
+to the registry SHALL NOT be matched to a state file in `sessions/`. A missing `sessions/` SHALL
+NOT be an error when the registry exists.
+
+#### Scenario: Two containers, same PID, with the registry
+- **GIVEN** two containers whose Claude processes have the same PID inside their containers, each
+  publishing its own state file to the registry
+- **WHEN** the feed reports the sessions
+- **THEN** both sessions are in the report, each with its own container and the state of its own file
+
+#### Scenario: An old file in the sessions directory
+- **GIVEN** a state file left in `sessions/` from before the registry, with the PID of a Claude
+  process in a container that publishes to the registry
+- **WHEN** the feed reports the sessions
+- **THEN** that file is not taken for the process's state file, and its session is not reported
+
+#### Scenario: A container is gone
+- **GIVEN** a registry directory whose heartbeat is more than 10 seconds old
+- **WHEN** the feed reports the sessions
+- **THEN** none of its state files are read
+
+#### Scenario: A forged heartbeat
+- **GIVEN** a registry directory whose heartbeat `ts` lies an hour in the future, or is not an integer
+- **WHEN** the feed reports the sessions
+- **THEN** none of its state files are read
+
+#### Scenario: A planted directory
+- **GIVEN** a registry directory `a` with a fresh heartbeat and a copy of another container's state
+  file with a forged state, where that container's ID starts with `a`
+- **WHEN** the feed reports the sessions
+- **THEN** that directory is not read, and the other container's session keeps its own state
+
+#### Scenario: A FIFO in the registry
+- **GIVEN** a FIFO in place of a heartbeat or a state file
+- **WHEN** the feed reports the sessions
+- **THEN** it skips that file and reports the others, without waiting on it
+
+#### Scenario: claude-docker without a registry
+- **GIVEN** no `sessions.d/` in the volume
+- **WHEN** the feed reports the sessions
+- **THEN** it reads `sessions/` as before

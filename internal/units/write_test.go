@@ -3,6 +3,7 @@ package units
 import (
 	"encoding/json"
 	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -14,7 +15,7 @@ import (
 	"cc-cockpit/internal/session"
 )
 
-const tplText = "---\nname:\nkind: customer\n---\n\n# {{ name }}\n\n## Open tasks\n\n- [ ] \n\n## References\n"
+const tplText = "---\nname:\nkind: customer   # customer | task\ntags: [context-unit]\npriority: 99\n---\n\n# {{ name }}\n\n## Open tasks\n\n- [ ] \n\n## References\n"
 
 // fx is a units folder with a store and three live sessions: s1 in repo a,
 // s2 and s3 (waiting) in repo b.
@@ -36,7 +37,10 @@ func newFx(t *testing.T) *fx {
 	}
 	dir := filepath.Join(root, "units")
 	base := time.Date(2026, 12, 7, 20, 0, 0, 0, time.UTC)
-	return &fx{t: t, root: root, dir: dir, store: NewStore(dir, tpl), feedOK: true, live: []Live{
+	store := NewStore(dir, tpl)
+	store.StatePath = filepath.Join(t.TempDir(), "state", "unit-state.json")
+	store.Logf = func(string, ...any) {}
+	return &fx{t: t, root: root, dir: dir, store: store, feedOK: true, live: []Live{
 		{ID: "s1", Repo: "a", Status: session.Busy, Since: base},
 		{ID: "s2", Repo: "b", Status: session.Busy, Since: base},
 		{ID: "s3", Repo: "b", Status: session.Waiting, Since: base},
@@ -45,14 +49,29 @@ func newFx(t *testing.T) *fx {
 
 const unitTail = "\nBody\n- [ ] one\n- [x] done\n  - [ ] two\n"
 
+// runtimeKeys are the keys of a unit that live in the unit state, not in the file.
+var runtimeKeys = map[string]bool{"sessions": true, "task_sessions": true}
+
 // put writes a unit file like the helper's tests do: default frontmatter
-// with the given keys replaced or added (JSON values), and a small body.
+// with the given keys replaced or added (JSON values), and a small body. The
+// keys `sessions` and `task_sessions` go to the unit state instead.
 func (f *fx) put(slug string, kv ...any) {
 	f.t.Helper()
-	keys := []string{"name", "kind", "priority", "status", "repos", "sessions"}
-	vals := map[string]any{"name": "U", "kind": "customer", "priority": 5, "status": "active", "repos": []string{}, "sessions": []string{}}
+	keys := []string{"name", "kind", "priority", "status", "repos"}
+	vals := map[string]any{"name": "U", "kind": "customer", "priority": 5, "status": "active", "repos": []string{}}
 	for i := 0; i < len(kv); i += 2 {
 		k := kv[i].(string)
+		if runtimeKeys[k] {
+			st := readState(f.store.StatePath).State
+			u := st.entry(slug)
+			if k == "sessions" {
+				u.Sessions = kv[i+1].([]string)
+			} else {
+				u.TaskSessions = kv[i+1].(map[string]string)
+			}
+			f.writeState(st)
+			continue
+		}
 		if _, ok := vals[k]; !ok {
 			keys = append(keys, k)
 		}
@@ -68,6 +87,21 @@ func (f *fx) put(slug string, kv ...any) {
 	f.raw(slug, b.String())
 }
 
+func (f *fx) writeState(st *State) {
+	f.t.Helper()
+	if err := writeFileAtomic(f.store.StatePath, st.marshal(), 0o600); err != nil {
+		f.t.Fatal(err)
+	}
+}
+
+// unitState is the state of a unit as it is on disk.
+func (f *fx) unitState(slug string) UnitState {
+	if u := readState(f.store.StatePath).State.Units[slug]; u != nil {
+		return *u
+	}
+	return UnitState{}
+}
+
 func (f *fx) raw(slug, text string) {
 	f.t.Helper()
 	if err := os.MkdirAll(f.dir, 0o755); err != nil {
@@ -80,20 +114,34 @@ func (f *fx) raw(slug, text string) {
 
 func (f *fx) text(slug string) string {
 	f.t.Helper()
-	b, err := os.ReadFile(filepath.Join(f.dir, slug+".md"))
+	b, err := os.ReadFile(pageFile(f.dir, slug))
 	if err != nil {
 		f.t.Fatal(err)
 	}
 	return string(b)
 }
 
+// files lists the units folder: a unit shows as "<slug>.md" in either layout.
 func (f *fx) files() []string {
 	es, _ := os.ReadDir(f.dir)
 	out := []string{}
 	for _, e := range es {
-		out = append(out, e.Name())
+		n := e.Name()
+		if e.IsDir() {
+			if _, err := os.Stat(filepath.Join(f.dir, n, pageName)); err == nil {
+				n += ".md"
+			}
+		}
+		out = append(out, n)
 	}
+	sort.Strings(out)
 	return out
+}
+
+// isFolder says whether a unit is in the folder layout.
+func (f *fx) isFolder(slug string) bool {
+	_, err := os.Stat(filepath.Join(f.dir, slug, pageName))
+	return err == nil
 }
 
 // fm is the parsed frontmatter of a unit file.
@@ -107,9 +155,34 @@ func (f *fx) fm(slug string) *Map {
 }
 
 // val is a frontmatter value as plain Go values (Int -> int, list -> []any).
-func (f *fx) val(slug, key string) any { return toGo(f.fm(slug).Val(key)) }
+// For `sessions` and `task_sessions` it is the value in the unit state.
+func (f *fx) val(slug, key string) any {
+	switch key {
+	case "sessions":
+		out := []any{}
+		for _, id := range f.unitState(slug).Sessions {
+			out = append(out, id)
+		}
+		return out
+	case "task_sessions":
+		out := map[string]any{}
+		for id, t := range f.unitState(slug).TaskSessions {
+			out[id] = t
+		}
+		return out
+	}
+	return toGo(f.fm(slug).Val(key))
+}
 
-func (f *fx) has(slug, key string) bool { return f.fm(slug).Has(key) }
+func (f *fx) has(slug, key string) bool {
+	switch key {
+	case "sessions":
+		return len(f.unitState(slug).Sessions) > 0
+	case "task_sessions":
+		return len(f.unitState(slug).TaskSessions) > 0
+	}
+	return f.fm(slug).Has(key)
+}
 
 func (f *fx) input() Input { return Input{Live: f.live, FeedOK: f.feedOK} }
 
@@ -139,7 +212,7 @@ func (f *fx) refused(route string, body map[string]any) string {
 }
 
 func (f *fx) result() Result {
-	us, _, _ := Load(f.dir)
+	us, _, _ := f.store.Load()
 	return Compute(us, f.live)
 }
 
@@ -202,20 +275,25 @@ func TestRoutesAndUnknownRoute(t *testing.T) {
 	}
 }
 
-func TestOrderMakesAutoGroupsFilesAndCreatesDir(t *testing.T) {
+// Ordering gives an auto group a file only when the owner put it above a unit;
+// the groups below the last unit keep their place without a file.
+func TestOrderMakesAutoGroupsAboveAUnitFilesAndCreatesDir(t *testing.T) {
 	f := newFx(t)
 	eq(t, "no dir yet", f.keys(), []string{"repo:a", "repo:b"})
 	f.ok("/units/order", m("order", list("repo:b", "repo:a")))
-	eq(t, "files", f.files(), []string{"a.md", "b.md"})
-	eq(t, "priorities", []any{f.val("b", "priority"), f.val("a", "priority")}, []any{1, 2})
-	eq(t, "repos", f.val("a", "repos"), []any{"a"})
-	eq(t, "name", f.val("a", "name"), "a")
-	eq(t, "keys", f.keys(), []string{"b", "a"})
-	body := f.text("a")
-	if !strings.Contains(body, "# a\n") || strings.Contains(body, "{{") || strings.Contains(body, "- [ ]") {
+	eq(t, "auto groups only: nothing to rank", f.files(), []string{})
+	f.put("x", "name", "X", "priority", 1, "repos", []string{"nobody"})
+	f.ok("/units/order", m("order", list("repo:b", "x", "repo:a")))
+	eq(t, "files", f.files(), []string{"b.md", "x.md"})
+	eq(t, "priorities", []any{f.val("b", "priority"), f.val("x", "priority")}, []any{1, 2})
+	eq(t, "repos", f.val("b", "repos"), []any{"b"})
+	eq(t, "name", f.val("b", "name"), "b")
+	eq(t, "keys", f.keys(), []string{"b", "x", "repo:a"})
+	body := f.text("b")
+	if !strings.Contains(body, "# b\n") || strings.Contains(body, "{{") || strings.Contains(body, "- [ ]") {
 		t.Fatalf("template not filled or empty task kept: %q", body)
 	}
-	if !strings.HasPrefix(body, "---\n"+fmComment+"name: a\nkind: task\nparents: []\npriority: 2\nstatus: active\nrepos: [a]\nsessions: []\ntags: [context-unit]\n---\n") {
+	if !strings.HasPrefix(body, "---\n"+fmComment+"name: b\nparents: []\npriority: 1\nstatus: active\nrepos: [b]\nkind: customer\ntags: [context-unit]\n---\n") {
 		t.Fatalf("frontmatter: %q", body)
 	}
 }
@@ -307,7 +385,7 @@ func TestSlugCollisionGetsSuffixAndReservedSlugIsAvoided(t *testing.T) {
 	eq(t, "files", g.files(), []string{"ambiguous-2.md"})
 }
 
-func TestMergeMovesReposAndSessionsAndClosesSource(t *testing.T) {
+func TestMergeMovesReposAndSessionsAndArchivesSource(t *testing.T) {
 	f := newFx(t)
 	f.put("src", "name", "Src", "priority", 1, "repos", []string{"a"}, "sessions", []string{"s9"})
 	f.put("dst", "name", "Dst", "priority", 2, "repos", []string{"b"}, "sessions", []string{"s2"})
@@ -315,7 +393,7 @@ func TestMergeMovesReposAndSessionsAndClosesSource(t *testing.T) {
 	eq(t, "dst repos", f.val("dst", "repos"), []any{"b", "a"})
 	eq(t, "dst sessions", f.val("dst", "sessions"), []any{"s2", "s9"})
 	eq(t, "dst status", f.val("dst", "status"), "active")
-	eq(t, "src", []any{f.val("src", "status"), f.val("src", "repos"), f.val("src", "sessions")}, []any{"closed", []any{}, []any{}})
+	eq(t, "src", []any{f.val("src", "status"), f.val("src", "repos"), f.val("src", "sessions")}, []any{"archived", []any{}, []any{}})
 	eq(t, "files", f.files(), []string{"dst.md", "src.md"})
 	eq(t, "keys", f.keys(), []string{"dst"})
 	eq(t, "sessions", f.group("dst").Sessions, []string{"s3", "s1", "s2"})
@@ -337,7 +415,7 @@ func TestMergeUnitIntoAutoGroupMaterialisesTarget(t *testing.T) {
 	f.put("src", "name", "Src", "repos", []string{"x"})
 	res := f.ok("/units/merge", m("from", "src", "into", "repo:a"))
 	eq(t, "repos", f.val("a", "repos"), []any{"a", "x"})
-	eq(t, "src status", f.val("src", "status"), "closed")
+	eq(t, "src status", f.val("src", "status"), "archived")
 	eq(t, "rekeys", res.Rekeys, []Rekey{{"src", "a"}, {"repo:a", "a"}})
 }
 
@@ -361,9 +439,9 @@ func TestMergeRejections(t *testing.T) {
 			t.Errorf("%v: %q, want %q", c.body, r, c.reason)
 		}
 	}
-	f.put("c", "name", "C", "status", "closed", "sessions", []string{"s1"}) // closed with a live session is shown, but not active
+	f.put("c", "name", "C", "status", "archived", "sessions", []string{"s1"}) // archived with a live session is shown, but not active
 	if r := f.refused("/units/merge", m("from", "x", "into", "c")); r != "the target unit is not active" {
-		t.Errorf("closed target: %q", r)
+		t.Errorf("archived target: %q", r)
 	}
 	eq(t, "x status", f.val("x", "status"), "active")
 }
@@ -410,19 +488,42 @@ func TestMoveToExistingUnitRemovesFromOthers(t *testing.T) {
 	eq(t, "w", f.val("w", "sessions"), []any{"s2"})
 }
 
-func TestMoveToAutoGroupMakesItAFile(t *testing.T) {
+// A move to an auto group is no choice to make a unit: no file, no pin; the
+// session's repo puts it there once it is out of its unit.
+func TestMoveToAutoGroupOfItsRepoMakesNoFile(t *testing.T) {
 	f := newFx(t)
-	f.ok("/sessions/move", m("id", "s1", "to", "repo:b"))
-	eq(t, "sessions", f.val("b", "sessions"), []any{"s1"})
-	eq(t, "repos", f.val("b", "repos"), []any{"b"})
-	eq(t, "group", f.group("b").Sessions, []string{"s3", "s1", "s2"})
+	f.put("x", "name", "X", "priority", 1, "repos", []string{"nobody"}, "sessions", []string{"s2"}, "task_sessions", map[string]string{"s2": "one"})
+	eq(t, "before", f.group("x").Sessions, []string{"s2"})
+	f.ok("/sessions/move", m("id", "s2", "to", "repo:b"))
+	eq(t, "files", f.files(), []string{"x.md"})
+	eq(t, "pin gone", f.val("x", "sessions"), []any{})
+	if f.has("x", "task_sessions") {
+		t.Errorf("task link stays: %v", f.unitState("x"))
+	}
+	eq(t, "group", f.group("repo:b").Sessions, []string{"s3", "s2"})
+	eq(t, "x", f.group("x").Sessions, []string{})
+	// A session that is in the group already: nothing changes.
+	f.ok("/sessions/move", m("id", "s3", "to", "repo:b"))
+	eq(t, "files", f.files(), []string{"x.md"})
+}
+
+func TestMoveToAutoGroupOfAnotherRepoIsRefused(t *testing.T) {
+	f := newFx(t)
+	r := f.refused("/sessions/move", m("id", "s1", "to", "repo:b"))
+	if !strings.Contains(r, "give the group a name first to make it a context unit") {
+		t.Errorf("reason: %q", r)
+	}
+	eq(t, "files", f.files(), []string{})
+	// Naming a unit is the choice: toNew still makes a file.
+	f.ok("/sessions/move", m("id", "s1", "toNew", "Mine"))
+	eq(t, "files", f.files(), []string{"mine.md"})
 }
 
 func TestMoveToNewUnitGoesToBottom(t *testing.T) {
 	f := newFx(t)
 	f.put("x", "name", "X", "priority", 4, "repos", []string{"a"})
 	f.ok("/sessions/move", m("id", "s2", "toNew", "Side project"))
-	want := "---\n" + fmComment + "name: Side project\nkind: task\nparents: []\npriority: 5\nstatus: active\nrepos: []\nsessions: [s2]\ntags: [context-unit]\n---\n"
+	want := "---\n" + fmComment + "name: Side project\nparents: []\npriority: 5\nstatus: active\nrepos: []\nkind: customer\ntags: [context-unit]\n---\n"
 	if !strings.HasPrefix(f.text("side-project"), want) {
 		t.Fatalf("new unit: %q", f.text("side-project"))
 	}
@@ -498,13 +599,13 @@ func TestMoveIntoParkedUnitUnparksItAtTheBottom(t *testing.T) {
 	eq(t, "no parked", len(f.result().Parked), 0)
 }
 
-func TestMoveToClosedOrUnknownStillRejected(t *testing.T) {
+func TestMoveToArchivedOrUnknownStillRejected(t *testing.T) {
 	f := newFx(t)
-	f.put("c", "name", "C", "status", "closed")
+	f.put("c", "name", "C", "status", "archived")
 	for _, to := range []string{"c", "nope", "../c"} {
 		f.refused("/sessions/move", m("id", "s1", "to", to))
 	}
-	eq(t, "status", f.val("c", "status"), "closed")
+	eq(t, "status", f.val("c", "status"), "archived")
 }
 
 func TestBadNamesAndKeys(t *testing.T) {
@@ -554,7 +655,7 @@ func TestRepoNameWithOddCharactersAndNoTemplate(t *testing.T) {
 	f := newFx(t)
 	f.store.Template = filepath.Join(f.root, "missing.md")
 	f.live = []Live{{ID: "s1", Repo: "..weird name"}}
-	f.ok("/units/order", m("order", list("repo:..weird name")))
+	f.ok("/units/rename", m("key", "repo:..weird name", "name", "..weird name"))
 	eq(t, "files", f.files(), []string{"weird-name.md"})
 	if !strings.HasSuffix(f.text("weird-name"), "---\n\n# ..weird name\n\n## Open tasks\n") {
 		t.Fatalf("fallback body: %q", f.text("weird-name"))
@@ -594,13 +695,15 @@ func TestBodyPreservedExactlyOnRewrite(t *testing.T) {
 
 func TestNoTempFilesLeftBehindAndFileMode(t *testing.T) {
 	f := newFx(t)
-	f.ok("/units/order", m("order", list("repo:a", "repo:b")))
-	for _, n := range f.files() {
-		if strings.HasPrefix(n, ".") {
-			t.Fatalf("leftover %s", n)
+	f.put("x", "name", "X", "priority", 9, "repos", []string{"nobody"})
+	f.ok("/units/order", m("order", list("repo:a", "x", "repo:b")))
+	_ = filepath.WalkDir(f.dir, func(p string, d fs.DirEntry, err error) error {
+		if err == nil && strings.HasPrefix(d.Name(), ".") {
+			t.Fatalf("leftover %s", p)
 		}
-	}
-	fi, _ := os.Stat(filepath.Join(f.dir, "a.md"))
+		return nil
+	})
+	fi, _ := os.Stat(filepath.Join(f.dir, "a", "index.md"))
 	if fi.Mode().Perm() != 0o644 {
 		t.Fatalf("mode %v", fi.Mode())
 	}
@@ -625,13 +728,13 @@ func TestUnpark(t *testing.T) {
 func TestUnparkRejections(t *testing.T) {
 	f := newFx(t)
 	f.put("x", "name", "X", "repos", []string{"a"})
-	f.put("c", "name", "C", "status", "closed")
+	f.put("c", "name", "C", "status", "archived")
 	for _, key := range []any{"x", "c", "nope", "../x", "repo:a", "", nil, 3.0} {
 		if r := f.refused("/units/unpark", m("key", key)); r != "unknown parked unit" {
 			t.Errorf("%v: %q", key, r)
 		}
 	}
-	eq(t, "closed", f.val("c", "status"), "closed")
+	eq(t, "archived", f.val("c", "status"), "archived")
 }
 
 func TestNewUnitCreatedAtBottomAndShownWhileEmpty(t *testing.T) {
@@ -639,7 +742,7 @@ func TestNewUnitCreatedAtBottomAndShownWhileEmpty(t *testing.T) {
 	f.put("x", "name", "X", "priority", 3, "repos", []string{"a"})
 	f.ok("/units/new", m("name", "  Presales ACME "))
 	eq(t, "files", f.files(), []string{"presales-acme.md", "x.md"})
-	want := "---\n" + fmComment + "name: Presales ACME\nkind: task\nparents: []\npriority: 4\nstatus: active\nrepos: []\nsessions: []\ntags: [context-unit]\n---\n\n# Presales ACME\n"
+	want := "---\n" + fmComment + "name: Presales ACME\nparents: []\npriority: 4\nstatus: active\nrepos: []\nkind: customer\ntags: [context-unit]\n---\n\n# Presales ACME\n"
 	if !strings.HasPrefix(f.text("presales-acme"), want) {
 		t.Fatalf("new unit: %q", f.text("presales-acme"))
 	}
@@ -659,13 +762,45 @@ func TestDeleteRemovesTheFileAndSessionsFallBack(t *testing.T) {
 	f := newFx(t)
 	f.put("keep", "name", "Keep", "priority", 1, "repos", []string{"other"})
 	f.put("gone", "name", "Gone", "priority", 2, "repos", []string{"a"})
+	f.put("quiet", "name", "Quiet", "priority", 3, "repos", []string{"nobody"})
+	f.ok("/units/delete", m("key", "quiet"))
+	// The sessions of a unit are ended or moved first.
+	r := f.refused("/units/delete", m("key", "gone"))
+	if r != "this context unit has running sessions: end them or move them to another unit first" {
+		t.Errorf("reason: %q", r)
+	}
+	f.ok("/sessions/move", m("id", "s1", "to", "keep"))
 	f.ok("/units/delete", m("key", "gone"))
 	eq(t, "files", f.files(), []string{"keep.md"})
-	eq(t, "keys", f.keys(), []string{"keep", "repo:a", "repo:b"})
+	eq(t, "keys", f.keys(), []string{"keep", "repo:b"})
 	for _, key := range []any{"repo:a", "ambiguous", "nope", "../keep", nil, 5.0} {
 		f.refused("/units/delete", m("key", key))
 	}
 	eq(t, "files", f.files(), []string{"keep.md"})
+}
+
+func TestMergeIsAllowedForAUnitWithSessions(t *testing.T) {
+	f := newFx(t)
+	f.put("src", "name", "Src", "priority", 1, "repos", []string{"a"})
+	f.put("dst", "name", "Dst", "priority", 2, "repos", []string{"zz"})
+	if r := f.refused("/units/delete", m("key", "src")); !strings.Contains(r, "has running sessions") {
+		t.Errorf("%q", r)
+	}
+	eq(t, "files", f.files(), []string{"dst.md", "src.md"})
+	f.ok("/units/merge", m("from", "src", "into", "dst"))
+	eq(t, "moved", f.group("dst").Sessions, []string{"s1"})
+}
+
+func TestMergeAutoGroupDropsItsStateEntry(t *testing.T) {
+	f := newFx(t)
+	if _, _, err := f.store.PrepareStart(f.input(), "repo:a", nil, &Launch{Folders: []string{"/workspaces/a"}, Flags: []string{}}); err != nil {
+		t.Fatal(err)
+	}
+	f.put("dst", "name", "Dst", "repos", []string{"b"})
+	f.ok("/units/merge", m("from", "repo:a", "into", "dst"))
+	if f.store.LaunchOf("repo:a") != nil {
+		t.Error("the merged group keeps a state entry")
+	}
 }
 
 func TestOngoing(t *testing.T) {
@@ -698,14 +833,24 @@ func TestOngoing(t *testing.T) {
 
 func TestStoredTemporarySessionIDsAreCleanedOnTheNextWrite(t *testing.T) {
 	f := newFx(t)
-	f.put("u", "name", "U", "priority", 1, "repos", []string{"a"}, "sessions", []string{"keep-me", "pid:192e7502c3e4:1180", "tty:/dev/ttys004"})
+	f.put("u", "name", "U", "priority", 1, "repos", []string{"a"})
 	f.put("v", "name", "V", "priority", 2, "repos", []string{"zz"})
-	eq(t, "before", f.val("u", "sessions"), []any{"keep-me", "pid:192e7502c3e4:1180", "tty:/dev/ttys004"})
-	f.ok("/units/rename", m("key", "v", "name", "V2")) // any write cleans every unit
-	eq(t, "after", f.val("u", "sessions"), []any{"keep-me"})
+	if err := os.MkdirAll(filepath.Dir(f.store.StatePath), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	raw := `{"version": 1, "units": {"u": {"sessions": ["keep-me", "pid:192e7502c3e4:1180", "tty:/dev/ttys004"]}}}`
+	if err := os.WriteFile(f.store.StatePath, []byte(raw), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	eq(t, "read", f.val("u", "sessions"), []any{"keep-me"}) // never read as a session
+	f.ok("/units/rename", m("key", "v", "name", "V2"))      // any write cleans the state
+	b, _ := os.ReadFile(f.store.StatePath)
+	if strings.Contains(string(b), "pid:") || strings.Contains(string(b), "tty:") {
+		t.Fatalf("state: %s", b)
+	}
 }
 
-func TestWrittenFrontmatterStartsWithTheHelperCommentAndHandWrittenGetsIt(t *testing.T) {
+func TestWrittenFrontmatterStartsWithTheCockpitCommentAndHandWrittenGetsIt(t *testing.T) {
 	f := newFx(t)
 	f.raw("x", "---\nname: X   # shown\nkind: task\npriority: 5\nstatus: active\nrepos: [a]\ntags:\n  - context-unit\n---\nbody\n")
 	f.ok("/units/order", m("order", list("x")))
@@ -1405,12 +1550,14 @@ func TestMovingASessionDropsItsTaskLink(t *testing.T) {
 	eq(t, "y sessions", f.val("y", "sessions"), []any{})
 }
 
-func TestTaskSessionsKeepOrderAndRoundTrip(t *testing.T) {
+func TestTaskLinksAreAddedToTheStateAndTheFileStaysUntouched(t *testing.T) {
 	f := newFx(t)
 	f.put("u", "name", "U", "priority", 1, "repos", []string{"b"}, "task_sessions", map[string]string{"zz": "two", "aa": "one"})
+	before := f.text("u")
 	f.ok("/sessions/task", m("id", "s2", "task", f.taskRef("u", "one")))
-	if !strings.Contains(f.text("u"), "task_sessions: {aa: one, zz: two, s2: one}\n") {
-		t.Fatal(f.text("u"))
+	eq(t, "links", f.val("u", "task_sessions"), map[string]any{"aa": "one", "zz": "two", "s2": "one"})
+	if f.text("u") != before {
+		t.Fatalf("the unit file changed:\n%s", f.text("u"))
 	}
 }
 
@@ -1445,5 +1592,145 @@ func TestParseTaskLineEdgeCases(t *testing.T) {
 	}
 	if kebab("Klant Één / platform") != "klant-een-platform" || kebab("日本") != "unit" || kebab("  --A--b ") != "a-b" {
 		t.Fatalf("kebab: %q %q", kebab("Klant Één / platform"), kebab("日本"))
+	}
+}
+
+func TestArchive(t *testing.T) {
+	f := newFx(t)
+	f.put("x", "name", "X", "priority", 1, "repos", []string{"a"})
+	f.put("idle", "name", "Idle", "priority", 2, "repos", []string{"nobody"})
+	f.put("p", "name", "P", "priority", 3, "status", "parked", "repos", []string{"nobody2"})
+	f.ok("/units/archive", m("key", "idle"))
+	eq(t, "status", f.val("idle", "status"), "archived")
+	f.ok("/units/archive", m("key", "p"))
+	eq(t, "parked status", f.val("p", "status"), "archived")
+	eq(t, "keys", f.keys(), []string{"x", "repo:b"})
+	eq(t, "no parked", len(f.result().Parked), 0)
+}
+
+func TestArchiveRefusals(t *testing.T) {
+	f := newFx(t)
+	f.put("x", "name", "X", "repos", []string{"a"}) // s1 runs here
+	f.put("done", "name", "Done", "status", "archived")
+	want := []struct {
+		key    any
+		reason string
+	}{
+		{"x", "this context unit has running sessions: end them or move them to another unit first"},
+		{"repo:b", "give the group a name first"},
+		{"done", "this context unit is already archived"},
+		{"nope", "unknown unit"},
+		{nil, "unknown unit"},
+	}
+	for _, c := range want {
+		if r := f.refused("/units/archive", m("key", c.key)); !strings.Contains(r, c.reason) {
+			t.Errorf("%v: %q, want %q", c.key, r, c.reason)
+		}
+	}
+	eq(t, "x", f.val("x", "status"), "active")
+	eq(t, "files", f.files(), []string{"done.md", "x.md"})
+}
+
+func TestUnarchiveGoesToTheBottom(t *testing.T) {
+	f := newFx(t)
+	f.put("x", "name", "X", "priority", 1, "repos", []string{"a"})
+	f.put("old", "name", "Old", "priority", 2, "repos", []string{"nobody"})
+	f.put("y", "name", "Y", "priority", 3, "repos", []string{"b"})
+	f.ok("/units/archive", m("key", "old"))
+	f.ok("/units/unarchive", m("key", "old"))
+	eq(t, "status", f.val("old", "status"), "active")
+	eq(t, "priority", f.val("old", "priority"), 4)
+	eq(t, "keys", f.keys(), []string{"x", "y", "old"})
+}
+
+func TestUnarchiveRejections(t *testing.T) {
+	f := newFx(t)
+	f.put("x", "name", "X", "repos", []string{"a"})
+	f.put("p", "name", "P", "status", "parked")
+	for _, key := range []any{"x", "p", "nope", "../x", "repo:a", "", nil, 3.0} {
+		if r := f.refused("/units/unarchive", m("key", key)); r != "unknown archived unit" {
+			t.Errorf("%v: %q", key, r)
+		}
+	}
+	eq(t, "parked", f.val("p", "status"), "parked")
+}
+
+func (f *fx) newWithTemplate(tpl string) string {
+	f.t.Helper()
+	p := filepath.Join(f.root, "other.md")
+	if err := os.WriteFile(p, []byte(tpl), 0o644); err != nil {
+		f.t.Fatal(err)
+	}
+	f.store.Template = p
+	f.ok("/units/new", m("name", "Fresh"))
+	return f.text("fresh")
+}
+
+func TestNewUnitTakesKindTagsAndExtraKeysFromTheTemplate(t *testing.T) {
+	f := newFx(t)
+	got := f.newWithTemplate("---\nname: ignored\nkind: task   # customer | task\ntags: [context-unit, x]\nowner: me\nsummary: 'a: b'\n---\n\n# {{ name }}\n")
+	want := "---\n" + fmComment + "name: Fresh\nparents: []\npriority: 1\nstatus: active\nrepos: []\nkind: task\ntags: [context-unit, x]\nowner: me\nsummary: 'a: b'\n---\n\n# Fresh\n"
+	if got != want {
+		t.Fatalf("got %q\nwant %q", got, want)
+	}
+}
+
+func TestNewUnitIgnoresOwnedKeysOfTheTemplate(t *testing.T) {
+	f := newFx(t)
+	f.put("x", "name", "X", "priority", 4, "repos", []string{"a"})
+	got := f.newWithTemplate("---\nname: T\nparents: [x]\npriority: 1\nstatus: parked\nrepos: [a]\nongoing: true\nlinks: [{url: u}]\nsessions: [s1]\ntask_sessions: {s1: t}\nlaunch: {flags: x}\nkind: k\n---\nbody\n")
+	want := "---\n" + fmComment + "name: Fresh\nparents: []\npriority: 5\nstatus: active\nrepos: []\nkind: k\n---\nbody\n"
+	if got != want {
+		t.Fatalf("got %q\nwant %q", got, want)
+	}
+}
+
+func TestNewUnitWithoutTemplateOrTemplateFrontmatterHasNoKindOrTags(t *testing.T) {
+	for name, tpl := range map[string]string{"none": "", "no frontmatter": "# {{ name }}\n", "broken": "---\nkind: [\n---\nbody\n"} {
+		f := newFx(t)
+		var got string
+		if name == "none" {
+			f.store.Template = ""
+			f.ok("/units/new", m("name", "Fresh"))
+			got = f.text("fresh")
+		} else {
+			got = f.newWithTemplate(tpl)
+		}
+		if strings.Contains(got, "kind") || strings.Contains(got, "tags") {
+			t.Errorf("%s: %q", name, got)
+		}
+		if !strings.HasPrefix(got, "---\n"+fmComment+"name: Fresh\nparents: []\npriority: 1\nstatus: active\nrepos: []\n---\n") {
+			t.Errorf("%s: %q", name, got)
+		}
+	}
+}
+
+func TestUnitFilesWithTheOldCommentOrNoneAreRead(t *testing.T) {
+	f := newFx(t)
+	f.raw("old", "---\n# Written by the cockpit helper; edit the body below, not this block.\nname: Old\nkind: task\nrepos: [a]\n---\nbody\n")
+	f.raw("none", "---\nname: None\nrepos: [b]\n---\nbody\n")
+	f.raw("new", "---\n"+fmComment+"name: New\n---\nbody\n")
+	for slug, name := range map[string]string{"old": "Old", "none": "None", "new": "New"} {
+		eq(t, slug, f.val(slug, "name"), name)
+	}
+	f.ok("/units/rename", m("key", "old", "name", "Old2"))
+	if !strings.HasPrefix(f.text("old"), "---\n"+fmComment+"name: Old2\n") || strings.Contains(f.text("old"), "helper") {
+		t.Fatalf("rewritten: %q", f.text("old"))
+	}
+}
+
+func TestExampleTemplateMakesAUnit(t *testing.T) {
+	b, err := os.ReadFile("../../examples/unit.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := newFx(t).newWithTemplate(string(b))
+	for _, w := range []string{"kind: task\ntags: [context-unit]\n---\n", "# Fresh\n", "Team place:", "## Open tasks\n", "## References\n"} {
+		if !strings.Contains(got, w) {
+			t.Errorf("missing %q in %q", w, got)
+		}
+	}
+	if strings.Contains(got, "- [ ]") || strings.Contains(got, "{{") {
+		t.Errorf("not filled: %q", got)
 	}
 }

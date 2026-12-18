@@ -12,7 +12,7 @@ import (
 	"cc-cockpit/internal/units"
 )
 
-const unitsOrigin = "http://127.0.0.1:47233"
+const unitsOrigin = "http://127.0.0.1:47232"
 
 func unitsEnv(t *testing.T) (*env, string) {
 	t.Helper()
@@ -21,8 +21,10 @@ func unitsEnv(t *testing.T) (*env, string) {
 		sess("s2", "/workspaces/b", session.Busy, mins(9)),
 		sess("s3", "/workspaces/b", session.Waiting, mins(1)),
 	)
-	dir := filepath.Join(t.TempDir(), "units")
+	root := t.TempDir()
+	dir := filepath.Join(root, "units")
 	e.srv.cfg.UnitsDir = dir
+	e.srv.cfg.UnitState = filepath.Join(root, "state", "unit-state.json")
 	return e, dir
 }
 
@@ -39,7 +41,11 @@ func unitFiles(t *testing.T, dir string) []string {
 	es, _ := os.ReadDir(dir)
 	var out []string
 	for _, e := range es {
-		out = append(out, e.Name())
+		n := e.Name()
+		if e.IsDir() {
+			n += ".md" // a unit folder shows as <slug>.md
+		}
+		out = append(out, n)
 	}
 	return out
 }
@@ -101,14 +107,26 @@ func TestUnitWritesFullFlow(t *testing.T) {
 	if g.Key != "billing-api" || !g.Ongoing || len(g.Tasks) != 1 || len(g.Links) != 1 || len(g.Sessions) != 1 || len(g.Tasks[0].Sessions) != 1 {
 		t.Fatalf("group: %+v", g)
 	}
-	b, _ := os.ReadFile(filepath.Join(dir, "billing-api.md"))
-	if !strings.Contains(string(b), "task_sessions: {s1: Fix invoice export}") || !strings.Contains(string(b), "ongoing: true") {
+	b, _ := os.ReadFile(filepath.Join(dir, "billing-api", "index.md"))
+	if strings.Contains(string(b), "task_sessions") || strings.Contains(string(b), "sessions:") || !strings.Contains(string(b), "ongoing: true") {
 		t.Fatalf("file: %s", b)
+	}
+	sb, _ := os.ReadFile(e.srv.cfg.UnitState)
+	if !strings.Contains(string(sb), `"s1": "Fix invoice export"`) {
+		t.Fatalf("state: %s", sb)
+	}
+	// A unit with a running session is not deleted: s1 first moves to another unit.
+	if code, out := e.unitsPost("/units/delete", map[string]any{"key": "billing-api"}); code != 200 || string(out["ok"]) != "false" ||
+		string(out["reason"]) != `"this context unit has running sessions: end them or move them to another unit first"` {
+		t.Fatalf("delete with a session: %d %s %s", code, out["ok"], out["reason"])
+	}
+	if code, out := e.unitsPost("/sessions/move", map[string]any{"id": "s1", "toNew": "Elsewhere"}); code != 200 || string(out["ok"]) != "true" {
+		t.Fatalf("move to a new unit: %d %s", code, out["reason"])
 	}
 	if code, out := e.unitsPost("/units/delete", map[string]any{"key": "billing-api"}); code != 200 || string(out["ok"]) != "true" {
 		t.Fatal(string(out["reason"]))
 	}
-	if got := unitFiles(t, dir); len(got) != 1 || got[0] != "b.md" { // the reorder made repo b a unit
+	if got := unitFiles(t, dir); len(got) != 1 || got[0] != "elsewhere.md" { // no auto group became a unit on the way
 		t.Fatalf("files: %v", got)
 	}
 }
@@ -211,7 +229,7 @@ func TestUnitWritesUseTheTemplate(t *testing.T) {
 	if code, out := e.unitsPost("/units/new", map[string]any{"name": "Shop checkout"}); code != 200 || string(out["ok"]) != "true" {
 		t.Fatalf("%d %s", code, out["reason"])
 	}
-	b, _ := os.ReadFile(filepath.Join(dir, "shop-checkout.md"))
+	b, _ := os.ReadFile(filepath.Join(dir, "shop-checkout", "index.md"))
 	if !strings.HasSuffix(string(b), "---\n\n# Shop checkout\n\nFrom the template.\n\n## Open tasks\n\n") {
 		t.Fatalf("file: %q", b)
 	}

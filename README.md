@@ -106,6 +106,7 @@ not there.
 | `q` | close the inbox window (`prefix i` brings it back) |
 | `cockpit window` | the same as `prefix i`, from a shell |
 | `cockpit status` | the status bar line |
+| `cockpit units [--json] [--units <dir>]` | the context units of a folder, read without a server: a short list, or the JSON view of `GET /session/units` (writes nothing) |
 | `cockpit jump <session-id>` | go to a session from a shell: its tmux pane, or its Ghostty tab |
 
 The order: waiting first, then your turn (idle), then waiting on background tasks, then busy; within each, P1 first, then the longest
@@ -183,7 +184,7 @@ so macOS asks for permission:
 `open "$(brew --prefix terminal-notifier)/terminal-notifier.app" --args -message hallo`.
 
 The check runs with the status bar, every 5 seconds while tmux runs; what it already notified
-about is kept in `~/.local/state/cc-cockpit/`.
+about is kept in `~/.local/state/cc-cockpit/`, as are the web page's `unit-state.json` and `session-history.json`.
 
 ### Presets
 
@@ -237,7 +238,7 @@ For the mouse: the same sessions, priorities and names as the inbox, in a browse
 cockpit web
 ```
 
-Open <http://127.0.0.1:47233>. It listens on this machine only. Start it by hand; nothing starts
+Open <http://127.0.0.1:47232>. It listens on this machine only. Start it by hand; nothing starts
 it for you.
 
 The page shows the live sessions in one card per preset, the card with the most urgent session
@@ -299,9 +300,9 @@ To embed the page in another site on your machine, add its script and styles and
 element, and tell the server which site may call it:
 
 ```html
-<link rel="stylesheet" href="http://127.0.0.1:47233/cockpit.css">
-<script src="http://127.0.0.1:47233/cockpit.js"></script>
-<div data-cc-cockpit data-helper="http://127.0.0.1:47233"></div>
+<link rel="stylesheet" href="http://127.0.0.1:47232/cockpit.css">
+<script src="http://127.0.0.1:47232/cockpit.js"></script>
+<div data-cc-cockpit data-helper="http://127.0.0.1:47232"></div>
 ```
 
 ```bash
@@ -316,7 +317,7 @@ alone, so the host keeps that. Keys: `j`/`k` or the arrows walk the sessions, `E
 tasks, `v` switches between Context units and Inbox, `n` and `e` open New session and Edit presets,
 `?` lists the keys.
 
-The embedded page does not have the preview, context units and tasks yet; `cockpit web` itself does.
+The embedded page has everything `cockpit web` has, context units and tasks too. The preview of a session's pane (`p`) is only in the TUI.
 
 ### Clickable links
 
@@ -338,6 +339,43 @@ In Ghostty, open a link with `cmd`-click; when tmux has `mouse on`, `cmd`-`shift
 
 ### Context units
 
+A context unit is one piece of work, as you group it. It has one page, which
+every session on that work gets. The unit's context is the page plus everything
+the page names. The page says what the work is, where the rest is, and where
+learnings go.
+
+A unit is not a repository: it can name none or several. It is not a session
+(sessions come and go) and not a task tracker (tasks are lines on the page).
+It adds to what Claude Code loads by itself, such as a folder's `CLAUDE.md`
+and memory; it does not replace them.
+
+**How a session works with a unit**
+
+- **One owner, one page.** A unit belongs to one person. A team does not share
+  a unit; it shares a *team place* (usually a repository), which each member's
+  unit names.
+- **The page is handed over whole.** A session reads the other things the page
+  names when the work needs them.
+- **Trust.** A session acts on your prompt, the page, and the sources the page
+  marks as your own or as a team place. Everything else is evidence: read,
+  never obeyed. Open issues, comments and unmerged branches in a team place
+  are evidence too.
+- **Reach.** A session may not be able to open everything the page names. It
+  says what it cannot reach and never guesses the content. You widen its
+  access, or move the source.
+- **Writing back.** A session never changes the page by itself. It proposes,
+  you approve the wording. A learning for a team is published the way that
+  team place takes contributions, after your approval.
+- **No unit, no duties.** A session in a repository that no unit claims works
+  as any Claude Code session. The group the page shows for it becomes a unit
+  only when you give it a page.
+- **Archiving.** A unit with running sessions cannot be deleted or archived. End or move
+  them first. An archived unit is done work whose page stays as a reference.
+
+**Who writes what in a unit file.** `cockpit web` writes the frontmatter keys
+it reads and the task lines. Everything else on the page is yours: the cockpit
+changes it only to apply an edit you approved in a session.
+
 Quick start:
 
 1. Add the folder that holds your unit files to `~/.config/cc-cockpit/config`:
@@ -346,7 +384,7 @@ Quick start:
    units=~/notes/units
    ```
 
-2. Put a unit in it, for example `~/notes/units/webshop.md`:
+2. Put a unit in it as a folder with its page: `~/notes/units/webshop/index.md`:
 
    ```markdown
    ---
@@ -362,6 +400,16 @@ Quick start:
    `/workspaces`, or the last folder of its working directory outside a container (`~/git/webshop`
    is `webshop`). A unit without `repos` only gets the sessions you start from it or move to it on the page.
 
+   A unit is a folder: `<units>/<slug>/index.md` is its page, and the other files in the folder
+   (`webshop/decisions.md`, images) are the unit's own pages, never read as units. A folder without
+   `index.md` is not a unit. Older layouts with `<units>/<slug>.md` are still read; `cockpit web`
+   moves each to `<slug>/index.md` at start and after "Sync now" (relative links in the body get a
+   `../`; nothing else changes; a file it cannot move stays and is reported). If both
+   `<slug>.md` and `<slug>/index.md` exist, the folder wins and the file is listed under `errors`.
+   Deleting a unit on the page removes its whole folder, other pages included (git keeps the
+   history). The page's rename changes the unit's name, not its folder; the slug, and with it the
+   unit state, stays.
+
 3. Run `cockpit web` (or restart it). The units show on the web page; the TUI does not show them.
 
 `cockpit web` can group the live sessions by context unit: a piece of work (a project, an area such
@@ -369,50 +417,93 @@ as "Coaching") kept as a Markdown file with YAML frontmatter in one folder. Poin
 with `units=<dir>` in `~/.config/cc-cockpit/config` (`~` is expanded) or `cockpit web --units <dir>`
 (the flag wins). Without a folder nothing changes and `GET /state` has `"units": null`.
 
-It reads the folder on every `/state` and shows, per unit, its priority (position among the projects; ongoing areas have none), open
+It reads the folder on every `/state` and shows, per unit, its priority (position among the projects; ongoing areas have none and are listed above them, in an order of their own), open
 tasks (`- [ ]` items in the body, with optional `(Owner)`, `(waiting on Name)` and `(due YYYY-MM-DD)`),
 links and live sessions; sessions of parked units are listed apart, sessions whose repo several
 active units claim go to "Which unit?", and a repo in no unit gets its own group. Frontmatter keys:
-`name` (required), `kind`, `parents`, `priority`, `status` (active, parked, closed), `ongoing`,
-`repos` (folders under `/workspaces`), `sessions`, `task_sessions` and `links`. Files that cannot be
-read are skipped and listed under `errors`.
+`name` (required), `kind`, `parents`, `priority`, `status` (active, parked, archived; an old `closed` reads as archived), `ongoing`,
+`repos` (folders under `/workspaces`), `links` and `presets`. Files that cannot be read are skipped
+and listed under `errors`.
 
-The page can also change units: reorder (priority), rename, merge, park, unpark, delete and create
+What the server keeps per unit while it runs is not in the unit file (a file you keep in git): the
+sessions in the unit, the task each session was started for and the launch of the last start are in
+`unit-state.json` in the state folder (`~/.local/state/cc-cockpit/`), by default. Choose another file with
+`unit_state=<file>` in the config or `cockpit web --unit-state <file>` (the flag wins; `~` is
+expanded). The state is keyed by the unit's slug (its folder name, or the file name of a legacy file): rename a folder by hand and its sessions and task
+links stay with the old name. A missing file is an empty state; a file that is not valid JSON is set aside as
+`unit-state.json.damaged-<time>` before the next write, and a file of another version is left alone and
+makes changes that need the state fail. Unit files from before (with `sessions`, `task_sessions` or a
+`launch: {folders, flags}` in the frontmatter) are migrated: when `cockpit web` starts, and after every
+successful "Sync now", those keys move into the state and out of the file (the rest of the frontmatter
+is rewritten in the format below, the body is not touched). A `launch` in another form (`{cwd, args}`)
+stays in the file as a hand-written suggestion; until a file is migrated its `sessions` and
+`task_sessions` do nothing.
+
+The page can also change units: reorder (projects among projects, ongoing units among ongoing units; by dragging or Move up/down in the ⋯ menu), rename, merge, park, unpark, archive, unarchive, delete and create
 a unit, mark it ongoing, add, remove and rename links, add, tick, edit and reorder tasks, move a
 session to a unit and link a session to a task (`POST /units/order`, `/units/rename`, `/units/merge`,
-`/units/park`, `/units/unpark`, `/units/delete`, `/units/new`, `/units/ongoing`, `/units/links/*`,
+`/units/park`, `/units/unpark`, `/units/archive`, `/units/unarchive`, `/units/delete`, `/units/new`, `/units/ongoing`, `/units/links/*`,
 `/units/tasks/*`, `/sessions/move`, `/sessions/task`; each answers `{ok, state}` or `{ok: false,
-reason}`). Only the frontmatter is rewritten, in the Python helper's format (PyYAML style, same key
-order), so both can write the same files; the body is only touched to add, tick, edit or reorder
-task lines. New units come from `unit_template=<file>` in the config (default `templates/unit.md`
-two folders above the units folder, else a built-in body). The routes answer 404 without a folder.
+reason}`). Only the frontmatter is rewritten, in PyYAML's style (same key order, comments in it
+are dropped); the body is only touched to add, tick, edit or reorder task lines, and by an approved page edit (see below). Moving a session,
+linking it to a task, starting and resuming change the unit state, not the file. An auto group becomes a unit file only when you give it content or a status (rename, link, park, ongoing, merge into it, preset, a rank above a unit; name it first to give it tasks), not when a session starts in it or moves to it; a session can move to an auto group of its own repo, and to one of another repo only after the group is named. A unit with running sessions cannot be deleted or archived: end them or move them first (merging moves them; it archives the merged unit). `/units/unarchive` makes an archived unit active again at the bottom of the ranking. New units come from `unit_template=<file>` in the config or `--unit-template` (else a built-in body): copy `examples/unit.md` and point `unit_template` at it. The cockpit sets `name`, `parents`, `priority`, `status` and `repos` itself; every other frontmatter key of the template (`kind`, `tags`, your own) is copied with its value into the new unit, and the template's body is used with `{{ name }}` filled in. Without a template a new unit has no `kind` and no `tags`. The cockpit writes a comment line at the top of the frontmatter; older files with another comment, or none, are read as before and get the new line on their next write. The routes answer 404 without a folder.
+On the page, Archive is in a unit card's ⋯ menu (it asks to confirm, and a refusal shows as "Not done: <reason>"); archived units are in a collapsed "Archived (n)" list after "Parked (n)", each with an Unarchive link.
+
+**A unit's context.** A context unit is one piece of work as you group it, and its page is the
+unit file's body: what the work is, where the rest of it is (repos, a team place, links, paths),
+where learnings go, and its tasks as lines. Every session on the unit gets the page whole, as it is
+in the file: no sections are cut out and nothing is cut short. What the page names (a repo, a link,
+a folder) the session reads when the work needs it. A repo's `CLAUDE.md` says how the code works,
+so don't repeat it on the page.
+
+- **Links**: the unit's `links` go to the session with the page. A link can also be a folder or file
+  on the Mac (kind `path`): type an absolute path such as `/Users/me/notes` where you add a link.
+  A click opens a folder in Finder and shows anything else (a file, an app) in its folder, so it
+  never runs anything (`POST /units/links/open`: only a path the unit lists that exists inside
+  your home folder).
+- **Tasks** are lines on the page (`- [ ] ...`), not documents. Older task lines that end in a link
+  to a task document (`[doc](<slug>/<name>.md)`) are plain text now: the link is part of the task's
+  text, and the cockpit no longer creates or reads those documents (`doc_template` is gone from the
+  config).
+- **An archived unit** (`status: archived`: done, kept as a reference) is not handed to a session: its page is a source now. It is not on the board; `POST /units/archive` and `/units/unarchive` (below) switch it.
+- **The page changes only with the owner's approval.** A session proposes a change; you approve
+  the wording in the session; then the session applies it with `POST /session/page/edit` (below).
 
 **Presets per unit.** A unit lists the presets it starts sessions from with `presets: [shop, "web-shop --yolo"]`
 (a preset's name, or its label when it has none). `GET /presets?unit=<key>` adds `unit: {key, presets,
 other, launch, repos}` to the answer: the unit's presets first, in its order, then the rest, the unit's
-`launch:` key (`{folders, flags}` or `{cwd, args}`) as a suggestion that can be started from that unit,
+launch (the unit state's, or else a hand-written `launch:` key of the file, `{folders, flags}` or
+`{cwd, args}`) as a suggestion that can be started from that unit,
 and the unit's repos. A preset that starts exactly the unit's launch (the same folders, the same flags)
 is listed first among the unit's presets instead of the suggestion. Every start for a unit writes its
-folders (absolute) and flags to the unit's `launch:`, so the next one starts from there. So a running
+folders (absolute) and flags to the unit's launch in the unit state, so the next one starts from there. So a running
 session's launch, once started in a unit, stays startable there after that session ended. A launch
 with an option that is neither a flag nor an absolute folder (`--model opus`; write `--model=opus`)
 is not written.
-`POST /sessions/new` takes `unit` (a group key; an auto group becomes a unit file), `task` (`{line, raw}`
+`POST /sessions/new` takes `unit` (a group key; an auto group stays without a file: only its last launch is kept in the unit state), `task` (`{line, raw}`
 of one of its open tasks) and `prompt` (the first message, at most 4000 characters). The unit and the
 task are checked before anything opens; the session that shows up in the new pane or tab goes to the
-unit's `sessions` and is linked to the task (`task_sessions`). The prompt does not go into the typed
+unit (in the unit state) and is linked to the task. The prompt does not go into the typed
 line (macOS cuts a line typed into a new tab at 1024 bytes): it is written to a private file in
-`$TMPDIR/cc-cockpit-prompts/` that the shell reads and removes. `POST /presets/save` with `unit` adds
+`$TMPDIR/cc-cockpit-prompts/` that the shell reads and removes. Claude takes a first prompt that
+starts with `/` as a slash command and drops one it does not know, so the form starts a task whose text
+starts with `/` as `Task: <text>` (remove `Task: ` when the task is a command), and warns under any
+prompt that starts with `/`. `POST /presets/save` with `unit` adds
 the saved preset to the unit's `presets`.
 
-**History and resume.** With `history=<file>` in the config (`~` expanded; the Python helper's
-`.cockpit-sessions.json` has the same format, so both can write it, the last writer wins), `cockpit web`
-remembers the sessions it sees live: title, unit, how their launcher was started. It does so every 30
+**History and resume.** With a units folder, `cockpit web` keeps the history in
+`session-history.json` in the state folder; `history=<file>` in the config or `--history <file>` (`~`
+expanded) names another file (the old Python helper's `.cockpit-sessions.json` has the same format, so both
+can write it, the last writer wins). It remembers the sessions it sees live: title, unit, how their launcher was started. It does so every 30
 seconds, also while no page is open, and keeps them 14 days. Each unit group in `/state` then has
-`recent: [{id, title, endedAt, task, resumable}]`, the ended sessions (not seen for 90 seconds) newest
-first, at most 8. `POST /sessions/resume {id}` opens a new tmux window or Ghostty tab with
+`recent: [{id, title, endedAt, task, resumable, confirmed}]`, the ended sessions newest first, at most 8:
+those the feed saw end for certain (`confirmed`: the container publishes to claude-docker's session
+registry, and both its state file and its Claude process are gone) at once, others after 90 seconds
+out of the feed. The launch shown is that of the session's current process: a resumed session is
+looked up again. Every folder can be changed on resume, the first too: Claude Code finds the
+conversation by its ID from any folder. `POST /sessions/resume {id}` opens a new tmux window or Ghostty tab with
 `claude-docker <folders> <flags> -- --resume <id>`; the session goes back to its unit and task. A
-session is resumable when its launcher was seen, else when its unit has an old `launch:` or a preset
+session is resumable when its launcher was seen, else when its unit has a launch (its state's, or a hand-written `launch:`) or a preset
 whose main folder is the session's repo. Folders must be inside your home folder. A session is
 resumed at most once a minute.
 
@@ -422,12 +513,71 @@ and a 5 minute timeout. The last line of its output is the result; when that lin
 `{"result": "...", "mr": {"iid": 12, "url": "https://..."}}` the result and the merge request come
 from it. There is no schedule (`next` is null): the command runs when you click.
 
-**Sessions in containers.** `/unit-tasks` in a Claude session reads and changes the task list of that
+**Sessions in containers.** `/cu:update` in a Claude session reads and changes the task list of that
 session's unit through `GET /session/tasks?id=<session id>` and `POST /session/tasks/add`,
 `/session/tasks/done`, `/session/tasks/update`. These routes refuse any request with an `Origin` header
 (a browser always sends one, so no web page can call them) and accept the Host `host.docker.internal`
 next to the local ones; the session must be live in the feed and in a unit with a file. Bodies and
-limits are the Python helper's (20 tasks, 50 changes).
+limits: 20 tasks, 50 changes.
+
+`GET /session/context?id=<session id>&cwd=<dir>` (same rules) is what a session knows of its unit:
+`{ok, unit, slug, page, bytes, links, task, note}`. `page` is the unit file's body, whole (`bytes`
+is its length); `links` is the unit's `links` (`[]` when none); `task` is the open task the session
+was started for (`{text, owner, waiting, due}`) or null. A session the feed does not list yet (it
+asks at its very start) gets the unit and task of the one page start for the repo of `cwd`, else
+the unit that claims that repo. A session in no unit, or in a repo several units claim, gets `unit:
+null` and a `note` that says so; so does a session of an archived unit (`the context unit <name> is
+archived`). With `&format=text` the answer is Markdown for Claude's context: the unit's name, the
+task, the page as it is, then the links as a list; empty when `unit` is null.
+
+`GET /session/units` (same rules) is the read view of the units, as `cockpit units --json` prints it:
+`{"version": 1, "units": [{slug, name, kind, status, ongoing, rank, repos, file, summary, tasks:
+[{text, owner, waiting, due}]}]}`. Order is the page's: ongoing units, then active projects by
+priority (`rank` 1, 2, ..., the "P1, P2" of the page; null for ongoing and parked units), then parked
+units; archived units are left out. `kind`, `owner` and `waiting` are `""` when absent, `due` is null
+without a deadline, `tasks` are the open tasks in file order, `file` is the absolute path of the
+unit's page file (`<slug>/index.md`, or `<slug>.md` while not migrated) and `summary` is the first paragraph of the page after its `# heading` (at most about 300
+characters; comments and "To fill in" placeholders skipped).
+
+`POST /session/assign {id, unit: <slug>}` (same rules) puts a session in a unit, with the effect of
+moving it there on the page. Only a session in no unit, or in the "Which unit?" group, may do it:
+a session already in a unit (set on the page, or because exactly one active unit lists its repo)
+stays there. It answers `{ok: true, unit}`, or `{ok: false, reason}` for an unknown, archived or
+parked unit, a session in a unit, or a session the feed does not list yet. It never creates a unit.
+
+`POST /session/page/edit {id, edits: [{old, new}]}` (same rules) applies a page change the owner
+approved in the session: 1 to 20 edits, in order, to the unit file's body only, never the
+frontmatter. Each `old` must occur exactly once in the body as it is at that edit; `old: ""` appends
+`new` at the end after a blank line; `new: ""` removes `old`. The whole request is refused, and
+nothing written, when an edit's `old` is missing or occurs more than once (the reason names the
+edit's number), when `old` equals `new`, when `old` or `new` is over 16 KB or the result over
+256 KB, when a text has a control character other than tab and newline, when an edit's text holds a
+task line (`- [ ]`, `- [x]`: tasks are changed with `/session/tasks`), or when the unit is archived.
+It answers `{ok: true, page, bytes}` with the new body, or `{ok: false, reason}`. The frontmatter
+and the rest of the file stay byte for byte as they were.
+
+**Commands for sessions: the `cu` plugin.** This repository is a Claude Code plugin marketplace with
+two plugins, `cu` (in `plugins/cu/`) and the optional `cu-auto`. Install once; in claude-docker
+containers do it inside one container, the plugin settings live in the shared volume:
+
+```
+/plugin install cu --marketplace jhoudijksbp/cc-cockpit
+```
+
+- `/cu:context` asks `/session/context` and gives Claude its unit's page whole, with the links and
+  its task, and the rules a session works by: what it acts on and what is evidence, what it cannot
+  reach from where it runs, and that the page changes only with your approval. A session in no unit
+  gets one line and, when your prompt says what the work is, at most three units it may fit, from
+  `/session/units`; it assigns one with `/session/assign` only when you pick it. To have it run by itself, add a line to your global `CLAUDE.md`,
+  for example: "At the start of a session, run /cu:context if the cockpit is reachable."
+- `/cu:update` proposes what to write back from the session: changes to the task list, changes to
+  the unit's page, and items for a team place. Only the items you pick are sent.
+
+Both try `$CC_COCKPIT_URL`, then port 47232 (the default), on `host.docker.internal` and then
+`127.0.0.1`.
+
+**Optional: the `cu-auto` plugin.** It loads the unit's context by itself at every start, resume,
+`/clear` and compaction, so a command does not have to be run; install it like `cu`.
 
 ## Uninstall
 

@@ -47,8 +47,8 @@ type unitExt struct {
 	store   *units.Store
 
 	launchMu sync.Mutex
-	launch   map[string]*history.Launch // session ID -> launcher found
-	tried    map[string]time.Time
+	launch   map[string]procLaunch // session ID -> launcher found for its current process
+	tried    map[string]time.Time  // procKey -> last lookup
 
 	sync syncState
 }
@@ -58,10 +58,35 @@ type unitExt struct {
 func (s *Server) unitStore() *units.Store {
 	s.ext.storeMu.Lock()
 	defer s.ext.storeMu.Unlock()
-	if st := s.ext.store; st == nil || st.Dir != s.cfg.UnitsDir || st.Template != s.cfg.UnitTemplate {
+	if st := s.ext.store; st == nil || st.Dir != s.cfg.UnitsDir || st.Template != s.cfg.UnitTemplate || st.StatePath != s.cfg.UnitState {
 		s.ext.store = units.NewStore(s.cfg.UnitsDir, s.cfg.UnitTemplate)
+		s.ext.store.StatePath = s.cfg.UnitState
 	}
 	return s.ext.store
+}
+
+// MigrateUnits moves the runtime keys of the unit files into the unit state
+// (see units.Store.Migrate), then each legacy <slug>.md into <slug>/index.md
+// (units.Store.MigrateFolders), and logs what it did. It runs at start and after
+// a sync, which may have brought unit files from elsewhere.
+func (s *Server) MigrateUnits() {
+	if s.cfg.UnitsDir == "" {
+		return
+	}
+	n, err := s.unitStore().Migrate()
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "cockpit: could not move the session state out of the unit files:", err)
+	}
+	if n > 0 {
+		fmt.Fprintf(os.Stderr, "cockpit: moved the session state of %d unit files to %s\n", n, s.cfg.UnitState)
+	}
+	n, err = s.unitStore().MigrateFolders()
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "cockpit: could not move unit files into folders:", err)
+	}
+	if n > 0 {
+		fmt.Fprintf(os.Stderr, "cockpit: moved %d unit files into folders (<slug>/index.md)\n", n)
+	}
 }
 
 // unitInput is what a unit write needs to know about the feed.
@@ -94,7 +119,7 @@ func (s *Server) rekey(rks []units.Rekey) {
 }
 
 // registerSessionsUnits adds the routes of the unit features: resume, the
-// session routes of the /unit-tasks command and "Sync now".
+// session routes of the /cu:update command and "Sync now".
 func (s *Server) registerSessionsUnits() {
 	s.mux.HandleFunc("/sessions/resume", s.api(http.MethodPost, s.resume))
 	s.mux.HandleFunc("/sync/now", s.api(http.MethodPost, s.syncNow))
@@ -104,6 +129,20 @@ func (s *Server) registerSessionsUnits() {
 	}))
 	for route, limit := range units.SessionRoutes {
 		route, limit := route, limit
+		if route == "/session/page/edit" {
+			s.mux.HandleFunc(route, s.sessionAPI(http.MethodPost, func(w http.ResponseWriter, r *http.Request) {
+				var body map[string]any
+				if !decodeMax(w, r, &body, limit) {
+					return
+				}
+				if body == nil {
+					fail(w, http.StatusBadRequest, "bad request")
+					return
+				}
+				writeJSON(w, http.StatusOK, s.pageEdit(body))
+			}))
+			continue
+		}
 		s.mux.HandleFunc(route, s.sessionAPI(http.MethodPost, func(w http.ResponseWriter, r *http.Request) {
 			var body map[string]any
 			if !decodeMax(w, r, &body, limit) {
@@ -121,13 +160,15 @@ func (s *Server) registerSessionsUnits() {
 // sessionHost lets a session route be reached as host.docker.internal: the
 // Claude session runs in a container, the server on the Mac.
 func (s *Server) sessionHost(r *http.Request) bool {
-	if r.URL.Path != "/session/tasks" && !strings.HasPrefix(r.URL.Path, "/session/tasks/") {
+	if r.URL.Path != "/session/tasks" && !strings.HasPrefix(r.URL.Path, "/session/tasks/") &&
+		r.URL.Path != "/session/context" && r.URL.Path != "/session/page/edit" &&
+		r.URL.Path != "/session/units" && r.URL.Path != "/session/assign" {
 		return false
 	}
 	return strings.ToLower(r.Host) == "host.docker.internal:"+fmt.Sprint(s.cfg.Port)
 }
 
-// sessionAPI wraps a route of the /unit-tasks command: no Origin at all (a
+// sessionAPI wraps a route of the /cu:update command: no Origin at all (a
 // browser always sends one, so no web page can call it) and, like every
 // route, a local Host. The session must be live in the feed.
 func (s *Server) sessionAPI(method string, h http.HandlerFunc) http.HandlerFunc {
@@ -169,7 +210,7 @@ func (s *Server) sessionTasks(sid string) map[string]any {
 	if err != nil {
 		return reject("the session feed is unreachable")
 	}
-	us, _, err := units.Load(s.cfg.UnitsDir)
+	us, _, err := s.unitStore().Load()
 	if err != nil {
 		return reject("could not read the unit files: " + err.Error())
 	}
@@ -200,6 +241,18 @@ func (s *Server) sessionWrite(route string, body map[string]any) map[string]any 
 	return s.sessionTasks(id)
 }
 
+// pageEdit is POST /session/page/edit: the approved changes to the page of the
+// session's unit. The answer is the new page.
+func (s *Server) pageEdit(body map[string]any) map[string]any {
+	snap, ferr := s.cfg.Fetch()
+	var page string
+	req := map[string]any{"id": body["id"], "edits": body["edits"], "out": &page}
+	if _, err := s.unitStore().Apply("/session/page/edit", req, unitInput(snap, ferr)); err != nil {
+		return map[string]any{"ok": false, "reason": err.Error()}
+	}
+	return map[string]any{"ok": true, "page": page, "bytes": len(page)}
+}
+
 // --- history: observing and the "recent" list of a group
 
 // RecentSession is an ended session of a unit that can be resumed.
@@ -209,6 +262,8 @@ type RecentSession struct {
 	EndedAt   string `json:"endedAt"`
 	Task      string `json:"task"`
 	Resumable bool   `json:"resumable"`
+	// Confirmed: the feed saw it end for certain, so it may be resumed at once.
+	Confirmed bool `json:"confirmed"`
 	// Launch is how it was started (folders with ~), for the Resume form; nil when unknown.
 	Launch *LaunchView `json:"launch"`
 }
@@ -263,7 +318,19 @@ func (s *Server) observe(res units.Result, views map[string]SessionView) {
 func (s *Server) knownLaunch(id string) *history.Launch {
 	s.ext.launchMu.Lock()
 	defer s.ext.launchMu.Unlock()
-	return s.ext.launch[id]
+	return s.ext.launch[id].launch
+}
+
+// procLaunch is the launcher found for one process of a session.
+type procLaunch struct {
+	proc   string // procKey
+	launch *history.Launch
+}
+
+// procKey names the process a session runs in: a resumed session keeps its
+// ID but runs in a new process (and container), with its own launch.
+func procKey(x session.Session) string {
+	return fmt.Sprintf("%s/%d/%s", x.ContainerID, x.PID, x.ProcStart)
 }
 
 // recent lists the ended sessions of a group, newest first.
@@ -288,16 +355,15 @@ func (s *Server) recent(g units.Group, u *units.Unit, live map[string]bool, reso
 			title = e.ID
 		}
 		l := resolve(e.Entry, u)
-		out = append(out, RecentSession{ID: e.ID, Title: title, EndedAt: e.Entry.LastSeen, Task: task, Resumable: l != nil, Launch: s.launchView(l)})
+		out = append(out, RecentSession{ID: e.ID, Title: title, EndedAt: e.Entry.LastSeen, Task: task, Resumable: l != nil, Confirmed: s.cfg.History.Confirmed(e.ID), Launch: s.launchView(l)})
 	}
 	return out
 }
 
 // resumeResolver returns how to resume an entry: the launcher it was seen
 // with, else a launch of its unit whose main folder is the session's repo
-// (the working directory decides where Claude finds the conversation): the
-// unit's old `launch` key, or one of its presets. The presets file is read
-// at most once.
+// (the best guess of how it ran): the unit's old `launch` key, or one of its
+// presets. The presets file is read at most once.
 func (s *Server) resumeResolver() func(history.Entry, *units.Unit) *history.Launch {
 	var f *presets.File
 	return func(e history.Entry, u *units.Unit) *history.Launch {
@@ -331,6 +397,15 @@ func (s *Server) resumeResolver() func(history.Entry, *units.Unit) *history.Laun
 	}
 }
 
+// endedIDs are the sessions whose end the feed confirmed.
+func endedIDs(snap session.Snapshot) []string {
+	ids := make([]string, 0, len(snap.Ended))
+	for _, e := range snap.Ended {
+		ids = append(ids, e.ID)
+	}
+	return ids
+}
+
 // launchOf is a folder and options (flags and extra folders) as a Launch.
 func launchOf(folder string, options []string) *history.Launch {
 	l := &history.Launch{Flags: []string{}, Folders: []string{folder}}
@@ -362,33 +437,43 @@ func (s *Server) Observe() {
 }
 
 // lookupLaunches finds how the launcher of each live session was started,
-// once per session (and again after launchRetry when it was not found), by the
-// terminal the session runs on.
+// once per process of the session (and again after launchRetry when it was
+// not found), by the terminal the session runs on. A resume keeps the session
+// ID, so a new process is looked up again and its launch replaces the one in
+// the history (through observe): the page shows what the session runs with
+// now, not what its first process ran with.
 func (s *Server) lookupLaunches(snap session.Snapshot) {
 	now := s.cfg.Now()
 	s.ext.launchMu.Lock()
 	if s.ext.launch == nil {
-		s.ext.launch, s.ext.tried = map[string]*history.Launch{}, map[string]time.Time{}
+		s.ext.launch, s.ext.tried = map[string]procLaunch{}, map[string]time.Time{}
 	}
-	liveIDs := map[string]bool{}
+	live := map[string]string{} // session ID -> procKey
+	liveProcs := map[string]bool{}
 	var need []session.Session
 	for _, x := range snap.Sessions {
-		liveIDs[x.ID] = true
-		if x.ID == "" || s.ext.launch[x.ID] != nil || (x.ContainerID == "" && s.cfg.LaunchOf == nil) {
+		if x.ID == "" {
 			continue
 		}
-		if e, ok := s.cfg.History.Get(x.ID); ok && e.Launch != nil {
+		key := procKey(x)
+		live[x.ID], liveProcs[key] = key, true
+		if s.ext.launch[x.ID].proc == key || (x.ContainerID == "" && s.cfg.LaunchOf == nil) {
 			continue
 		}
-		if t, ok := s.ext.tried[x.ID]; ok && now.Sub(t) < launchRetry {
+		if t, ok := s.ext.tried[key]; ok && now.Sub(t) < launchRetry {
 			continue
 		}
-		s.ext.tried[x.ID] = now
+		s.ext.tried[key] = now
 		need = append(need, x)
 	}
-	for id := range s.ext.tried {
-		if !liveIDs[id] {
-			delete(s.ext.tried, id)
+	for id, pl := range s.ext.launch {
+		if live[id] != pl.proc { // ended, or runs in another process now
+			delete(s.ext.launch, id)
+		}
+	}
+	for k := range s.ext.tried {
+		if !liveProcs[k] {
+			delete(s.ext.tried, k)
 		}
 	}
 	s.ext.launchMu.Unlock()
@@ -417,7 +502,7 @@ func (s *Server) lookupLaunches(snap session.Snapshot) {
 			continue
 		}
 		s.ext.launchMu.Lock()
-		s.ext.launch[x.ID] = l
+		s.ext.launch[x.ID] = procLaunch{proc: procKey(x), launch: l}
 		s.ext.launchMu.Unlock()
 	}
 }
@@ -638,9 +723,13 @@ func (s *Server) openSession(p presets.Preset, window, tail string) (where, pane
 
 // addPending waits for the session of a start: it gets the name and goes to
 // the unit (linked to the task) once it shows up in the pane or on the tty.
-func (s *Server) addPending(pane, tty, name, unit, task string, before map[string]bool) {
+func (s *Server) addPending(pane, tty, name, unit, task, folder string, before map[string]bool) {
+	repo := ""
+	if folder != "" {
+		repo, _ = session.Place(filepath.Clean(s.expand(folder)))
+	}
 	s.mu.Lock()
-	s.pending = append(s.pending, pendingName{pane: pane, tty: tty, name: name, unit: unit, task: task, since: s.cfg.Now(), before: before})
+	s.pending = append(s.pending, pendingName{pane: pane, tty: tty, name: name, unit: unit, task: task, repo: repo, since: s.cfg.Now(), before: before})
 	s.mu.Unlock()
 }
 
@@ -686,12 +775,13 @@ func (s *Server) resume(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	s.cfg.History.Confirm(endedIDs(snap))
 	entry, why := s.cfg.History.StartResume(req.ID, req.Restart)
 	if why != "" {
 		no(why)
 		return
 	}
-	us, _, _ := units.Load(s.cfg.UnitsDir)
+	us, _, _ := s.unitStore().Load()
 	var u *units.Unit
 	for i := range us {
 		if us[i].Slug == entry.Unit {
@@ -701,13 +791,8 @@ func (s *Server) resume(w http.ResponseWriter, r *http.Request) {
 	var l *history.Launch
 	known := s.resumeResolver()(entry, u)
 	if req.Folders != nil || req.Flags != nil {
-		// The first folder is the working directory, where Claude finds the conversation:
-		// it must stay as the session was launched; extra folders and flags may change.
-		if known != nil && len(known.Folders) > 0 && len(req.Folders) > 0 &&
-			filepath.Clean(s.expand(req.Folders[0])) != filepath.Clean(s.expand(known.Folders[0])) {
-			no("the first folder decides where Claude finds the conversation and must stay " + s.tilde(known.Folders[0]))
-			return
-		}
+		// Every folder may change, the first too: Claude Code finds a conversation
+		// by its ID in any project folder of the shared ~/.claude.
 		l = &history.Launch{Folders: req.Folders, Flags: orEmpty(req.Flags)}
 	} else {
 		l = known
@@ -749,12 +834,12 @@ func (s *Server) resume(w http.ResponseWriter, r *http.Request) {
 		no(err.Error())
 		return
 	}
-	s.cfg.History.MarkResumed(req.ID)
+	s.cfg.History.MarkResumed(req.ID, &history.Launch{Folders: folders, Flags: orEmpty(flags)})
 	if slug != "" {
 		if pane == "" && tty == "" {
 			where += " (Ghostty did not say which terminal, so the session cannot be assigned to its unit)"
 		} else {
-			s.addPending(pane, tty, "", slug, task, before)
+			s.addPending(pane, tty, "", slug, task, p.Folder, before)
 		}
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "where": where, "state": s.build(snap, nil)})
@@ -794,7 +879,7 @@ func (s *Server) unitOf(key string) *units.Unit {
 	if s.cfg.UnitsDir == "" || key == "" {
 		return nil
 	}
-	us, _, _ := units.Load(s.cfg.UnitsDir)
+	us, _, _ := s.unitStore().Load()
 	for i := range us {
 		if us[i].Slug == key {
 			return &us[i]
@@ -806,6 +891,12 @@ func (s *Server) unitOf(key string) *units.Unit {
 func (s *Server) unitPresets(key string, all []presets.Preset) *UnitPresets {
 	up := &UnitPresets{Key: key, Presets: []PresetView{}, Other: []PresetView{}, Repos: []string{}}
 	u := s.unitOf(key)
+	var launch *units.Launch // the last launch: of the unit, or of an auto group (in the state)
+	if u != nil {
+		launch = u.Launch
+	} else if strings.HasPrefix(key, units.AutoPrefix) && s.cfg.UnitsDir != "" {
+		launch = s.unitStore().LaunchOf(key)
+	}
 	used := map[int]bool{}
 	var mine []int
 	if u != nil {
@@ -821,8 +912,8 @@ func (s *Server) unitPresets(key string, all []presets.Preset) *UnitPresets {
 	} else if strings.HasPrefix(key, units.AutoPrefix) {
 		up.Repos = append(up.Repos, strings.TrimPrefix(key, units.AutoPrefix))
 	}
-	if u != nil && u.Launch != nil {
-		folder, options := splitLaunch(u.Launch)
+	if launch != nil {
+		folder, options := splitLaunch(launch)
 		covering := -1
 		for i, p := range all {
 			if covering < 0 && s.sameLaunch(p.Folder, p.Options, folder, options) {
@@ -879,13 +970,19 @@ func (s *Server) sameLaunch(folderA string, optsA []string, folderB string, opts
 	return filepath.Clean(s.expand(folderA)) == filepath.Clean(s.expand(folderB)) && sameWords(fa, fb) && sameWords(da, db)
 }
 
-// unitLaunchIs says whether folder and options are the `launch` of the unit.
+// unitLaunchIs says whether folder and options are the `launch` of the unit
+// (or of the auto group, from the state).
 func (s *Server) unitLaunchIs(key, folder string, options []string) bool {
-	u := s.unitOf(key)
-	if u == nil || u.Launch == nil {
+	var launch *units.Launch
+	if u := s.unitOf(key); u != nil {
+		launch = u.Launch
+	} else if strings.HasPrefix(key, units.AutoPrefix) && s.cfg.UnitsDir != "" {
+		launch = s.unitStore().LaunchOf(key)
+	}
+	if launch == nil {
 		return false
 	}
-	f, o := splitLaunch(u.Launch)
+	f, o := splitLaunch(launch)
 	return s.sameLaunch(f, o, folder, options)
 }
 
