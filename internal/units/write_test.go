@@ -3,6 +3,7 @@ package units
 import (
 	"encoding/json"
 	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -113,20 +114,34 @@ func (f *fx) raw(slug, text string) {
 
 func (f *fx) text(slug string) string {
 	f.t.Helper()
-	b, err := os.ReadFile(filepath.Join(f.dir, slug+".md"))
+	b, err := os.ReadFile(pageFile(f.dir, slug))
 	if err != nil {
 		f.t.Fatal(err)
 	}
 	return string(b)
 }
 
+// files lists the units folder: a unit shows as "<slug>.md" in either layout.
 func (f *fx) files() []string {
 	es, _ := os.ReadDir(f.dir)
 	out := []string{}
 	for _, e := range es {
-		out = append(out, e.Name())
+		n := e.Name()
+		if e.IsDir() {
+			if _, err := os.Stat(filepath.Join(f.dir, n, pageName)); err == nil {
+				n += ".md"
+			}
+		}
+		out = append(out, n)
 	}
+	sort.Strings(out)
 	return out
+}
+
+// isFolder says whether a unit is in the folder layout.
+func (f *fx) isFolder(slug string) bool {
+	_, err := os.Stat(filepath.Join(f.dir, slug, pageName))
+	return err == nil
 }
 
 // fm is the parsed frontmatter of a unit file.
@@ -682,12 +697,13 @@ func TestNoTempFilesLeftBehindAndFileMode(t *testing.T) {
 	f := newFx(t)
 	f.put("x", "name", "X", "priority", 9, "repos", []string{"nobody"})
 	f.ok("/units/order", m("order", list("repo:a", "x", "repo:b")))
-	for _, n := range f.files() {
-		if strings.HasPrefix(n, ".") {
-			t.Fatalf("leftover %s", n)
+	_ = filepath.WalkDir(f.dir, func(p string, d fs.DirEntry, err error) error {
+		if err == nil && strings.HasPrefix(d.Name(), ".") {
+			t.Fatalf("leftover %s", p)
 		}
-	}
-	fi, _ := os.Stat(filepath.Join(f.dir, "a.md"))
+		return nil
+	})
+	fi, _ := os.Stat(filepath.Join(f.dir, "a", "index.md"))
 	if fi.Mode().Perm() != 0o644 {
 		t.Fatalf("mode %v", fi.Mode())
 	}

@@ -1,5 +1,5 @@
-// Package units reads context units: Markdown files with YAML frontmatter in
-// one folder, each a piece of work (a project, an area) with repos, open
+// Package units reads context units: a folder <slug>/ with an index.md (a
+// legacy <slug>.md still counts) with YAML frontmatter, in one folder, each a piece of work (a project, an area) with repos, open
 // tasks and the sessions that belong to it. Reading only: what the server
 // keeps per unit at run time (sessions, task links, launch) is in the unit
 // state (state.go), not in the file; writing is in write.go.
@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"sort"
 	"strings"
 
 	"gopkg.in/yaml.v3"
@@ -73,13 +74,41 @@ var (
 	}
 )
 
-// Load reads every unit in dir and puts the unit state on it (nil is an empty
-// state). Unreadable files are skipped and reported in errs as
-// "<file>: <reason>"; err is set when the folder itself cannot be read.
-func Load(dir string, st *State) (us []Unit, errs []string, err error) {
+// pageName is the unit's page inside its folder.
+const pageName = "index.md"
+
+// found is one unit page on disk.
+type found struct {
+	slug   string
+	path   string // the page file
+	label  string // the file as errors name it: "<slug>/index.md" or "<slug>.md"
+	legacy bool   // the old layout: <slug>.md beside the folders
+}
+
+// discover lists the unit pages of dir. A unit is <slug>/index.md; a legacy
+// <slug>.md is one too, unless <slug>/index.md exists (the folder wins and the
+// file is reported in errs). A folder without index.md is not a unit, and the
+// other files of a unit's folder are never looked at.
+func discover(dir string) (list []found, errs []string, err error) {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		return nil, nil, err
+	}
+	folders := map[string]bool{}
+	for _, e := range entries {
+		name := e.Name()
+		if !slugRe.MatchString(name) || reservedSlug(name) {
+			continue
+		}
+		if fi, err := os.Stat(filepath.Join(dir, name)); err != nil || !fi.IsDir() {
+			continue
+		}
+		page := filepath.Join(dir, name, pageName)
+		if fi, err := os.Stat(page); err != nil || !fi.Mode().IsRegular() {
+			continue
+		}
+		folders[name] = true
+		list = append(list, found{slug: name, path: page, label: name + "/" + pageName})
 	}
 	for _, e := range entries {
 		name := e.Name()
@@ -87,21 +116,54 @@ func Load(dir string, st *State) (us []Unit, errs []string, err error) {
 			continue
 		}
 		slug := strings.TrimSuffix(name, ".md")
-		if !slugRe.MatchString(slug) || slug == "ambiguous" || slug == "index" {
+		if !slugRe.MatchString(slug) || reservedSlug(slug) {
 			continue
 		}
-		raw, err := os.ReadFile(filepath.Join(dir, name))
-		if err != nil {
-			errs = append(errs, name+": "+err.Error())
+		if folders[slug] {
+			errs = append(errs, name+": ignored, "+slug+"/"+pageName+" exists (the folder wins; delete this file)")
 			continue
 		}
-		u, err := Parse(slug, string(raw))
+		list = append(list, found{slug: slug, path: filepath.Join(dir, name), label: name, legacy: true})
+	}
+	sort.Slice(list, func(i, j int) bool { return list[i].slug < list[j].slug })
+	return list, errs, nil
+}
+
+// pageFile is the page file of a unit that exists: the folder's index.md, else
+// the legacy file, else (a unit not written yet) the place a new one goes.
+func pageFile(dir, slug string) string {
+	idx := filepath.Join(dir, slug, pageName)
+	if fi, err := os.Stat(idx); err == nil && fi.Mode().IsRegular() {
+		return idx
+	}
+	old := filepath.Join(dir, slug+".md")
+	if _, err := os.Stat(old); err == nil {
+		return old
+	}
+	return idx
+}
+
+// Load reads every unit in dir and puts the unit state on it (nil is an empty
+// state). Unreadable pages are skipped and reported in errs as
+// "<file>: <reason>"; err is set when the folder itself cannot be read.
+func Load(dir string, st *State) (us []Unit, errs []string, err error) {
+	list, errs, err := discover(dir)
+	if err != nil {
+		return nil, nil, err
+	}
+	for _, f := range list {
+		raw, err := os.ReadFile(f.path)
 		if err != nil {
-			errs = append(errs, name+": "+err.Error())
+			errs = append(errs, f.label+": "+err.Error())
+			continue
+		}
+		u, err := Parse(f.slug, string(raw))
+		if err != nil {
+			errs = append(errs, f.label+": "+err.Error())
 			continue
 		}
 		if st != nil {
-			u.applyState(st.Units[slug])
+			u.applyState(st.Units[f.slug])
 		}
 		us = append(us, u)
 	}

@@ -34,3 +34,32 @@ func TestRunUnits(t *testing.T) {
 		t.Error("a missing folder is an error")
 	}
 }
+
+func TestRunUnitsFileFieldOfBothLayouts(t *testing.T) {
+	dir := t.TempDir()
+	text := "---\nname: %s\npriority: %d\nstatus: active\n---\n# T\n"
+	if err := os.MkdirAll(filepath.Join(dir, "folder"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for path, n := range map[string]string{"folder/index.md": "Folder", "legacy.md": "Legacy"} {
+		if err := os.WriteFile(filepath.Join(dir, path), []byte(strings.Replace(strings.Replace(text, "%s", n, 1), "%d", "1", 1)), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(dir, "folder", "notes.md"), []byte("not a unit"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var b bytes.Buffer
+	if err := runUnits([]string{"--json", "--units", dir}, &b); err != nil {
+		t.Fatal(err)
+	}
+	out := b.String()
+	for _, f := range []string{filepath.Join(dir, "folder", "index.md"), filepath.Join(dir, "legacy.md")} {
+		if !strings.Contains(out, `"file":"`+f+`"`) {
+			t.Errorf("missing %s in %s", f, out)
+		}
+	}
+	if strings.Contains(out, "notes.md") {
+		t.Error("another page listed as a unit")
+	}
+}

@@ -59,7 +59,7 @@ func BuildView(dir string, us []Unit) View {
 			if g.Auto || u == nil || u.Status == "archived" {
 				continue
 			}
-			file := filepath.Join(dir, u.Slug+".md")
+			file := pageFile(dir, u.Slug)
 			if abs, err := filepath.Abs(file); err == nil {
 				file = abs
 			}

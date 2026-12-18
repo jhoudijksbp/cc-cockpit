@@ -112,7 +112,9 @@ func (e *Edit) create(name string, repos []string) string {
 	for {
 		_, taken := e.docs[slug]
 		if !taken && !reservedSlug(slug) {
-			if _, err := os.Stat(filepath.Join(e.dir, slug+".md")); err != nil {
+			_, errFile := os.Stat(filepath.Join(e.dir, slug+".md"))
+			_, errDir := os.Lstat(filepath.Join(e.dir, slug))
+			if errFile != nil && errDir != nil {
 				break
 			}
 		}
@@ -290,25 +292,49 @@ func (e *Edit) write() error {
 	if err != nil {
 		return err
 	}
+	// target is the page file of a unit: the folder's index.md, else the
+	// legacy <slug>.md, else (a new unit) the index.md to create.
 	target := func(slug string) (string, error) {
 		if !writeSlugRe.MatchString(slug) {
 			return "", reject("invalid unit name")
 		}
-		t := filepath.Join(root, slug+".md")
+		t := pageFile(root, slug)
 		if r, err := filepath.EvalSymlinks(t); err == nil {
 			t = r
 		}
-		if filepath.Dir(t) != root {
+		parent := root
+		if filepath.Base(t) == pageName && filepath.Base(filepath.Dir(t)) == slug {
+			parent = filepath.Join(root, slug)
+			if r, err := filepath.EvalSymlinks(parent); err == nil {
+				parent = r
+			}
+		}
+		if filepath.Dir(t) != parent {
 			return "", reject("invalid unit name")
 		}
 		return t, nil
 	}
 	for _, slug := range sortedKeys(e.removed) {
-		t, err := target(slug)
-		if err != nil {
-			return err
+		if !writeSlugRe.MatchString(slug) {
+			return reject("invalid unit name")
 		}
-		if err := os.Remove(t); err != nil && !os.IsNotExist(err) {
+		// the unit's folder goes with everything in it, and a legacy file of
+		// the same slug (it would be read as the unit again)
+		folder := filepath.Join(root, slug)
+		if fi, err := os.Lstat(folder); err == nil {
+			var rerr error
+			if fi.Mode()&os.ModeSymlink != 0 {
+				rerr = os.Remove(folder) // the link, never what it points at
+			} else if fi.IsDir() {
+				if _, serr := os.Stat(filepath.Join(folder, pageName)); serr == nil {
+					rerr = os.RemoveAll(folder)
+				}
+			}
+			if rerr != nil {
+				return rerr
+			}
+		}
+		if err := os.Remove(filepath.Join(root, slug+".md")); err != nil && !os.IsNotExist(err) {
 			return err
 		}
 	}
@@ -327,6 +353,8 @@ func (e *Edit) write() error {
 			if old, err := os.ReadFile(t); err == nil && normalizeNewlines(string(old)) == text {
 				continue // no churn: mkdocs reloads on every file change
 			}
+		} else if err := os.MkdirAll(filepath.Dir(t), 0o755); err != nil {
+			return err
 		}
 		if err := writeAtomic(t, []byte(text), mode); err != nil {
 			return err

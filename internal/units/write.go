@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"os"
 	"path"
-	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
@@ -178,23 +177,16 @@ func (s *Store) Load() (us []Unit, errs []string, err error) {
 // loadDocs reads the unit files of dir like Load; files that are not units
 // are skipped.
 func loadDocs(dir string) (docs []*doc, err error) {
-	entries, err := os.ReadDir(dir)
+	list, _, err := discover(dir)
 	if err != nil {
 		if os.IsNotExist(err) {
 			return nil, nil
 		}
 		return nil, err
 	}
-	for _, en := range entries {
-		name := en.Name()
-		if en.IsDir() || !strings.HasSuffix(name, ".md") {
-			continue
-		}
-		slug := strings.TrimSuffix(name, ".md")
-		if !slugRe.MatchString(slug) || reservedSlug(slug) {
-			continue
-		}
-		raw, err := os.ReadFile(filepath.Join(dir, name))
+	for _, f := range list {
+		slug := f.slug
+		raw, err := os.ReadFile(f.path)
 		if err != nil {
 			continue
 		}

@@ -41,7 +41,11 @@ func unitFiles(t *testing.T, dir string) []string {
 	es, _ := os.ReadDir(dir)
 	var out []string
 	for _, e := range es {
-		out = append(out, e.Name())
+		n := e.Name()
+		if e.IsDir() {
+			n += ".md" // a unit folder shows as <slug>.md
+		}
+		out = append(out, n)
 	}
 	return out
 }
@@ -103,7 +107,7 @@ func TestUnitWritesFullFlow(t *testing.T) {
 	if g.Key != "billing-api" || !g.Ongoing || len(g.Tasks) != 1 || len(g.Links) != 1 || len(g.Sessions) != 1 || len(g.Tasks[0].Sessions) != 1 {
 		t.Fatalf("group: %+v", g)
 	}
-	b, _ := os.ReadFile(filepath.Join(dir, "billing-api.md"))
+	b, _ := os.ReadFile(filepath.Join(dir, "billing-api", "index.md"))
 	if strings.Contains(string(b), "task_sessions") || strings.Contains(string(b), "sessions:") || !strings.Contains(string(b), "ongoing: true") {
 		t.Fatalf("file: %s", b)
 	}
@@ -225,7 +229,7 @@ func TestUnitWritesUseTheTemplate(t *testing.T) {
 	if code, out := e.unitsPost("/units/new", map[string]any{"name": "Shop checkout"}); code != 200 || string(out["ok"]) != "true" {
 		t.Fatalf("%d %s", code, out["reason"])
 	}
-	b, _ := os.ReadFile(filepath.Join(dir, "shop-checkout.md"))
+	b, _ := os.ReadFile(filepath.Join(dir, "shop-checkout", "index.md"))
 	if !strings.HasSuffix(string(b), "---\n\n# Shop checkout\n\nFrom the template.\n\n## Open tasks\n\n") {
 		t.Fatalf("file: %q", b)
 	}
