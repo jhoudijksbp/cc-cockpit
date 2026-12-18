@@ -27,8 +27,6 @@ type UnitGroup struct {
 	Tasks     []UnitTask    `json:"tasks"`
 	Sessions  []UnitSession `json:"sessions"`
 	Links     []units.Link  `json:"links"`
-	// Instructions is the unit's "## Instructions" section; "" without one.
-	Instructions string `json:"instructions"`
 	// Recent are the ended sessions last seen here that can be resumed.
 	Recent []RecentSession `json:"recent"`
 }
@@ -42,8 +40,6 @@ type UnitTask struct {
 	Line     int      `json:"line"`
 	Raw      string   `json:"raw"`
 	Sessions []string `json:"sessions"`
-	// Doc is the task's document ("<slug>/<name>.md" in the units folder); null without one.
-	Doc *string `json:"doc"`
 }
 
 // UnitSession is a session row plus the task it was started for.
@@ -105,18 +101,11 @@ func (s *Server) buildUnits(rows []session.Session, prio map[string]int) *UnitsV
 			slug := g.Slug
 			ug.Slug = &slug
 		}
-		if u := bySlug[g.Slug]; u != nil {
-			ug.Instructions = u.Instructions
-		}
 		for _, t := range g.Tasks {
 			ut := UnitTask{Text: t.Text, Owner: t.Owner, Waiting: t.Waiting, Line: t.Line, Raw: t.Raw, Sessions: t.Sessions}
 			if t.Due != "" {
 				d := t.Due
 				ut.Due = &d
-			}
-			if t.Doc != "" {
-				d := t.Doc
-				ut.Doc = &d
 			}
 			ug.Tasks = append(ug.Tasks, ut)
 		}

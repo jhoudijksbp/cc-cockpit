@@ -3,22 +3,12 @@ package web
 import (
 	"fmt"
 	"net/http"
-	"os"
 	"path/filepath"
 	"sort"
 	"strings"
-	"unicode/utf8"
 
 	"cc-cockpit/internal/session"
 	"cc-cockpit/internal/units"
-)
-
-// What /session/context gives a session at most; longer text is cut with a
-// note that names the full file.
-const (
-	MaxInstructions = 8 << 10
-	MaxReferences   = 4 << 10
-	MaxTaskDocument = 16 << 10
 )
 
 func (s *Server) registerSessionContext() {
@@ -28,7 +18,7 @@ func (s *Server) registerSessionContext() {
 		if q.Get("format") == "text" {
 			w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 			w.Header().Set("X-Content-Type-Options", "nosniff")
-			_, _ = w.Write([]byte(s.contextText(ctx, q.Get("id"))))
+			_, _ = w.Write([]byte(s.contextText(ctx)))
 			return
 		}
 		writeJSON(w, http.StatusOK, ctx)
@@ -86,12 +76,12 @@ func (s *Server) sessionContext(sid, cwd string) map[string]any {
 	if u == nil {
 		return noUnit("this session's context unit has no file yet")
 	}
-	file := filepath.Join(s.cfg.UnitsDir, slug+".md")
+	if u.Status == "closed" {
+		return noUnit("the context unit " + u.Name + " is closed")
+	}
 	out := map[string]any{
 		"ok": true, "unit": u.Name, "slug": slug, "note": nil,
-		"instructions": capText(u.Instructions, MaxInstructions, file),
-		"references":   map[string]any{"links": orLinks(u.Links), "text": capText(u.References, MaxReferences, file)},
-		"task":         nil,
+		"page": u.Body, "bytes": len(u.Body), "links": orLinks(u.Links), "task": nil,
 	}
 	if task == "" {
 		task = u.TaskSessions[sid]
@@ -100,15 +90,9 @@ func (s *Server) sessionContext(sid, cwd string) map[string]any {
 		if task == "" || t.Text != task {
 			continue
 		}
-		tv := map[string]any{"text": t.Text, "owner": t.Owner, "waiting": t.Waiting, "due": nil, "doc": nil, "document": nil}
+		tv := map[string]any{"text": t.Text, "owner": t.Owner, "waiting": t.Waiting, "due": nil}
 		if t.Due != "" {
 			tv["due"] = t.Due
-		}
-		if t.Doc != "" && strings.HasPrefix(t.Doc, slug+"/") { // a link into another unit's folder is not this task's
-			tv["doc"] = t.Doc
-			if text, ok := s.readDoc(t.Doc); ok {
-				tv["document"] = capText(text, MaxTaskDocument, filepath.Join(s.cfg.UnitsDir, t.Doc))
-			}
 		}
 		out["task"] = tv
 		break
@@ -117,43 +101,18 @@ func (s *Server) sessionContext(sid, cwd string) map[string]any {
 }
 
 // contextText is the answer as Markdown for Claude's context (what the
-// SessionStart hook prints); "" for a refusal and for a session outside a
-// unit, so sessions that have nothing to do with units get nothing.
-func (s *Server) contextText(ctx map[string]any, sid string) string {
-	if ctx["ok"] != true {
+// SessionStart hook prints): the unit's name, the task, the page as it is and
+// the links. "" for a refusal and for a session outside a unit, so sessions
+// that have nothing to do with units get nothing.
+func (s *Server) contextText(ctx map[string]any) string {
+	if ctx["ok"] != true || ctx["unit"] == nil { // the note is in the JSON answer
 		return ""
 	}
 	var b strings.Builder
-	if ctx["unit"] == nil { // nothing to add; the note is in the JSON answer
-		return ""
-	}
 	unit, _ := ctx["unit"].(string)
-	fmt.Fprintf(&b, "# Context unit: %s\n\nThis session works in the context unit %q on the user's cockpit: a piece of work "+
-		"with its own instructions, references and tasks. Use them; they come from the user.\n", unit, unit)
-	if ins, _ := ctx["instructions"].(string); ins != "" {
-		b.WriteString("\n## Instructions\n\n" + ins + "\n")
-	}
-	refs, _ := ctx["references"].(map[string]any)
-	links, _ := refs["links"].([]units.Link)
-	text, _ := refs["text"].(string)
-	if len(links) > 0 || text != "" {
-		b.WriteString("\n## References\n\n")
-		for _, l := range links {
-			where := l.URL
-			if l.Kind == "path" {
-				where += " (a folder or file on the user's Mac; inside this container only if it is one of the /workspaces folders)"
-			}
-			fmt.Fprintf(&b, "- %s: %s\n", l.Label, where)
-		}
-		if text != "" {
-			if len(links) > 0 {
-				b.WriteString("\n")
-			}
-			b.WriteString(text + "\n")
-		}
-	}
+	fmt.Fprintf(&b, "# Context unit: %s\n", unit)
 	if t, ok := ctx["task"].(map[string]any); ok {
-		fmt.Fprintf(&b, "\n## The task of this session\n\n%s\n", t["text"])
+		fmt.Fprintf(&b, "\nThe task of this session: %s\n", t["text"])
 		var tags []string
 		if o, _ := t["owner"].(string); o != "" {
 			tags = append(tags, "owner: "+o)
@@ -167,12 +126,22 @@ func (s *Server) contextText(ctx map[string]any, sid string) string {
 		if len(tags) > 0 {
 			b.WriteString("(" + strings.Join(tags, ", ") + ")\n")
 		}
-		if doc, _ := t["document"].(string); doc != "" {
-			fmt.Fprintf(&b, "\n### Task document (%s)\n\n%s\n", t["doc"], strings.TrimRight(doc, "\n"))
+	}
+	if page, _ := ctx["page"].(string); page != "" {
+		b.WriteString("\n" + page)
+		if !strings.HasSuffix(page, "\n") {
+			b.WriteString("\n")
 		}
-		fmt.Fprintf(&b, "\nTo keep what you learn about this task for later sessions, append it to the task document: "+
-			"POST http://host.docker.internal:%d/session/docs/append with JSON {\"id\": %q, \"text\": \"...\"} "+
-			"(no Origin header). Ask the user before you do.\n", s.cfg.Port, sid)
+	}
+	if links, _ := ctx["links"].([]units.Link); len(links) > 0 {
+		b.WriteString("\nLinks:\n\n")
+		for _, l := range links {
+			where := l.URL
+			if l.Kind == "path" {
+				where += " (a folder or file on the user's Mac; inside this container only if it is one of the /workspaces folders)"
+			}
+			fmt.Fprintf(&b, "- %s: %s\n", l.Label, where)
+		}
 	}
 	return b.String()
 }
@@ -255,35 +224,4 @@ func orLinks(l []units.Link) []units.Link {
 		return []units.Link{}
 	}
 	return l
-}
-
-// capText cuts text at max bytes (on a rune boundary) with a note naming the
-// full file; "" stays "".
-func capText(text string, max int, file string) string {
-	if len(text) <= max {
-		return text
-	}
-	cut := max
-	for cut > 0 && !utf8.RuneStart(text[cut]) {
-		cut--
-	}
-	return strings.TrimRight(text[:cut], " \n") + fmt.Sprintf("\n\n[Cut at %d KB: the full text is in %s]", max>>10, file)
-}
-
-// readDoc reads a task document of the units folder; false when it is
-// missing or lies outside the folder.
-func (s *Server) readDoc(rel string) (string, bool) {
-	root, err := filepath.EvalSymlinks(s.cfg.UnitsDir)
-	if err != nil {
-		return "", false
-	}
-	p, err := filepath.EvalSymlinks(filepath.Join(root, rel))
-	if err != nil || !strings.HasPrefix(p, root+string(filepath.Separator)) {
-		return "", false
-	}
-	b, err := os.ReadFile(p)
-	if err != nil {
-		return "", false
-	}
-	return string(b), true
 }

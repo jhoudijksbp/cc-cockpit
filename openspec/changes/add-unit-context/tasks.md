@@ -1,39 +1,49 @@
-## 1. Unit files: instructions, path links, task documents
+## 1. Unit files: the page and path links
 
-- [x] 1.1 `internal/units`: read the `## Instructions` section (up to the next `##`) into the unit; unit tests for present, absent, last section and a heading inside a code block
-- [x] 1.2 `internal/units`: accept link kind `path` (absolute path, kept as written); tests for a valid path, a relative path refused, and round-trip through the frontmatter writer (golden output unchanged for existing kinds)
-- [x] 1.3 `internal/units`: parse a trailing `[doc](<slug>/<name>.md)` link off a task line into the task's document, not its text, owner, waiting-on or due; tests with each tag combination and a link elsewhere in the line (stays text)
-- [x] 1.4 `internal/units`: keep the document link when a task is edited, moved or ticked; tests on the existing edit, reorder and done operations
-- [x] 1.5 `internal/units`: create a task document (name from the task text, unique within the unit folder, never renamed) from `doc_template=<file>` (default `templates/task.md` beside the unit template, else a built-in body) and add the link to the task line; refuse when the task has one; tests for both, and for a stale `{line, raw}`
+- [x] 1.1 `internal/units`: `Unit.Body` is the file's body as it is; tests for the body whole (headings, a fenced block) and CRLF
+- [x] 1.2 `internal/units`: accept link kind `path` (absolute path, kept as written); tests for a valid path, a relative path refused, and round-trip through the frontmatter writer
+- [x] 1.3 `internal/units`: `OpenTasks` as before; a trailing link on a task line is task text
 
 ## 2. Page and its routes
 
-- [x] 2.1 `/state`: carry each unit's instructions and each task's document path; test in `internal/web`
-- [x] 2.2 `POST /units/tasks/doc` creates a task's document (answers `{ok, state}` or `{ok: false, reason}`); route test
-- [x] 2.3 `POST /units/links/open` opens a `path` link with `open` through the Runner; only an existing absolute path inside home; route tests for accepted, outside home, missing and relative paths
-- [x] 2.4 `cockpit.js`: instructions collapsed per unit, a document mark on tasks with "Create document" in the task menu, `path` links clickable (Finder); check in headless Chromium (see project memory) on a units folder with each case
-- [x] 2.5 README: the `## Instructions` section (and that it does not repeat a repo's CLAUDE.md), `path` links, task documents and `doc_template`; reviewed against the specs
+- [x] 2.1 `POST /units/links/open` opens a `path` link with `open` through the Runner; only an existing absolute path inside home that the unit lists; route tests
+- [x] 2.2 `cockpit.js`: `path` links clickable (Finder); `node --check` and headless Chromium (see project memory)
+- [x] 2.3 README: the page whole, `path` links, tasks as lines, closed units
 
 ## 3. Context for sessions
 
-- [x] 3.1 Keep the start's first folder in each pending start; existing pending tests still pass, plus one that checks the folder is kept
-- [x] 3.2 `GET /session/context?id=&cwd=`: resolve by session, then by a single pending start for the repo of `cwd`, then by the one active unit with that repo; answer instructions, references (links plus `## References` text) and task with document; `unit: null` with a note for none or several units; caps of 8/4/16 KB with a note naming the file; route tests for each scenario in the spec, including `Origin` refused and the `host.docker.internal` Host
-- [x] 3.3 `POST /session/docs/append {id, text}`: append to the session's task document, creating it when missing; refuse no task and text over 16 KB; route tests
-- [x] 3.4 README: the session routes and what a session gets at start
+- [x] 3.1 Keep the start's first folder in each pending start; tests
+- [x] 3.2 `GET /session/context?id=&cwd=`: resolve by session, then by a single pending start for the repo of `cwd`, then by the one active unit with that repo; answer the page whole, bytes, links and task; `unit: null` with a note for none, several units, or a closed unit; route tests for each scenario, including `Origin` refused and the `host.docker.internal` Host
+- [x] 3.3 `format=text`: name, task, page as it is, links; empty for no unit; route tests
+- [x] 3.4 `POST /session/page/edit {id, edits}`: exact-text edits to the body only, all or nothing, with the refusals of the spec; unit tests (order, byte-identical frontmatter, each refusal, nothing written on refusal) and route tests (Origin, Host, method, limit, answers)
+- [x] 3.5 README: the session routes, what a session gets, the page edit route
 
 ## 4. Getting the context into sessions
 
-- [x] 4.1 `/session/context?format=text` renders the context as Markdown, empty for a session outside a unit; route tests
-- [x] 4.2 `plugins/cu/commands/context.md`: the `/cu:context` command (tries `$CC_COCKPIT_URL`, then port 47232; one line on no unit, a refusal or an unreachable cockpit); in the `cu` plugin, with `/cu:update` (was ai-wingman's `/unit-tasks`)
-- [x] 4.3 `cockpit hook install|uninstall|print` (opt-in, not run by `install.sh`): one shell command in an existing `settings.docker.json` (key order and the user's hooks kept, dated backup, idempotent, never creates the file); Go tests on settings files with the user's own hooks, and the command run with `sh` against a stub server (answer, ID from the environment, no ID, server down)
-- [x] 4.4 Review fixes: a pending start goes to one session only; no text for a session outside a unit; appends written last; only the task's own unit folder is read or appended to; tests for each
-- [x] 4.2a The repository is a plugin marketplace (`.claude-plugin/marketplace.json`) with the `cu` plugin; `claude plugin validate .` passes
-- [ ] 4.5 (Mac) Install the `cu` plugin (`/plugin install cu --marketplace jhoudijksbp/cc-cockpit`), start a session from the page for a task with a document, run `/cu:context`, and check Claude knows the unit, the task and the document; run it in a repo in no unit and check the note
-- [ ] 4.6 (Mac, optional) `cockpit hook install --url http://host.docker.internal:<port>`; start a session and check the context arrives without a command; stop `cockpit web` and check a session still starts within 3 s
+- [x] 4.1 `plugins/cu/commands/context.md`: `/cu:context`; in the `cu` plugin with `/cu:update` (the repository is a plugin marketplace, `.claude-plugin/marketplace.json`)
+- [ ] 4.2 (Mac) Install the `cu` plugin (`/plugin install cu --marketplace jhoudijksbp/cc-cockpit`), start a session from the page for a task, run `/cu:context`, and check Claude knows the unit, the task and the page; run it in a repo in no unit and check the note
+- [ ] 4.3 (Mac) Approve a page change in a session and check `/session/page/edit` writes it and leaves the frontmatter as it was
+
+## Revised to the model, 2026-12-18
+
+The first version of this change (never released) gave a session sections of the page and a
+document per task. The owner's model of a context unit replaced that; the code and these artifacts
+were revised in place.
+
+- **Removed, task documents** (model: no documents per task): the `[doc](<slug>/<name>.md)` suffix
+  on task lines (`Task.Doc`), creating and appending documents, `POST /units/tasks/doc`,
+  `POST /session/docs/append`, `doc_template` (config, `web.Config.DocTemplate`,
+  `Store.DocTemplate`), `UnitTask.Doc` in `/state`, and "Create document" and the doc mark on the
+  page. Tests of these went with them.
+- **Removed, sections and caps** (the page is handed over whole): `Section`, `Unit.Instructions`,
+  `Unit.References`, `/state`'s `instructions` and the page's "▸ instructions" toggle, the answer's
+  `instructions`, `references`, `document`, and the 8/4/16 KB caps.
+- **Removed, `cockpit hook`**: the hook is the optional `cu-auto` plugin now.
+- **Added**: `Unit.Body`; `page`, `bytes` and `links` in `/session/context`; a closed unit gives no
+  context; `POST /session/page/edit`.
+- **Kept**: `path` links and "open in Finder", the pending-start logic, the text form.
 
 ## Workflow follow-up
 
 - Land on SWB as its own merge commit; refresh the SWB → main PR.
-- In the cc-cockpit unit: close task 4, and task 1 (share context between sessions) if the user agrees it is covered.
-- The user's global `CLAUDE.md` (their file): a line asking Claude to run `/cu:context` at the start of a session.
-- Task 3 (`/cu:update`) uses `/session/context` and `/session/docs/append`.
+- The `cu` and `cu-auto` plugin commands follow the new answer (`page`, no `instructions`), in `plugins/`.

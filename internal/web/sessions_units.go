@@ -58,9 +58,8 @@ type unitExt struct {
 func (s *Server) unitStore() *units.Store {
 	s.ext.storeMu.Lock()
 	defer s.ext.storeMu.Unlock()
-	if st := s.ext.store; st == nil || st.Dir != s.cfg.UnitsDir || st.Template != s.cfg.UnitTemplate || st.DocTemplate != s.cfg.DocTemplate || st.StatePath != s.cfg.UnitState {
+	if st := s.ext.store; st == nil || st.Dir != s.cfg.UnitsDir || st.Template != s.cfg.UnitTemplate || st.StatePath != s.cfg.UnitState {
 		s.ext.store = units.NewStore(s.cfg.UnitsDir, s.cfg.UnitTemplate)
-		s.ext.store.DocTemplate = s.cfg.DocTemplate
 		s.ext.store.StatePath = s.cfg.UnitState
 	}
 	return s.ext.store
@@ -122,6 +121,20 @@ func (s *Server) registerSessionsUnits() {
 	}))
 	for route, limit := range units.SessionRoutes {
 		route, limit := route, limit
+		if route == "/session/page/edit" {
+			s.mux.HandleFunc(route, s.sessionAPI(http.MethodPost, func(w http.ResponseWriter, r *http.Request) {
+				var body map[string]any
+				if !decodeMax(w, r, &body, limit) {
+					return
+				}
+				if body == nil {
+					fail(w, http.StatusBadRequest, "bad request")
+					return
+				}
+				writeJSON(w, http.StatusOK, s.pageEdit(body))
+			}))
+			continue
+		}
 		s.mux.HandleFunc(route, s.sessionAPI(http.MethodPost, func(w http.ResponseWriter, r *http.Request) {
 			var body map[string]any
 			if !decodeMax(w, r, &body, limit) {
@@ -140,7 +153,7 @@ func (s *Server) registerSessionsUnits() {
 // Claude session runs in a container, the server on the Mac.
 func (s *Server) sessionHost(r *http.Request) bool {
 	if r.URL.Path != "/session/tasks" && !strings.HasPrefix(r.URL.Path, "/session/tasks/") &&
-		r.URL.Path != "/session/context" && !strings.HasPrefix(r.URL.Path, "/session/docs/") {
+		r.URL.Path != "/session/context" && r.URL.Path != "/session/page/edit" {
 		return false
 	}
 	return strings.ToLower(r.Host) == "host.docker.internal:"+fmt.Sprint(s.cfg.Port)
@@ -174,10 +187,6 @@ func taskView(t units.Task) UnitTask {
 	if t.Due != "" {
 		d := t.Due
 		ut.Due = &d
-	}
-	if t.Doc != "" {
-		d := t.Doc
-		ut.Doc = &d
 	}
 	return ut
 }
@@ -221,6 +230,18 @@ func (s *Server) sessionWrite(route string, body map[string]any) map[string]any 
 	}
 	id, _ := body["id"].(string)
 	return s.sessionTasks(id)
+}
+
+// pageEdit is POST /session/page/edit: the approved changes to the page of the
+// session's unit. The answer is the new page.
+func (s *Server) pageEdit(body map[string]any) map[string]any {
+	snap, ferr := s.cfg.Fetch()
+	var page string
+	req := map[string]any{"id": body["id"], "edits": body["edits"], "out": &page}
+	if _, err := s.unitStore().Apply("/session/page/edit", req, unitInput(snap, ferr)); err != nil {
+		return map[string]any{"ok": false, "reason": err.Error()}
+	}
+	return map[string]any{"ok": true, "page": page, "bytes": len(page)}
 }
 
 // --- history: observing and the "recent" list of a group

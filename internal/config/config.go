@@ -126,19 +126,6 @@ func SyncCommand() string {
 	return read(filepath.Join(Dir(), "config"))["sync_command"]
 }
 
-// DocTemplate is doc_template in <Dir>/config: the file new task documents
-// are made from (a leading "~" expanded). "" when unset: task.md beside the
-// unit template, else the built-in body.
-func DocTemplate() string {
-	v := read(filepath.Join(Dir(), "config"))["doc_template"]
-	if v == "~" || strings.HasPrefix(v, "~/") {
-		if home, err := os.UserHomeDir(); err == nil {
-			return filepath.Join(home, v[1:])
-		}
-	}
-	return v
-}
-
 // UnitTemplate is the file new units are made from: unit_template in
 // <Dir>/config (a leading "~" expanded), else templates/unit.md two folders
 // above the units folder when that file exists (the layout of the knowledge

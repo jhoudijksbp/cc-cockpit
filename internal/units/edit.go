@@ -59,12 +59,9 @@ type Edit struct {
 	removed  map[string]bool
 	// Rekeys are the group keys that became unit files, for the session history.
 	Rekeys []Rekey
-	// docTemplate is the task document template text; "" for the built-in one.
-	docTemplate string
-	// newDocs are task documents to create: "<slug>/<name>.md" -> text.
-	newDocs map[string]string
-	// appends is text to add to existing task documents: "<slug>/<name>.md" -> text.
-	appends map[string]string
+	// pages are bodies to put behind the unchanged frontmatter of a unit file
+	// (a page edit): slug -> body. See setPage.
+	pages map[string]string
 	// state is the unit state the operations change (a copy of what was read);
 	// stateRaw is the text of the file it was read from (nil: no file),
 	// stateStatus and stateErr say what reading it found.
@@ -276,9 +273,6 @@ func (e *Edit) write() error {
 		}
 		return t, nil
 	}
-	if err := e.writeDocs(root); err != nil { // before the task lines that link to them
-		return err
-	}
 	for _, slug := range sortedKeys(e.removed) {
 		t, err := target(slug)
 		if err != nil {
@@ -308,11 +302,10 @@ func (e *Edit) write() error {
 			return err
 		}
 	}
-	if err := e.writeState(); err != nil {
+	if err := e.writePages(target); err != nil {
 		return err
 	}
-	// Last: once text is appended, nothing else can fail and make a retry append it twice.
-	return e.writeAppends(root)
+	return e.writeState()
 }
 
 // writeState writes the unit state when the operation changed it. It comes

@@ -46,11 +46,9 @@ type Unit struct {
 	TaskSessions map[string]string
 	Links        []Link
 	Tasks        []Task
-	// Instructions is the body's "## Instructions" section: how sessions work
-	// in this unit. Written by hand only.
-	Instructions string
-	// References is the body's "## References" section, as text.
-	References string
+	// Body is the unit file's body, everything after the frontmatter, as it is
+	// in the file (CRLF read as LF). A session gets it whole.
+	Body string
 	// Presets are the names or labels of the presets this unit starts sessions
 	// from (frontmatter `presets`).
 	Presets []string
@@ -206,8 +204,7 @@ func build(slug string, m map[string]any, body string) (Unit, error) {
 	u.Presets = strs(m["presets"])
 	u.Launch = readLaunch(m["launch"])
 	u.Tasks = OpenTasks(body)
-	u.Instructions = Section(body, "Instructions")
-	u.References = Section(body, "References")
+	u.Body = body
 	return u, nil
 }
 

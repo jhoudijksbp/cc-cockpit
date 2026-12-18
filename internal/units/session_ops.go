@@ -14,14 +14,14 @@ const MaxSessionTasks = 20
 // the web package serves them without an Origin (see web/sessions_units.go).
 var SessionRoutes = map[string]int64{
 	"/session/tasks/add": 32 << 10, "/session/tasks/done": 4 << 10, "/session/tasks/update": 64 << 10,
-	"/session/docs/append": 20 << 10,
+	"/session/page/edit": 700 << 10, // 20 edits of 2 x 16 KB, as JSON
 }
 
 func init() {
 	ops["/session/tasks/add"] = opSessionAdd
 	ops["/session/tasks/done"] = opSessionDone
 	ops["/session/tasks/update"] = opSessionUpdate
-	ops["/session/docs/append"] = opSessionDocAppend
+	ops["/session/page/edit"] = opPageEdit
 	ops["/internal/start"] = opStart
 	ops["/internal/claim"] = opClaim
 	ops["/internal/preset"] = opAddPreset

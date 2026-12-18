@@ -96,9 +96,6 @@ type Config struct {
 	UnitState string
 	// UnitTemplate is the file a new unit is made from; "" uses the built-in body.
 	UnitTemplate string
-	// DocTemplate is the file a new task document is made from; "" uses task.md
-	// beside UnitTemplate, else the built-in body.
-	DocTemplate string
 	// Rekey is told when an auto group became a unit file (key -> slug), so
 	// the session history can follow; nil is fine.
 	Rekey func(rekeys []units.Rekey)
