@@ -22,7 +22,7 @@
 
 - [x] 4.1 `plugins/cu/commands/context.md`: `/cu:context`; in the `cu` plugin with `/cu:update` (the repository is a plugin marketplace, `.claude-plugin/marketplace.json`)
 - [ ] 4.2 (Mac) Install the `cu` plugin (`/plugin install cu --marketplace jhoudijksbp/cc-cockpit`), start a session from the page for a task, run `/cu:context`, and check Claude knows the unit, the task and the page; run it in a repo in no unit and check the note
-- [ ] 4.3 (Mac) Approve a page change in a session and check `/session/page/edit` writes it and leaves the frontmatter as it was
+- [x] 4.3 (Mac) Approve a page change in a session and check `/session/page/edit` writes it and leaves the frontmatter as it was
 
 ## Revised to the model, 2026-12-18
 

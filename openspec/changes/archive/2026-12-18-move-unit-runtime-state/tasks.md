@@ -43,4 +43,4 @@
 
 - [x] 7.1 `go vet ./...`, `go test ./...`, `openspec validate move-unit-runtime-state`
 - [x] 7.2 Run `cockpit web` against a copy of a real units folder (a temp `XDG_STATE_HOME`): the migration log line, `git diff` of the copy shows only frontmatter changes, `/state` before and after the migration is identical (`diff` of the JSON), start/move/link/resume leave the unit files byte-identical
-- [ ] 7.3 (Mac) Start `cockpit web` with the real units folder: one migration line; `git status` of the units repo shows the one-time frontmatter changes; start, move and resume a session and check `git status` stays clean; restart and check nothing is logged and the grouping is the same
+- [x] 7.3 (Mac) Start `cockpit web` with the real units folder: one migration line; `git status` of the units repo shows the one-time frontmatter changes; start, move and resume a session and check `git status` stays clean; restart and check nothing is logged and the grouping is the same
