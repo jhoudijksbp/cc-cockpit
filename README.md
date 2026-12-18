@@ -368,8 +368,8 @@ and memory; it does not replace them.
 - **No unit, no duties.** A session in a repository that no unit claims works
   as any Claude Code session. The group the page shows for it becomes a unit
   only when you give it a page.
-- **Closing.** A unit with running sessions cannot be deleted. End or move
-  them first.
+- **Archiving.** A unit with running sessions cannot be deleted or archived. End or move
+  them first. An archived unit is done work whose page stays as a reference.
 
 **Who writes what in a unit file.** `cockpit web` writes the frontmatter keys
 it reads and the task lines. Everything else on the page is yours: the cockpit
@@ -410,7 +410,7 @@ It reads the folder on every `/state` and shows, per unit, its priority (positio
 tasks (`- [ ]` items in the body, with optional `(Owner)`, `(waiting on Name)` and `(due YYYY-MM-DD)`),
 links and live sessions; sessions of parked units are listed apart, sessions whose repo several
 active units claim go to "Which unit?", and a repo in no unit gets its own group. Frontmatter keys:
-`name` (required), `kind`, `parents`, `priority`, `status` (active, parked, closed), `ongoing`,
+`name` (required), `kind`, `parents`, `priority`, `status` (active, parked, archived; an old `closed` reads as archived), `ongoing`,
 `repos` (folders under `/workspaces`), `links` and `presets`. Files that cannot be read are skipped
 and listed under `errors`.
 
@@ -428,14 +428,14 @@ is rewritten in the format below, the body is not touched). A `launch` in anothe
 stays in the file as a hand-written suggestion; until a file is migrated its `sessions` and
 `task_sessions` do nothing.
 
-The page can also change units: reorder (projects among projects, ongoing units among ongoing units; by dragging or Move up/down in the ⋯ menu), rename, merge, park, unpark, delete and create
+The page can also change units: reorder (projects among projects, ongoing units among ongoing units; by dragging or Move up/down in the ⋯ menu), rename, merge, park, unpark, archive, unarchive, delete and create
 a unit, mark it ongoing, add, remove and rename links, add, tick, edit and reorder tasks, move a
 session to a unit and link a session to a task (`POST /units/order`, `/units/rename`, `/units/merge`,
-`/units/park`, `/units/unpark`, `/units/delete`, `/units/new`, `/units/ongoing`, `/units/links/*`,
+`/units/park`, `/units/unpark`, `/units/archive`, `/units/unarchive`, `/units/delete`, `/units/new`, `/units/ongoing`, `/units/links/*`,
 `/units/tasks/*`, `/sessions/move`, `/sessions/task`; each answers `{ok, state}` or `{ok: false,
 reason}`). Only the frontmatter is rewritten, in PyYAML's style (same key order, comments in it
 are dropped); the body is only touched to add, tick, edit or reorder task lines, and by an approved page edit (see below). Moving a session,
-linking it to a task, starting and resuming change the unit state, not the file. An auto group becomes a unit file only when you give it content or a status (rename, link, park, ongoing, merge into it, preset, a rank above a unit; name it first to give it tasks), not when a session starts in it or moves to it; a session can move to an auto group of its own repo, and to one of another repo only after the group is named. A unit with running sessions cannot be deleted: end them or move them first (merging moves them). New units come from `unit_template=<file>` in the config (default `templates/unit.md`
+linking it to a task, starting and resuming change the unit state, not the file. An auto group becomes a unit file only when you give it content or a status (rename, link, park, ongoing, merge into it, preset, a rank above a unit; name it first to give it tasks), not when a session starts in it or moves to it; a session can move to an auto group of its own repo, and to one of another repo only after the group is named. A unit with running sessions cannot be deleted or archived: end them or move them first (merging moves them; it archives the merged unit). `/units/unarchive` makes an archived unit active again at the bottom of the ranking. New units come from `unit_template=<file>` in the config (default `templates/unit.md`
 two folders above the units folder, else a built-in body). The routes answer 404 without a folder.
 
 **A unit's context.** A context unit is one piece of work as you group it, and its page is the
@@ -454,7 +454,7 @@ so don't repeat it on the page.
   to a task document (`[doc](<slug>/<name>.md)`) are plain text now: the link is part of the task's
   text, and the cockpit no longer creates or reads those documents (`doc_template` is gone from the
   config).
-- **A closed unit** (`status: closed`) is not handed to a session: its page is a source now.
+- **An archived unit** (`status: archived`: done, kept as a reference) is not handed to a session: its page is a source now. It is not on the board; `POST /units/archive` and `/units/unarchive` (below) switch it.
 - **The page changes only with the owner's approval.** A session proposes a change; you approve
   the wording in the session; then the session applies it with `POST /session/page/edit` (below).
 
@@ -515,8 +515,8 @@ is its length); `links` is the unit's `links` (`[]` when none); `task` is the op
 was started for (`{text, owner, waiting, due}`) or null. A session the feed does not list yet (it
 asks at its very start) gets the unit and task of the one page start for the repo of `cwd`, else
 the unit that claims that repo. A session in no unit, or in a repo several units claim, gets `unit:
-null` and a `note` that says so; so does a session of a closed unit (`the context unit <name> is
-closed`). With `&format=text` the answer is Markdown for Claude's context: the unit's name, the
+null` and a `note` that says so; so does a session of an archived unit (`the context unit <name> is
+archived`). With `&format=text` the answer is Markdown for Claude's context: the unit's name, the
 task, the page as it is, then the links as a list; empty when `unit` is null.
 
 `POST /session/page/edit {id, edits: [{old, new}]}` (same rules) applies a page change the owner
@@ -526,7 +526,7 @@ frontmatter. Each `old` must occur exactly once in the body as it is at that edi
 nothing written, when an edit's `old` is missing or occurs more than once (the reason names the
 edit's number), when `old` equals `new`, when `old` or `new` is over 16 KB or the result over
 256 KB, when a text has a control character other than tab and newline, when an edit's text holds a
-task line (`- [ ]`, `- [x]`: tasks are changed with `/session/tasks`), or when the unit is closed.
+task line (`- [ ]`, `- [x]`: tasks are changed with `/session/tasks`), or when the unit is archived.
 It answers `{ok: true, page, bytes}` with the new body, or `{ok: false, reason}`. The frontmatter
 and the rest of the file stay byte for byte as they were.
 

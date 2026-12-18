@@ -85,7 +85,7 @@ func (c *opCtx) liveCount(key string) int {
 // Routes are the write routes Apply handles, with their body limit in bytes.
 var Routes = map[string]int64{
 	"/units/order": 4 << 10, "/units/rename": 4 << 10, "/units/merge": 4 << 10, "/units/park": 4 << 10,
-	"/units/unpark": 4 << 10, "/units/delete": 4 << 10, "/units/new": 4 << 10, "/units/ongoing": 4 << 10,
+	"/units/unpark": 4 << 10, "/units/archive": 4 << 10, "/units/unarchive": 4 << 10, "/units/delete": 4 << 10, "/units/new": 4 << 10, "/units/ongoing": 4 << 10,
 	"/units/links/add": 4 << 10, "/units/links/remove": 4 << 10, "/units/links/rename": 4 << 10,
 	"/units/tasks/add": 4 << 10, "/units/tasks/done": 4 << 10, "/units/tasks/reopen": 4 << 10,
 	"/units/tasks/update": 64 << 10, "/units/tasks/order": 128 << 10,
@@ -94,7 +94,7 @@ var Routes = map[string]int64{
 
 var ops = map[string]op{
 	"/units/order": opOrder, "/units/rename": opRename, "/units/merge": opMerge, "/units/park": opPark,
-	"/units/unpark": opUnpark, "/units/delete": opDelete, "/units/new": opNew, "/units/ongoing": opOngoing,
+	"/units/unpark": opUnpark, "/units/archive": opArchive, "/units/unarchive": opUnarchive, "/units/delete": opDelete, "/units/new": opNew, "/units/ongoing": opOngoing,
 	"/units/links/add": opLinkAdd, "/units/links/remove": opLinkRemove, "/units/links/rename": opLinkRename,
 	"/units/tasks/add": opTaskAdd, "/units/tasks/done": opTaskDone, "/units/tasks/update": opTaskUpdate,
 	"/units/tasks/reopen": opTaskReopen,
@@ -412,7 +412,7 @@ func opMerge(e *Edit, c *opCtx, body map[string]any) error {
 			movedRepos = append(movedRepos, l.Items...)
 		}
 		e.listed(src, "repos").Items = []any{}
-		e.meta(src).Set("status", "closed")
+		e.meta(src).Set("status", "archived")
 		if from := e.state.Units[src]; from != nil {
 			to := e.state.entry(into)
 			for _, id := range from.Sessions {
@@ -489,6 +489,39 @@ func opUnpark(e *Edit, c *opCtx, body map[string]any) error {
 	d, ok := e.docs[key]
 	if !ok || d.Status != "parked" {
 		return reject("unknown parked unit")
+	}
+	meta := e.meta(key)
+	meta.Set("status", "active")
+	meta.Set("priority", Int(strconv.Itoa(e.nextPriority()))) // bottom
+	return nil
+}
+
+// opArchive sets a unit to archived: done work whose page stays as a source. Not for a
+// unit with running sessions (they would lose their context) nor an automatic group.
+func opArchive(e *Edit, c *opCtx, body map[string]any) error {
+	key, _ := body["key"].(string)
+	d, ok := e.docs[key]
+	switch {
+	case ok && d.Status == "archived":
+		return reject("this context unit is already archived")
+	case !ok && c.shown[key] != nil && c.shown[key].Auto:
+		return reject("give the group a name first: only a context unit with a file can be archived")
+	case !ok:
+		return reject("unknown unit")
+	}
+	if c.liveCount(key) > 0 {
+		return reject("this context unit has running sessions: end them or move them to another unit first")
+	}
+	e.meta(key).Set("status", "archived")
+	return nil
+}
+
+// opUnarchive makes an archived unit active again, at the bottom of the ranking.
+func opUnarchive(e *Edit, c *opCtx, body map[string]any) error {
+	key, _ := body["key"].(string)
+	d, ok := e.docs[key]
+	if !ok || d.Status != "archived" {
+		return reject("unknown archived unit")
 	}
 	meta := e.meta(key)
 	meta.Set("status", "active")

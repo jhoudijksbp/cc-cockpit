@@ -66,7 +66,7 @@ func TestPageEditRefusals(t *testing.T) {
 		{"task line in old", edits("- [ ] one\n", ""), "tasks are changed with /session/tasks"},
 		{"cut through a task", edits("one\n- [x] done", "one"), "tasks are changed with /session/tasks"},
 		{"part of a task line", edits("] one", "] two"), "tasks are changed with /session/tasks"},
-		{"frontmatter", edits("status: active", "status: closed"), "not in the page"},
+		{"frontmatter", edits("status: active", "status: archived"), "not in the page"},
 	} {
 		got := f.refused("/session/page/edit", c.body)
 		if !strings.Contains(got, c.want) {
@@ -132,12 +132,12 @@ func TestPageEditWhoMay(t *testing.T) {
 	eq(t, "unchanged", f.text("web-shop"), pageUnit)
 }
 
-func TestPageEditRefusesAClosedUnit(t *testing.T) {
+func TestPageEditRefusesAnArchivedUnit(t *testing.T) {
 	f := newFx(t)
-	// A closed unit that still has a session pinned is a group; its page is no longer the session's.
-	f.put("web-shop", "status", "closed", "repos", []string{"a"}, "sessions", []string{"s1"})
+	// An archived unit that still has a session pinned is a group; its page is no longer the session's.
+	f.put("web-shop", "status", "archived", "repos", []string{"a"}, "sessions", []string{"s1"})
 	before := f.text("web-shop")
-	if got := f.refused("/session/page/edit", edits("Old note.", "x")); !strings.Contains(got, "is closed") {
+	if got := f.refused("/session/page/edit", edits("Old note.", "x")); !strings.Contains(got, "is archived") {
 		t.Errorf("%q", got)
 	}
 	eq(t, "unchanged", f.text("web-shop"), before)

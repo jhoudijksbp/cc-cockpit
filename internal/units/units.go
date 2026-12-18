@@ -36,7 +36,7 @@ type Unit struct {
 	Kind     string
 	Parents  []string
 	Priority int
-	Status   string // active | parked | closed
+	Status   string // active | parked | archived
 	Ongoing  bool
 	Repos    []string
 	// Sessions are the IDs pinned to the unit, from the unit state.
@@ -171,7 +171,9 @@ func build(slug string, m map[string]any, body string) (Unit, error) {
 	if p, ok := m["priority"].(int); ok {
 		u.Priority = p
 	}
-	if s, _ := m["status"].(string); s == "active" || s == "parked" || s == "closed" {
+	if s, _ := m["status"].(string); s == "closed" { // the old name of archived
+		u.Status = "archived"
+	} else if s == "active" || s == "parked" || s == "archived" {
 		u.Status = s
 	}
 	u.Ongoing, _ = m["ongoing"].(bool)
