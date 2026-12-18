@@ -288,7 +288,7 @@ func runWeb(args []string) error {
 	histFile := fs.String("history", "", "file of ended sessions, for Resume (default: history in the config file)")
 	unitStateFile := fs.String("unit-state", "", "file of the sessions, task links and launch of the units (default: unit_state in the config file, else unit-state.json in the state folder)")
 	syncCmd := fs.String("sync-command", "", "shell command behind Sync now (default: sync_command in the config file)")
-	template := fs.String("unit-template", "", "template for a new unit file (default: unit_template in the config file)")
+	template := fs.String("unit-template", "", "template for a new unit file (default: unit_template in the config file, else a built-in body)")
 	_ = fs.Parse(args)
 	if err := web.ValidateListen(*listen); err != nil {
 		return err
@@ -342,7 +342,7 @@ func runWeb(args []string) error {
 	if *syncCmd != "" {
 		sync = *syncCmd
 	}
-	unitTemplate := config.UnitTemplate(units)
+	unitTemplate := config.UnitTemplate()
 	if *template != "" {
 		unitTemplate = tilde(*template)
 	}

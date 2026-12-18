@@ -5,8 +5,9 @@ import (
 	"strings"
 )
 
-// fmComment heads the frontmatter the helper writes.
-const fmComment = "# Written by the cockpit helper; edit the body below, not this block.\n"
+// fmComment heads the frontmatter the cockpit writes. It is a YAML comment, so
+// files with the old comment ("...the cockpit helper; ..."), or with none, read the same.
+const fmComment = "# Written by cockpit web; edit the body below, not this block.\n"
 
 // frontRe is the helper's FM_RE: "---\n", the frontmatter up to the first
 // "\n---", an optional newline, the body.

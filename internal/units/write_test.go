@@ -14,7 +14,7 @@ import (
 	"cc-cockpit/internal/session"
 )
 
-const tplText = "---\nname:\nkind: customer\n---\n\n# {{ name }}\n\n## Open tasks\n\n- [ ] \n\n## References\n"
+const tplText = "---\nname:\nkind: customer   # customer | task\ntags: [context-unit]\npriority: 99\n---\n\n# {{ name }}\n\n## Open tasks\n\n- [ ] \n\n## References\n"
 
 // fx is a units folder with a store and three live sessions: s1 in repo a,
 // s2 and s3 (waiting) in repo b.
@@ -278,7 +278,7 @@ func TestOrderMakesAutoGroupsAboveAUnitFilesAndCreatesDir(t *testing.T) {
 	if !strings.Contains(body, "# b\n") || strings.Contains(body, "{{") || strings.Contains(body, "- [ ]") {
 		t.Fatalf("template not filled or empty task kept: %q", body)
 	}
-	if !strings.HasPrefix(body, "---\n"+fmComment+"name: b\nkind: task\nparents: []\npriority: 1\nstatus: active\nrepos: [b]\ntags: [context-unit]\n---\n") {
+	if !strings.HasPrefix(body, "---\n"+fmComment+"name: b\nparents: []\npriority: 1\nstatus: active\nrepos: [b]\nkind: customer\ntags: [context-unit]\n---\n") {
 		t.Fatalf("frontmatter: %q", body)
 	}
 }
@@ -508,7 +508,7 @@ func TestMoveToNewUnitGoesToBottom(t *testing.T) {
 	f := newFx(t)
 	f.put("x", "name", "X", "priority", 4, "repos", []string{"a"})
 	f.ok("/sessions/move", m("id", "s2", "toNew", "Side project"))
-	want := "---\n" + fmComment + "name: Side project\nkind: task\nparents: []\npriority: 5\nstatus: active\nrepos: []\ntags: [context-unit]\n---\n"
+	want := "---\n" + fmComment + "name: Side project\nparents: []\npriority: 5\nstatus: active\nrepos: []\nkind: customer\ntags: [context-unit]\n---\n"
 	if !strings.HasPrefix(f.text("side-project"), want) {
 		t.Fatalf("new unit: %q", f.text("side-project"))
 	}
@@ -726,7 +726,7 @@ func TestNewUnitCreatedAtBottomAndShownWhileEmpty(t *testing.T) {
 	f.put("x", "name", "X", "priority", 3, "repos", []string{"a"})
 	f.ok("/units/new", m("name", "  Presales ACME "))
 	eq(t, "files", f.files(), []string{"presales-acme.md", "x.md"})
-	want := "---\n" + fmComment + "name: Presales ACME\nkind: task\nparents: []\npriority: 4\nstatus: active\nrepos: []\ntags: [context-unit]\n---\n\n# Presales ACME\n"
+	want := "---\n" + fmComment + "name: Presales ACME\nparents: []\npriority: 4\nstatus: active\nrepos: []\nkind: customer\ntags: [context-unit]\n---\n\n# Presales ACME\n"
 	if !strings.HasPrefix(f.text("presales-acme"), want) {
 		t.Fatalf("new unit: %q", f.text("presales-acme"))
 	}
@@ -834,7 +834,7 @@ func TestStoredTemporarySessionIDsAreCleanedOnTheNextWrite(t *testing.T) {
 	}
 }
 
-func TestWrittenFrontmatterStartsWithTheHelperCommentAndHandWrittenGetsIt(t *testing.T) {
+func TestWrittenFrontmatterStartsWithTheCockpitCommentAndHandWrittenGetsIt(t *testing.T) {
 	f := newFx(t)
 	f.raw("x", "---\nname: X   # shown\nkind: task\npriority: 5\nstatus: active\nrepos: [a]\ntags:\n  - context-unit\n---\nbody\n")
 	f.ok("/units/order", m("order", list("x")))
@@ -1637,4 +1637,84 @@ func TestUnarchiveRejections(t *testing.T) {
 		}
 	}
 	eq(t, "parked", f.val("p", "status"), "parked")
+}
+
+func (f *fx) newWithTemplate(tpl string) string {
+	f.t.Helper()
+	p := filepath.Join(f.root, "other.md")
+	if err := os.WriteFile(p, []byte(tpl), 0o644); err != nil {
+		f.t.Fatal(err)
+	}
+	f.store.Template = p
+	f.ok("/units/new", m("name", "Fresh"))
+	return f.text("fresh")
+}
+
+func TestNewUnitTakesKindTagsAndExtraKeysFromTheTemplate(t *testing.T) {
+	f := newFx(t)
+	got := f.newWithTemplate("---\nname: ignored\nkind: task   # customer | task\ntags: [context-unit, x]\nowner: me\nsummary: 'a: b'\n---\n\n# {{ name }}\n")
+	want := "---\n" + fmComment + "name: Fresh\nparents: []\npriority: 1\nstatus: active\nrepos: []\nkind: task\ntags: [context-unit, x]\nowner: me\nsummary: 'a: b'\n---\n\n# Fresh\n"
+	if got != want {
+		t.Fatalf("got %q\nwant %q", got, want)
+	}
+}
+
+func TestNewUnitIgnoresOwnedKeysOfTheTemplate(t *testing.T) {
+	f := newFx(t)
+	f.put("x", "name", "X", "priority", 4, "repos", []string{"a"})
+	got := f.newWithTemplate("---\nname: T\nparents: [x]\npriority: 1\nstatus: parked\nrepos: [a]\nongoing: true\nlinks: [{url: u}]\nkind: k\n---\nbody\n")
+	want := "---\n" + fmComment + "name: Fresh\nparents: []\npriority: 5\nstatus: active\nrepos: []\nkind: k\n---\nbody\n"
+	if got != want {
+		t.Fatalf("got %q\nwant %q", got, want)
+	}
+}
+
+func TestNewUnitWithoutTemplateOrTemplateFrontmatterHasNoKindOrTags(t *testing.T) {
+	for name, tpl := range map[string]string{"none": "", "no frontmatter": "# {{ name }}\n", "broken": "---\nkind: [\n---\nbody\n"} {
+		f := newFx(t)
+		var got string
+		if name == "none" {
+			f.store.Template = ""
+			f.ok("/units/new", m("name", "Fresh"))
+			got = f.text("fresh")
+		} else {
+			got = f.newWithTemplate(tpl)
+		}
+		if strings.Contains(got, "kind") || strings.Contains(got, "tags") {
+			t.Errorf("%s: %q", name, got)
+		}
+		if !strings.HasPrefix(got, "---\n"+fmComment+"name: Fresh\nparents: []\npriority: 1\nstatus: active\nrepos: []\n---\n") {
+			t.Errorf("%s: %q", name, got)
+		}
+	}
+}
+
+func TestUnitFilesWithTheOldCommentOrNoneAreRead(t *testing.T) {
+	f := newFx(t)
+	f.raw("old", "---\n# Written by the cockpit helper; edit the body below, not this block.\nname: Old\nkind: task\nrepos: [a]\n---\nbody\n")
+	f.raw("none", "---\nname: None\nrepos: [b]\n---\nbody\n")
+	f.raw("new", "---\n"+fmComment+"name: New\n---\nbody\n")
+	for slug, name := range map[string]string{"old": "Old", "none": "None", "new": "New"} {
+		eq(t, slug, f.val(slug, "name"), name)
+	}
+	f.ok("/units/rename", m("key", "old", "name", "Old2"))
+	if !strings.HasPrefix(f.text("old"), "---\n"+fmComment+"name: Old2\n") || strings.Contains(f.text("old"), "helper") {
+		t.Fatalf("rewritten: %q", f.text("old"))
+	}
+}
+
+func TestExampleTemplateMakesAUnit(t *testing.T) {
+	b, err := os.ReadFile("../../examples/unit.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := newFx(t).newWithTemplate(string(b))
+	for _, w := range []string{"kind: task\ntags: [context-unit]\n---\n", "# Fresh\n", "Team place:", "## Open tasks\n", "## References\n"} {
+		if !strings.Contains(got, w) {
+			t.Errorf("missing %q in %q", w, got)
+		}
+	}
+	if strings.Contains(got, "- [ ]") || strings.Contains(got, "{{") {
+		t.Errorf("not filled: %q", got)
+	}
 }
