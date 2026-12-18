@@ -861,6 +861,12 @@ func (s *Server) unitOf(key string) *units.Unit {
 func (s *Server) unitPresets(key string, all []presets.Preset) *UnitPresets {
 	up := &UnitPresets{Key: key, Presets: []PresetView{}, Other: []PresetView{}, Repos: []string{}}
 	u := s.unitOf(key)
+	var launch *units.Launch // the last launch: of the unit, or of an auto group (in the state)
+	if u != nil {
+		launch = u.Launch
+	} else if strings.HasPrefix(key, units.AutoPrefix) && s.cfg.UnitsDir != "" {
+		launch = s.unitStore().LaunchOf(key)
+	}
 	used := map[int]bool{}
 	var mine []int
 	if u != nil {
@@ -876,8 +882,8 @@ func (s *Server) unitPresets(key string, all []presets.Preset) *UnitPresets {
 	} else if strings.HasPrefix(key, units.AutoPrefix) {
 		up.Repos = append(up.Repos, strings.TrimPrefix(key, units.AutoPrefix))
 	}
-	if u != nil && u.Launch != nil {
-		folder, options := splitLaunch(u.Launch)
+	if launch != nil {
+		folder, options := splitLaunch(launch)
 		covering := -1
 		for i, p := range all {
 			if covering < 0 && s.sameLaunch(p.Folder, p.Options, folder, options) {
@@ -934,13 +940,19 @@ func (s *Server) sameLaunch(folderA string, optsA []string, folderB string, opts
 	return filepath.Clean(s.expand(folderA)) == filepath.Clean(s.expand(folderB)) && sameWords(fa, fb) && sameWords(da, db)
 }
 
-// unitLaunchIs says whether folder and options are the `launch` of the unit.
+// unitLaunchIs says whether folder and options are the `launch` of the unit
+// (or of the auto group, from the state).
 func (s *Server) unitLaunchIs(key, folder string, options []string) bool {
-	u := s.unitOf(key)
-	if u == nil || u.Launch == nil {
+	var launch *units.Launch
+	if u := s.unitOf(key); u != nil {
+		launch = u.Launch
+	} else if strings.HasPrefix(key, units.AutoPrefix) && s.cfg.UnitsDir != "" {
+		launch = s.unitStore().LaunchOf(key)
+	}
+	if launch == nil {
 		return false
 	}
-	f, o := splitLaunch(u.Launch)
+	f, o := splitLaunch(launch)
 	return s.sameLaunch(f, o, folder, options)
 }
 

@@ -68,7 +68,21 @@ type opCtx struct {
 	keys   []string
 	feed   map[string]bool // IDs in the feed
 	feedOK bool
-	res    Result // the grouping this write started from
+	repos  map[string]string // session ID -> its repo, "" when none
+	res    Result            // the grouping this write started from
+}
+
+// liveCount is the number of live sessions shown in the unit (a parked unit too).
+func (c *opCtx) liveCount(key string) int {
+	n := 0
+	for _, gs := range [][]Group{c.res.Groups, c.res.Parked} {
+		for _, g := range gs {
+			if g.Key == key {
+				n += len(g.Sessions)
+			}
+		}
+	}
+	return n
 }
 
 // Routes are the write routes Apply handles, with their body limit in bytes.
@@ -223,9 +237,10 @@ func (s *Store) Apply(route string, body map[string]any, in Input) (WriteResult,
 		}
 	}
 	res := Compute(us, in.Live)
-	c := &opCtx{shown: map[string]*shown{}, feed: map[string]bool{}, feedOK: in.FeedOK, res: res}
+	c := &opCtx{shown: map[string]*shown{}, feed: map[string]bool{}, feedOK: in.FeedOK, res: res, repos: map[string]string{}}
 	for _, l := range in.Live {
 		c.feed[l.ID] = true
+		c.repos[l.ID] = l.Repo
 	}
 	byslug := map[string]*Unit{}
 	for i := range us {
@@ -350,7 +365,18 @@ func opOrder(e *Edit, c *opCtx, body map[string]any) error {
 			final = append(final, k)
 		}
 	}
+	// An auto group is listed after all units anyway: it only gets a file (and
+	// a rank) when the owner put it above a unit.
+	lastUnit := -1
 	for i, key := range final {
+		if _, ok := e.docs[key]; ok {
+			lastUnit = i
+		}
+	}
+	for i, key := range final {
+		if _, ok := e.docs[key]; !ok && i > lastUnit {
+			continue
+		}
 		slug := e.materialise(key, nil)
 		rank := Int(strconv.Itoa(i + 1))
 		if e.docs[slug].Meta.Val("priority") != any(rank) {
@@ -399,6 +425,7 @@ func opMerge(e *Edit, c *opCtx, body map[string]any) error {
 	var movedRepos []any
 	if c.shown[src].Auto {
 		movedRepos = []any{c.shown[src].Repo}
+		delete(e.state.Units, src) // the repo is the unit's now; the group's launch is not
 	} else {
 		d := e.docs[src]
 		if l, ok := d.Meta.Val("repos").(*List); ok {
@@ -444,6 +471,9 @@ func opDelete(e *Edit, c *opCtx, body map[string]any) error {
 	}
 	if _, ok := e.docs[key]; c.shown[key].Auto || !ok {
 		return reject("only a context unit with a file can be deleted")
+	}
+	if c.liveCount(key) > 0 {
+		return reject("this context unit has running sessions: end them or move them to another unit first")
 	}
 	e.remove(key)
 	return nil
@@ -949,10 +979,18 @@ func opMove(e *Edit, c *opCtx, body map[string]any) error {
 			return err
 		}
 	}
-	if hasNew {
+	switch _, isUnit := e.docs[target]; {
+	case hasNew:
 		target = e.create(newName, nil)
-	} else {
-		target = e.materialise(target, nil)
+	case !isUnit:
+		// An auto group: no file, no pin. The session's repo puts it in the
+		// group, which only works when that is the group's repo.
+		if c.repos[sid] != c.shown[target].Repo {
+			return reject("this session is in another repo, so it cannot be moved to this group: give the group a name first to make it a context unit")
+		}
+		e.unassignSession(sid)
+		return nil
+	default:
 		if v, _ := e.docs[target].Meta.Val("status").(string); v == "parked" { // moving into a parked unit unparks it
 			e.meta(target).Set("status", "active")
 			e.meta(target).Set("priority", Int(strconv.Itoa(e.nextPriority())))

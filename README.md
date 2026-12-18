@@ -398,7 +398,7 @@ session to a unit and link a session to a task (`POST /units/order`, `/units/ren
 `/units/tasks/*`, `/sessions/move`, `/sessions/task`; each answers `{ok, state}` or `{ok: false,
 reason}`). Only the frontmatter is rewritten, in PyYAML's style (same key order, comments in it
 are dropped); the body is only touched to add, tick, edit or reorder task lines. Moving a session,
-linking it to a task, starting and resuming change the unit state, not the file. New units come from `unit_template=<file>` in the config (default `templates/unit.md`
+linking it to a task, starting and resuming change the unit state, not the file. An auto group becomes a unit file only when you give it content or a status (rename, link, park, ongoing, merge into it, preset, a rank above a unit; name it first to give it tasks), not when a session starts in it or moves to it; a session can move to an auto group of its own repo, and to one of another repo only after the group is named. A unit with running sessions cannot be deleted: end them or move them first (merging moves them). New units come from `unit_template=<file>` in the config (default `templates/unit.md`
 two folders above the units folder, else a built-in body). The routes answer 404 without a folder.
 
 **A unit's context.** A context unit is the right context for AI on one piece of work. Besides its
@@ -432,7 +432,7 @@ folders (absolute) and flags to the unit's launch in the unit state, so the next
 session's launch, once started in a unit, stays startable there after that session ended. A launch
 with an option that is neither a flag nor an absolute folder (`--model opus`; write `--model=opus`)
 is not written.
-`POST /sessions/new` takes `unit` (a group key; an auto group becomes a unit file), `task` (`{line, raw}`
+`POST /sessions/new` takes `unit` (a group key; an auto group stays without a file: only its last launch is kept in the unit state), `task` (`{line, raw}`
 of one of its open tasks) and `prompt` (the first message, at most 4000 characters). The unit and the
 task are checked before anything opens; the session that shows up in the new pane or tab goes to the
 unit (in the unit state) and is linked to the task. The prompt does not go into the typed

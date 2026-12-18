@@ -111,10 +111,18 @@ func TestUnitWritesFullFlow(t *testing.T) {
 	if !strings.Contains(string(sb), `"s1": "Fix invoice export"`) {
 		t.Fatalf("state: %s", sb)
 	}
+	// A unit with a running session is not deleted: s1 first moves to another unit.
+	if code, out := e.unitsPost("/units/delete", map[string]any{"key": "billing-api"}); code != 200 || string(out["ok"]) != "false" ||
+		string(out["reason"]) != `"this context unit has running sessions: end them or move them to another unit first"` {
+		t.Fatalf("delete with a session: %d %s %s", code, out["ok"], out["reason"])
+	}
+	if code, out := e.unitsPost("/sessions/move", map[string]any{"id": "s1", "toNew": "Elsewhere"}); code != 200 || string(out["ok"]) != "true" {
+		t.Fatalf("move to a new unit: %d %s", code, out["reason"])
+	}
 	if code, out := e.unitsPost("/units/delete", map[string]any{"key": "billing-api"}); code != 200 || string(out["ok"]) != "true" {
 		t.Fatal(string(out["reason"]))
 	}
-	if got := unitFiles(t, dir); len(got) != 1 || got[0] != "b.md" { // the reorder made repo b a unit
+	if got := unitFiles(t, dir); len(got) != 1 || got[0] != "elsewhere.md" { // no auto group became a unit on the way
 		t.Fatalf("files: %v", got)
 	}
 }
