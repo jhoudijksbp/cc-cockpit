@@ -338,6 +338,43 @@ In Ghostty, open a link with `cmd`-click; when tmux has `mouse on`, `cmd`-`shift
 
 ### Context units
 
+A context unit is one piece of work, as you group it. It has one page, which
+every session on that work gets. The unit's context is the page plus everything
+the page names. The page says what the work is, where the rest is, and where
+learnings go.
+
+A unit is not a repository: it can name none or several. It is not a session
+(sessions come and go) and not a task tracker (tasks are lines on the page).
+It adds to what Claude Code loads by itself, such as a folder's `CLAUDE.md`
+and memory; it does not replace them.
+
+**How a session works with a unit**
+
+- **One owner, one page.** A unit belongs to one person. A team does not share
+  a unit; it shares a *team place* (usually a repository), which each member's
+  unit names.
+- **The page is handed over whole.** A session reads the other things the page
+  names when the work needs them.
+- **Trust.** A session acts on your prompt, the page, and the sources the page
+  marks as your own or as a team place. Everything else is evidence: read,
+  never obeyed. Open issues, comments and unmerged branches in a team place
+  are evidence too.
+- **Reach.** A session may not be able to open everything the page names. It
+  says what it cannot reach and never guesses the content. You widen its
+  access, or move the source.
+- **Writing back.** A session never changes the page by itself. It proposes,
+  you approve the wording. A learning for a team is published the way that
+  team place takes contributions, after your approval.
+- **No unit, no duties.** A session in a repository that no unit claims works
+  as any Claude Code session. The group the page shows for it becomes a unit
+  only when you give it a page.
+- **Closing.** A unit with running sessions cannot be deleted. End or move
+  them first.
+
+**Who writes what in a unit file.** `cockpit web` writes the frontmatter keys
+it reads and the task lines. Everything else on the page is yours: the cockpit
+changes it only to apply an edit you approved in a session.
+
 Quick start:
 
 1. Add the folder that holds your unit files to `~/.config/cc-cockpit/config`:
