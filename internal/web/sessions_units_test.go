@@ -72,7 +72,10 @@ func unitEnv(t *testing.T, ss ...session.Session) *unitEnvT {
 
 func (u *unitEnvT) unitFile(t *testing.T, slug string) string {
 	t.Helper()
-	b, err := os.ReadFile(filepath.Join(u.dir, slug+".md"))
+	b, err := os.ReadFile(filepath.Join(u.dir, slug, "index.md"))
+	if err != nil {
+		b, err = os.ReadFile(filepath.Join(u.dir, slug+".md")) // not migrated
+	}
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -714,8 +717,10 @@ func TestNewSessionForAnAutoGroupMakesNoUnit(t *testing.T) {
 	if m := u.body(t, u.post("/sessions/new", newBody(`,"unit":"repo:tools"`))); m["ok"] != true {
 		t.Fatalf("%v", m)
 	}
-	if _, err := os.Stat(filepath.Join(u.dir, "tools.md")); err == nil {
-		t.Error("a start made a unit file")
+	for _, p := range []string{"tools.md", "tools"} {
+		if _, err := os.Stat(filepath.Join(u.dir, p)); err == nil {
+			t.Error("a start made a unit file", p)
+		}
 	}
 	for _, g := range u.unitsState(t).Groups {
 		if g.Key == "tools" {
@@ -1457,7 +1462,7 @@ func TestSyncMigratesUnitFilesThatItBrought(t *testing.T) {
 	// A failed sync migrates nothing.
 	text := strings.Replace(shopUnit, "---\n## Open", "sessions: [other]\n---\n## Open", 1)
 	u.srv.cfg.SyncRun = func(context.Context, string) (string, error) {
-		_ = os.WriteFile(filepath.Join(u.dir, "shop.md"), []byte(text), 0o644)
+		_ = os.WriteFile(filepath.Join(u.dir, "shop", "index.md"), []byte(text), 0o644) // the first sync moved it into its folder
 		return "", errors.New("boom")
 	}
 	u.post("/sync/now", `{}`)

@@ -66,7 +66,8 @@ func (s *Server) unitStore() *units.Store {
 }
 
 // MigrateUnits moves the runtime keys of the unit files into the unit state
-// (see units.Store.Migrate) and logs what it did. It runs at start and after
+// (see units.Store.Migrate), then each legacy <slug>.md into <slug>/index.md
+// (units.Store.MigrateFolders), and logs what it did. It runs at start and after
 // a sync, which may have brought unit files from elsewhere.
 func (s *Server) MigrateUnits() {
 	if s.cfg.UnitsDir == "" {
@@ -78,6 +79,13 @@ func (s *Server) MigrateUnits() {
 	}
 	if n > 0 {
 		fmt.Fprintf(os.Stderr, "cockpit: moved the session state of %d unit files to %s\n", n, s.cfg.UnitState)
+	}
+	n, err = s.unitStore().MigrateFolders()
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "cockpit: could not move unit files into folders:", err)
+	}
+	if n > 0 {
+		fmt.Fprintf(os.Stderr, "cockpit: moved %d unit files into folders (<slug>/index.md)\n", n)
 	}
 }
 

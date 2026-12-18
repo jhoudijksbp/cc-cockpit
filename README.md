@@ -384,7 +384,7 @@ Quick start:
    units=~/notes/units
    ```
 
-2. Put a unit in it, for example `~/notes/units/webshop.md`:
+2. Put a unit in it as a folder with its page: `~/notes/units/webshop/index.md`:
 
    ```markdown
    ---
@@ -399,6 +399,16 @@ Quick start:
    `repos` decides which sessions land in the unit: a session's repo is its folder under
    `/workspaces`, or the last folder of its working directory outside a container (`~/git/webshop`
    is `webshop`). A unit without `repos` only gets the sessions you start from it or move to it on the page.
+
+   A unit is a folder: `<units>/<slug>/index.md` is its page, and the other files in the folder
+   (`webshop/decisions.md`, images) are the unit's own pages, never read as units. A folder without
+   `index.md` is not a unit. Older layouts with `<units>/<slug>.md` are still read; `cockpit web`
+   moves each to `<slug>/index.md` at start and after "Sync now" (relative links in the body get a
+   `../`; nothing else changes; a file it cannot move stays and is reported). If both
+   `<slug>.md` and `<slug>/index.md` exist, the folder wins and the file is listed under `errors`.
+   Deleting a unit on the page removes its whole folder, other pages included (git keeps the
+   history). The page's rename changes the unit's name, not its folder; the slug, and with it the
+   unit state, stays.
 
 3. Run `cockpit web` (or restart it). The units show on the web page; the TUI does not show them.
 
@@ -419,7 +429,7 @@ What the server keeps per unit while it runs is not in the unit file (a file you
 sessions in the unit, the task each session was started for and the launch of the last start are in
 `unit-state.json` in the state folder (`~/.local/state/cc-cockpit/`), by default. Choose another file with
 `unit_state=<file>` in the config or `cockpit web --unit-state <file>` (the flag wins; `~` is
-expanded). The state is keyed by the unit's file name: rename a file by hand and its sessions and task
+expanded). The state is keyed by the unit's slug (its folder name, or the file name of a legacy file): rename a folder by hand and its sessions and task
 links stay with the old name. A missing file is an empty state; a file that is not valid JSON is set aside as
 `unit-state.json.damaged-<time>` before the next write, and a file of another version is left alone and
 makes changes that need the state fail. Unit files from before (with `sessions`, `task_sessions` or a
@@ -526,7 +536,7 @@ task, the page as it is, then the links as a list; empty when `unit` is null.
 priority (`rank` 1, 2, ..., the "P1, P2" of the page; null for ongoing and parked units), then parked
 units; archived units are left out. `kind`, `owner` and `waiting` are `""` when absent, `due` is null
 without a deadline, `tasks` are the open tasks in file order, `file` is the absolute path of the
-unit file and `summary` is the first paragraph of the page after its `# heading` (at most about 300
+unit's page file (`<slug>/index.md`, or `<slug>.md` while not migrated) and `summary` is the first paragraph of the page after its `# heading` (at most about 300
 characters; comments and "To fill in" placeholders skipped).
 
 `POST /session/assign {id, unit: <slug>}` (same rules) puts a session in a unit, with the effect of

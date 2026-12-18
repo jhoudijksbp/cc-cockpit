@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"strings"
 	"time"
 )
 
@@ -28,7 +27,7 @@ func (s *Store) Migrate() (int, error) {
 	if sf.Status == StateUnusable {
 		return 0, fmt.Errorf("the unit state %s cannot be used: %v", s.StatePath, sf.Err)
 	}
-	entries, err := os.ReadDir(s.Dir)
+	list, _, err := discover(s.Dir)
 	if err != nil {
 		if os.IsNotExist(err) {
 			return 0, nil
@@ -38,6 +37,7 @@ func (s *Store) Migrate() (int, error) {
 
 	type found struct {
 		slug string
+		path string
 		raw  []byte
 		doc  *doc
 		keys []string // the keys to remove
@@ -45,16 +45,9 @@ func (s *Store) Migrate() (int, error) {
 	var files []found
 	st := sf.State
 	orig := st.clone()
-	for _, en := range entries {
-		name := en.Name()
-		if en.IsDir() || !strings.HasSuffix(name, ".md") {
-			continue
-		}
-		slug := strings.TrimSuffix(name, ".md")
-		if !slugRe.MatchString(slug) || reservedSlug(slug) {
-			continue
-		}
-		raw, err := os.ReadFile(filepath.Join(s.Dir, name))
+	for _, de := range list {
+		slug := de.slug
+		raw, err := os.ReadFile(de.path)
 		if err != nil {
 			continue
 		}
@@ -62,7 +55,7 @@ func (s *Store) Migrate() (int, error) {
 		if err != nil {
 			continue
 		}
-		f := found{slug: slug, raw: raw, doc: d}
+		f := found{slug: slug, path: de.path, raw: raw, doc: d}
 		if l, ok := d.Meta.Val("sessions").(*List); ok {
 			f.keys = append(f.keys, "sessions")
 			for _, it := range l.Items {
@@ -129,7 +122,7 @@ func (s *Store) Migrate() (int, error) {
 	n := 0
 	var firstErr error
 	for _, f := range files {
-		cur, err := os.ReadFile(filepath.Join(s.Dir, f.slug+".md"))
+		cur, err := os.ReadFile(f.path)
 		if err != nil || !bytes.Equal(cur, f.raw) {
 			continue // edited meanwhile: the next run takes it
 		}
@@ -140,7 +133,7 @@ func (s *Store) Migrate() (int, error) {
 		e.dirty[f.slug] = true
 		if err := e.write(); err != nil {
 			if firstErr == nil {
-				firstErr = fmt.Errorf("%s.md: %w", f.slug, err)
+				firstErr = fmt.Errorf("%s: %w", filepath.Base(f.path), err)
 			}
 			continue
 		}

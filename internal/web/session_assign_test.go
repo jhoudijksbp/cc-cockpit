@@ -27,7 +27,7 @@ func TestSessionUnitsView(t *testing.T) {
 		}
 		shop := us[1].(map[string]any)
 		if shop["slug"] != "shop" || shop["rank"] != float64(1) || shop["kind"] != "customer" ||
-			shop["file"] != filepath.Join(u.dir, "shop.md") || len(shop["tasks"].([]any)) != 2 {
+			shop["file"] != filepath.Join(u.dir, "shop", "index.md") || len(shop["tasks"].([]any)) != 2 {
 			t.Fatalf("shop %v", shop)
 		}
 	}
