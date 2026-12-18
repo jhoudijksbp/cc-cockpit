@@ -494,19 +494,20 @@ It answers `{ok: true, page, bytes}` with the new body, or `{ok: false, reason}`
 and the rest of the file stay byte for byte as they were.
 
 **Commands for sessions: the `cu` plugin.** This repository is a Claude Code plugin marketplace with
-one plugin, `cu` (in `plugins/cu/`). Install it once; in claude-docker containers do it inside one
-container, the plugin settings live in the shared volume:
+two plugins, `cu` (in `plugins/cu/`) and the optional `cu-auto`. Install once; in claude-docker
+containers do it inside one container, the plugin settings live in the shared volume:
 
 ```
 /plugin install cu --marketplace jhoudijksbp/cc-cockpit
 ```
 
-- `/cu:context` asks `/session/context` and gives Claude its unit, instructions, references, and its
-  task with the document, or says in one line that the session is in no unit or the cockpit is not
-  reachable. To have it run by itself, add a line to your global `CLAUDE.md`, for example: "At the
-  start of a session, run /cu:context if the cockpit is reachable."
-- `/cu:update` proposes changes to the unit's task list (done, edit, remove, a few new tasks) from
-  what the session knows; only the items you pick are sent.
+- `/cu:context` asks `/session/context` and gives Claude its unit's page whole, with the links and
+  its task, and the rules a session works by: what it acts on and what is evidence, what it cannot
+  reach from where it runs, and that the page changes only with your approval. A session in no unit
+  gets one line and nothing else. To have it run by itself, add a line to your global `CLAUDE.md`,
+  for example: "At the start of a session, run /cu:context if the cockpit is reachable."
+- `/cu:update` proposes what to write back from the session: changes to the task list, changes to
+  the unit's page, and items for a team place. Only the items you pick are sent.
 
 Both try `$CC_COCKPIT_URL`, then port 47232 (the default), on `host.docker.internal` and then
 `127.0.0.1`.
