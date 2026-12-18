@@ -1,16 +1,21 @@
 package web
 
 import (
+	"sort"
+	"strings"
+
 	"cc-cockpit/internal/session"
 	"cc-cockpit/internal/units"
 )
 
 // UnitsView is the context units part of /state.
 type UnitsView struct {
-	Groups   []UnitGroup  `json:"groups"`
-	Parked   []ParkedUnit `json:"parked"`
-	NeedsYou []NeedsView  `json:"needsYou"`
-	Errors   []string     `json:"errors"`
+	Groups []UnitGroup  `json:"groups"`
+	Parked []ParkedUnit `json:"parked"`
+	// Archived are the archived units that are not on the board, by name.
+	Archived []ArchivedUnit `json:"archived"`
+	NeedsYou []NeedsView    `json:"needsYou"`
+	Errors   []string       `json:"errors"`
 }
 
 // UnitGroup is a context unit, the "Which unit?" group or a repo without unit.
@@ -56,6 +61,13 @@ type ParkedUnit struct {
 	Sessions []SessionView `json:"sessions"`
 }
 
+// ArchivedUnit is an archived unit: done work whose page is kept.
+type ArchivedUnit struct {
+	Key  string `json:"key"`
+	Name string `json:"name"`
+	Kind string `json:"kind"`
+}
+
 // NeedsView is a waiting or idle session with its group's key.
 type NeedsView struct {
 	SessionView
@@ -64,7 +76,7 @@ type NeedsView struct {
 
 // buildUnits reads the units folder and groups the sessions (in feed order, names applied) under it.
 func (s *Server) buildUnits(rows []session.Session, prio map[string]int) *UnitsView {
-	v := &UnitsView{Groups: []UnitGroup{}, Parked: []ParkedUnit{}, NeedsYou: []NeedsView{}, Errors: []string{}}
+	v := &UnitsView{Groups: []UnitGroup{}, Parked: []ParkedUnit{}, Archived: []ArchivedUnit{}, NeedsYou: []NeedsView{}, Errors: []string{}}
 	us, errs, err := s.unitStore().Load()
 	if err != nil {
 		v.Errors = append(v.Errors, err.Error())
@@ -121,6 +133,25 @@ func (s *Server) buildUnits(rows []session.Session, prio map[string]int) *UnitsV
 		}
 		v.Parked = append(v.Parked, pu)
 	}
+	onBoard := map[string]bool{}
+	for _, g := range res.Groups {
+		onBoard[g.Key] = true
+	}
+	for _, g := range res.Parked {
+		onBoard[g.Key] = true
+	}
+	for _, u := range us {
+		if u.Status == "archived" && !onBoard[u.Slug] {
+			v.Archived = append(v.Archived, ArchivedUnit{Key: u.Slug, Name: u.Name, Kind: u.Kind})
+		}
+	}
+	sort.SliceStable(v.Archived, func(i, j int) bool {
+		a, b := strings.ToLower(v.Archived[i].Name), strings.ToLower(v.Archived[j].Name)
+		if a != b {
+			return a < b
+		}
+		return v.Archived[i].Key < v.Archived[j].Key
+	})
 	for _, n := range res.NeedsYou {
 		v.NeedsYou = append(v.NeedsYou, NeedsView{SessionView: views[n.ID], Unit: n.Group})
 	}

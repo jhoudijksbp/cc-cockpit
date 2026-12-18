@@ -220,6 +220,7 @@
     this.doneTasks = {};                 // unit key -> tasks ticked on this page, until reload (untick reopens)
     this.openIdle = {};       // unit key -> true when a unit without sessions was opened from the "No live sessions" line
     this.parkedOpen = false;
+    this.archivedOpen = false;
     this.lock = null;         // "menu" | "input" | "drag": no re-render while set (dirty marks one held back)
     this.dirty = false;
     this.activeEl = null;     // the open menu or inline form
@@ -510,6 +511,11 @@
   P.unitGroups = function () {
     var self = this;
     return ((this.state && this.state.units && this.state.units.groups) || []).filter(function (g) { return self.shown(g); });
+  };
+
+  P.unitArchived = function () {
+    var self = this;
+    return ((this.state && this.state.units && this.state.units.archived) || []).filter(function (g) { return self.shown(g); });
   };
 
   P.unitParked = function () {
@@ -1568,6 +1574,7 @@
     var ids = [];
     var groups = this.unitGroups();
     var parked = this.unitParked();
+    var archived = this.unitArchived();
 
     var list = el("div", "cc-units");
     var idle = [];
@@ -1626,6 +1633,15 @@
       tb.addEventListener("click", function () { self.parkedOpen = !self.parkedOpen; self.render(); });
       foot.appendChild(tb);
     }
+    if (archived.length) {
+      foot.appendChild(el("span", "cc-spacer"));
+      var aopen = this.archivedOpen;
+      var atb = el("button", "cc-link cc-parked-toggle cc-archived-toggle", (aopen ? "▾ " : "▸ ") + "Archived (" + archived.length + ")");
+      atb.type = "button";
+      atb.setAttribute("aria-expanded", aopen ? "true" : "false");
+      atb.addEventListener("click", function () { self.archivedOpen = !self.archivedOpen; self.render(); });
+      foot.appendChild(atb);
+    }
     frag.appendChild(foot);
 
     if (parked.length && this.parkedOpen) {
@@ -1646,6 +1662,24 @@
         pc.appendChild(box);
       });
       frag.appendChild(pc);
+    }
+    if (archived.length && this.archivedOpen) {
+      var ac = el("section", "cc-parked cc-archived");
+      archived.forEach(function (g) {
+        var box = el("div", "cc-parked-unit");
+        box.setAttribute("data-kind", g.kind || "");
+        var ah = el("div", "cc-parked-head");
+        ah.appendChild(el("span", "cc-group-name", g.name));
+        var ua = el("button", "cc-link cc-unpark", "Unarchive");
+        ua.type = "button";
+        ua.setAttribute("data-ctl", "unarchive:" + g.key);
+        ua.title = "Make " + g.name + " an active unit again";
+        ua.addEventListener("click", function () { self.act("/units/unarchive", { key: g.key }, "Unarchived " + (g.name || g.key) + "."); });
+        ah.appendChild(ua);
+        box.appendChild(ah);
+        ac.appendChild(box);
+      });
+      frag.appendChild(ac);
     }
     if (this.state.feed === "ok" && !groups.length && !parked.length) {
       frag.appendChild(el("p", "cc-empty", "No context units."));
@@ -3949,6 +3983,18 @@
       self.closeLock(true);
       self.act("/units/park", { key: g.key }, { text: "Parked " + g.name, undo: { key: g.key, name: g.name } });
     } });
+    if (!g.auto && g.key !== OTHER && g.key !== AMBIGUOUS) {
+      entries.push({ label: "Archive…", fn: function (menu) {
+        self.fillMenu(menu, [
+          { heading: true, label: "Archive " + g.name + "? It leaves the board; its page is kept and it can be unarchived." },
+          { label: "Yes, archive", fn: function () {
+            self.closeLock(true);
+            self.act("/units/archive", { key: g.key }, "Archived " + g.name + ".");
+          } },
+          { label: "Cancel", fn: function () { self.closeLock(true); } }
+        ]);
+      } });
+    }
     if (!g.auto) {
       // Deleting removes the file (git keeps the history): confirm in the menu.
       entries.push({ sep: true });
