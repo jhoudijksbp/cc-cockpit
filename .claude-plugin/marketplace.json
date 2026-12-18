@@ -6,7 +6,12 @@
     {
       "name": "cu",
       "source": "./plugins/cu",
-      "description": "Context unit commands: /cu:context loads this session's context unit from cockpit web, /cu:update proposes changes to its task list."
+      "description": "Context unit commands: /cu:context loads this session's context unit from cockpit web and sets the rules to work by, /cu:update proposes what to write back (tasks, page changes, team items) for you to pick."
+    },
+    {
+      "name": "cu-auto",
+      "source": "./plugins/cu-auto",
+      "description": "Optional: loads this session's context unit from cockpit web at every session start, without asking. Install it next to cu."
     }
   ]
 }
