@@ -137,6 +137,8 @@ func (e *Edit) create(name string, repos []string) string {
 var ownedKeys = map[string]bool{
 	"name": true, "parents": true, "priority": true, "status": true,
 	"repos": true, "ongoing": true, "links": true, "presets": true,
+	// runtime state lives in the unit state file, never in a unit file
+	"sessions": true, "task_sessions": true, "launch": true,
 }
 
 // templateKeys copies the template's frontmatter keys that the cockpit does

@@ -1662,7 +1662,7 @@ func TestNewUnitTakesKindTagsAndExtraKeysFromTheTemplate(t *testing.T) {
 func TestNewUnitIgnoresOwnedKeysOfTheTemplate(t *testing.T) {
 	f := newFx(t)
 	f.put("x", "name", "X", "priority", 4, "repos", []string{"a"})
-	got := f.newWithTemplate("---\nname: T\nparents: [x]\npriority: 1\nstatus: parked\nrepos: [a]\nongoing: true\nlinks: [{url: u}]\nkind: k\n---\nbody\n")
+	got := f.newWithTemplate("---\nname: T\nparents: [x]\npriority: 1\nstatus: parked\nrepos: [a]\nongoing: true\nlinks: [{url: u}]\nsessions: [s1]\ntask_sessions: {s1: t}\nlaunch: {flags: x}\nkind: k\n---\nbody\n")
 	want := "---\n" + fmComment + "name: Fresh\nparents: []\npriority: 5\nstatus: active\nrepos: []\nkind: k\n---\nbody\n"
 	if got != want {
 		t.Fatalf("got %q\nwant %q", got, want)
