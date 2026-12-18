@@ -120,17 +120,47 @@ func (e *Edit) create(name string, repos []string) string {
 	}
 	meta := NewMap()
 	meta.Set("name", name)
-	meta.Set("kind", "task")
 	meta.Set("parents", StrList())
 	meta.Set("priority", Int(strconv.Itoa(e.nextPriority())))
 	meta.Set("status", "active")
 	meta.Set("repos", StrList(repos...))
-	meta.Set("tags", StrList("context-unit"))
+	templateKeys(meta, e.template)
 	delete(e.state.Units, slug) // a slug used before never hands its old pins to a new unit
 	e.docs[slug] = &doc{Slug: slug, Meta: meta, Body: newUnitBody(e.template, name)}
 	e.order = append(e.order, slug)
 	e.dirty[slug] = true
 	return slug
+}
+
+// ownedKeys are the frontmatter keys the cockpit sets and changes itself. A
+// template cannot set them; every other key of a template is the owner's.
+var ownedKeys = map[string]bool{
+	"name": true, "parents": true, "priority": true, "status": true,
+	"repos": true, "ongoing": true, "links": true, "presets": true,
+	// runtime state lives in the unit state file, never in a unit file
+	"sessions": true, "task_sessions": true, "launch": true,
+}
+
+// templateKeys copies the template's frontmatter keys that the cockpit does
+// not own into meta, after the cockpit's keys and in the template's order.
+// Comments in the template are dropped, empty values are skipped, and a
+// template whose frontmatter cannot be read adds nothing.
+func templateKeys(meta *Map, templateText string) {
+	m := frontRe.FindStringSubmatch(normalizeNewlines(templateText))
+	if m == nil {
+		return
+	}
+	front, err := ParseFront(m[1])
+	if err != nil {
+		return
+	}
+	for i, k := range front.Keys {
+		key, ok := k.(string)
+		if !ok || ownedKeys[key] || front.Vals[i] == nil {
+			continue
+		}
+		meta.Set(key, front.Vals[i])
+	}
 }
 
 // materialise is the slug of the file for a key; an auto group becomes a file.

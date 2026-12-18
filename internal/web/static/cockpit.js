@@ -196,7 +196,7 @@
     this.armTimer = 0;
     this.state = null;        // last /state
     this.problem = "";        // "cockpit web not reachable" and the like
-    this.lastOk = null;       // Date of the last state that arrived: shown while the helper is down
+    this.lastOk = null;       // Date of the last state that arrived: shown while the cockpit is down
     this.warnOpen = loadWarnOpen();   // the warnings list is expanded
     this.selected = "";       // session id
     this.menuId = "";         // session whose priority menu is open
@@ -879,7 +879,7 @@
     this.syncToggle();
     head.textContent = "";
     this.head.classList.toggle("is-bad", !!this.problem);
-    // Old data must not look live: dim the list while the helper is down.
+    // Old data must not look live: dim the list while the cockpit is down.
     this.body.classList.toggle("is-stale", !!this.problem && !!this.state);
     if (this.problem) {
       var when = this.state && this.lastOk ? " · last update " + pad2(this.lastOk.getHours()) + ":" + pad2(this.lastOk.getMinutes()) : "";
@@ -2554,7 +2554,7 @@
     var secs = Math.max(0, Math.ceil((a.until - Date.now()) / 1000));
     if (a.phase === "wait") return "Resumes once the session has ended — type /quit in it now";
     if (a.phase === "count") return "Resuming in " + secs + "s";
-    if (a.phase === "retry") return "The helper says it ended moments ago; trying again in " + secs + "s";
+    if (a.phase === "retry") return "The cockpit says it ended moments ago; trying again in " + secs + "s";
     return "Resuming…";
   };
 

@@ -100,13 +100,10 @@ func TestUnits(t *testing.T) {
 func TestUnitTemplate(t *testing.T) {
 	root := t.TempDir()
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(root, "cfg"))
-	units := filepath.Join(root, "docs", "context-units")
-	if got := UnitTemplate(units); got != "" {
-		t.Fatalf("no template anywhere: %q", got)
+	if got := UnitTemplate(); got != "" {
+		t.Fatalf("no config: %q", got)
 	}
-	if got := UnitTemplate(""); got != "" {
-		t.Fatalf("no units folder: %q", got)
-	}
+	// A templates/unit.md near the units folder is not a default any more.
 	def := filepath.Join(root, "templates", "unit.md")
 	if err := os.MkdirAll(filepath.Dir(def), 0o755); err != nil {
 		t.Fatal(err)
@@ -114,8 +111,8 @@ func TestUnitTemplate(t *testing.T) {
 	if err := os.WriteFile(def, []byte("x"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if got := UnitTemplate(units); got != def {
-		t.Fatalf("default: %q, want %q", got, def)
+	if got := UnitTemplate(); got != "" {
+		t.Fatalf("no default folder layout: %q", got)
 	}
 	cfg := filepath.Join(root, "cfg", "cc-cockpit", "config")
 	if err := os.MkdirAll(filepath.Dir(cfg), 0o755); err != nil {
@@ -124,7 +121,7 @@ func TestUnitTemplate(t *testing.T) {
 	if err := os.WriteFile(cfg, []byte("unit_template=/etc/unit.md\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if got := UnitTemplate(units); got != "/etc/unit.md" {
+	if got := UnitTemplate(); got != "/etc/unit.md" {
 		t.Fatalf("configured: %q", got)
 	}
 }

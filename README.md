@@ -435,8 +435,7 @@ session to a unit and link a session to a task (`POST /units/order`, `/units/ren
 `/units/tasks/*`, `/sessions/move`, `/sessions/task`; each answers `{ok, state}` or `{ok: false,
 reason}`). Only the frontmatter is rewritten, in PyYAML's style (same key order, comments in it
 are dropped); the body is only touched to add, tick, edit or reorder task lines, and by an approved page edit (see below). Moving a session,
-linking it to a task, starting and resuming change the unit state, not the file. An auto group becomes a unit file only when you give it content or a status (rename, link, park, ongoing, merge into it, preset, a rank above a unit; name it first to give it tasks), not when a session starts in it or moves to it; a session can move to an auto group of its own repo, and to one of another repo only after the group is named. A unit with running sessions cannot be deleted or archived: end them or move them first (merging moves them; it archives the merged unit). `/units/unarchive` makes an archived unit active again at the bottom of the ranking. New units come from `unit_template=<file>` in the config (default `templates/unit.md`
-two folders above the units folder, else a built-in body). The routes answer 404 without a folder.
+linking it to a task, starting and resuming change the unit state, not the file. An auto group becomes a unit file only when you give it content or a status (rename, link, park, ongoing, merge into it, preset, a rank above a unit; name it first to give it tasks), not when a session starts in it or moves to it; a session can move to an auto group of its own repo, and to one of another repo only after the group is named. A unit with running sessions cannot be deleted or archived: end them or move them first (merging moves them; it archives the merged unit). `/units/unarchive` makes an archived unit active again at the bottom of the ranking. New units come from `unit_template=<file>` in the config or `--unit-template` (else a built-in body): copy `examples/unit.md` and point `unit_template` at it. The cockpit sets `name`, `parents`, `priority`, `status` and `repos` itself; every other frontmatter key of the template (`kind`, `tags`, your own) is copied with its value into the new unit, and the template's body is used with `{{ name }}` filled in. Without a template a new unit has no `kind` and no `tags`. The cockpit writes a comment line at the top of the frontmatter; older files with another comment, or none, are read as before and get the new line on their next write. The routes answer 404 without a folder.
 
 **A unit's context.** A context unit is one piece of work as you group it, and its page is the
 unit file's body: what the work is, where the rest of it is (repos, a team place, links, paths),
@@ -482,7 +481,7 @@ the saved preset to the unit's `presets`.
 
 **History and resume.** With a units folder, `cockpit web` keeps the history in
 `session-history.json` in the state folder; `history=<file>` in the config or `--history <file>` (`~`
-expanded) names another file (the Python helper's `.cockpit-sessions.json` has the same format, so both
+expanded) names another file (the old Python helper's `.cockpit-sessions.json` has the same format, so both
 can write it, the last writer wins). It remembers the sessions it sees live: title, unit, how their launcher was started. It does so every 30
 seconds, also while no page is open, and keeps them 14 days. Each unit group in `/state` then has
 `recent: [{id, title, endedAt, task, resumable, confirmed}]`, the ended sessions newest first, at most 8:

@@ -127,27 +127,15 @@ func SyncCommand() string {
 }
 
 // UnitTemplate is the file new units are made from: unit_template in
-// <Dir>/config (a leading "~" expanded), else templates/unit.md two folders
-// above the units folder when that file exists (the layout of the knowledge
-// base the units live in). "" means the built-in body.
-func UnitTemplate(unitsDir string) string {
+// <Dir>/config (a leading "~" expanded). "" means the built-in body.
+func UnitTemplate() string {
 	v := read(filepath.Join(Dir(), "config"))["unit_template"]
 	if v == "~" || strings.HasPrefix(v, "~/") {
 		if home, err := os.UserHomeDir(); err == nil {
 			return filepath.Join(home, v[1:])
 		}
 	}
-	if v != "" {
-		return v
-	}
-	if unitsDir == "" {
-		return ""
-	}
-	def := filepath.Join(unitsDir, "..", "..", "templates", "unit.md")
-	if fi, err := os.Stat(def); err == nil && !fi.IsDir() {
-		return filepath.Clean(def)
-	}
-	return ""
+	return v
 }
 
 // read parses key=value lines; # starts a comment.
