@@ -102,18 +102,20 @@ func opSessionUpdate(e *Edit, c *opCtx, body map[string]any) error {
 
 // StartInfo is what PrepareStart found out.
 type StartInfo struct {
-	// Slug is the unit file the new session goes to (an auto group became one).
+	// Slug is the unit file the new session goes to; "" when it starts in an
+	// auto group, which has no file and no pin: the session's repo puts it there.
 	Slug string
 	// Task is the text of the open task the session is started for, "" without one.
 	Task string
 }
 
 // PrepareStart validates the unit key and the optional task {line, raw} a new
-// session is started for, and turns an auto group into a unit file. A launch
+// session is started for. A launch
 // (absolute folders) becomes the unit's `launch`, so the next New session in
 // the unit starts from the same folders and flags. It must run before the
 // session is opened: a failed write must not leave a started session behind.
-// (A launch goes to the unit state, not to the file.)
+// An auto group stays without a file: only its launch is kept, in the state
+// under its key. (A launch goes to the unit state, not to the file.)
 func (s *Store) PrepareStart(in Input, key string, task any, launch *Launch) (StartInfo, WriteResult, error) {
 	out := &StartInfo{}
 	res, err := s.Apply("/internal/start", map[string]any{"key": key, "task": task, "launch": launch, "out": out}, in)
@@ -132,13 +134,13 @@ func opStart(e *Edit, c *opCtx, body map[string]any) error {
 	if err != nil {
 		return err
 	}
-	slug := e.materialise(key, nil)
-	if slug != key {
-		e.Rekeys = append(e.Rekeys, Rekey{key, slug})
+	slug := key
+	if _, ok := e.docs[key]; !ok {
+		slug = "" // an auto group stays an auto group
 	}
 	if l, _ := body["launch"].(*Launch); l != nil && len(l.Folders) > 0 {
 		// The state; the unit file is not touched.
-		e.state.entry(slug).Launch = &Launch{Folders: append([]string(nil), l.Folders...), Flags: append([]string{}, l.Flags...)}
+		e.state.entry(key).Launch = &Launch{Folders: append([]string(nil), l.Folders...), Flags: append([]string{}, l.Flags...)}
 	}
 	out := body["out"].(*StartInfo)
 	out.Slug, out.Task = slug, text
@@ -166,7 +168,7 @@ func opClaim(e *Edit, c *opCtx, body map[string]any) error {
 }
 
 // AddPreset adds a preset (its name or label) to the unit's `presets`; an auto
-// group becomes a unit file first.
+// group becomes a unit file first (the owner gave it content).
 func (s *Store) AddPreset(in Input, key, preset string) (WriteResult, error) {
 	return s.Apply("/internal/preset", map[string]any{"key": key, "preset": preset}, in)
 }
@@ -256,4 +258,16 @@ func inStrings(l []string, s string) bool {
 		}
 	}
 	return false
+}
+
+// LaunchOf is the last launch kept in the state under a key: a unit's slug, or
+// the key of an auto group ("repo:<name>"), which has no unit file.
+func (s *Store) LaunchOf(key string) *Launch {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	u := s.readState().State.Units[key]
+	if u == nil || u.Launch == nil || len(u.Launch.Folders) == 0 {
+		return nil
+	}
+	return &Launch{Folders: append([]string(nil), u.Launch.Folders...), Flags: append([]string{}, u.Launch.Flags...)}
 }

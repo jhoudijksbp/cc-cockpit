@@ -709,16 +709,49 @@ func TestStartWithAFlagValueLeavesTheLaunchAlone(t *testing.T) {
 	}
 }
 
-func TestNewSessionForAnAutoGroupMakesItAUnit(t *testing.T) {
+func TestNewSessionForAnAutoGroupMakesNoUnit(t *testing.T) {
 	u := unitEnv(t, sess("old", "/workspaces/tools", session.Idle, time.Hour))
 	if m := u.body(t, u.post("/sessions/new", newBody(`,"unit":"repo:tools"`))); m["ok"] != true {
 		t.Fatalf("%v", m)
 	}
-	if !strings.Contains(u.unitFile(t, "tools"), "repos:") {
-		t.Error("no unit file")
+	if _, err := os.Stat(filepath.Join(u.dir, "tools.md")); err == nil {
+		t.Error("a start made a unit file")
+	}
+	for _, g := range u.unitsState(t).Groups {
+		if g.Key == "tools" {
+			t.Error("the group became a unit")
+		}
 	}
 	if got := u.mac.ranWith("tmux send-keys"); len(got) != 1 || strings.Contains(got[0], " -- ") {
 		t.Errorf("%v", u.mac.ran)
+	}
+}
+
+func TestStartInAnAutoGroupKeepsItsLaunchForTheNextStart(t *testing.T) {
+	u := unitEnv(t, sess("old", "/workspaces/tools", session.Idle, time.Hour))
+	if m := u.body(t, u.post("/sessions/new", newBody(`,"unit":"repo:tools"`))); m["ok"] != true {
+		t.Fatalf("%v", m)
+	}
+	_, _, launch := u.unitState(t, "repo:tools")
+	if launch == nil {
+		t.Fatal("the group's launch is not in the state")
+	}
+	// Nothing is a preset here, so the launch shows as the suggestion.
+	if up := u.srv.unitPresets("repo:tools", nil); up.Launch == nil || !strings.Contains(up.Launch.Folder, "billing-api") {
+		t.Fatalf("suggestion %+v", up.Launch)
+	}
+	if !u.srv.unitLaunchIs("repo:tools", "/Users/me/Projects/billing-api", []string{"--gh"}) {
+		t.Error("the group's launch is not found")
+	}
+	// The owner names the group: the suggestion follows it.
+	if m := u.body(t, u.post("/units/rename", `{"key":"repo:tools","name":"Tools"}`)); m["ok"] != true {
+		t.Fatalf("%v", m)
+	}
+	if up := u.srv.unitPresets("tools", nil); up.Launch == nil {
+		t.Error("the unit lost the launch of its group")
+	}
+	if _, _, l := u.unitState(t, "repo:tools"); l != nil {
+		t.Errorf("the group's key keeps its launch: %v", l)
 	}
 }
 

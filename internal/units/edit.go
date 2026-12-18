@@ -137,6 +137,10 @@ func (e *Edit) create(name string, repos []string) string {
 }
 
 // materialise is the slug of the file for a key; an auto group becomes a file.
+// Call it only where the owner gives the group content or a status that needs
+// a page: an auto group never becomes a unit as a side effect of a session
+// starting in it or moving to it. What the state holds under the group's key
+// (the last launch) moves to the new slug.
 func (e *Edit) materialise(key string, name *string) string {
 	if _, ok := e.docs[key]; ok {
 		if name != nil {
@@ -149,7 +153,21 @@ func (e *Edit) materialise(key string, name *string) string {
 	if name != nil && *name != "" {
 		n = *name
 	}
-	return e.create(n, []string{repo})
+	slug := e.create(n, []string{repo})
+	if st := e.state.Units[key]; st != nil {
+		e.state.Units[slug] = st
+		delete(e.state.Units, key)
+	}
+	return slug
+}
+
+// unassignSession takes a session out of every unit's state `sessions`, with
+// its task link, so its repo puts it in a group again.
+func (e *Edit) unassignSession(sid string) {
+	for _, u := range e.state.Units {
+		u.dropSession(sid)
+		delete(u.TaskSessions, sid)
+	}
 }
 
 // listed is the list under a field of the unit, created when it is missing.

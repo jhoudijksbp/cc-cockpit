@@ -1,6 +1,7 @@
 package units
 
 import (
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -27,6 +28,80 @@ func TestParsePresetsAndLaunch(t *testing.T) {
 			t.Errorf("%s -> %+v", bad, u.Launch)
 		}
 	}
+}
+
+// The last launch of an auto group is kept in the state under its key, and
+// moves to the new slug when the owner gives the group a page.
+func TestStartInAutoGroupKeepsItsLaunchInTheStateUntilItBecomesAUnit(t *testing.T) {
+	f := newFx(t)
+	launch := &Launch{Folders: []string{"/workspaces/b", "/workspaces/shared"}, Flags: []string{"--gh"}}
+	info, _, err := f.store.PrepareStart(f.input(), "repo:b", nil, launch)
+	if err != nil || info.Slug != "" {
+		t.Fatalf("%+v %v", info, err)
+	}
+	eq(t, "files", f.files(), []string{})
+	if got := f.store.LaunchOf("repo:b"); !reflect.DeepEqual(got, launch) {
+		t.Fatalf("launch of the group: %+v", got)
+	}
+	if st := readState(f.store.StatePath); st.Status != StateOK || st.State.Units["repo:b"] == nil {
+		t.Fatalf("state does not keep the group's entry: %+v", st)
+	}
+	// Another write keeps it, an unrelated group has none.
+	f.ok("/units/new", m("name", "Other"))
+	if got := f.store.LaunchOf("repo:b"); !reflect.DeepEqual(got, launch) {
+		t.Fatalf("launch after a write: %+v", got)
+	}
+	if f.store.LaunchOf("repo:a") != nil {
+		t.Error("launch for a group that never started")
+	}
+	// The owner names the group: the launch follows to the new slug.
+	f.ok("/units/rename", m("key", "repo:b", "name", "Billing"))
+	if f.store.LaunchOf("repo:b") != nil {
+		t.Error("the group's key keeps its launch")
+	}
+	if got := f.store.LaunchOf("billing"); !reflect.DeepEqual(got, launch) {
+		t.Fatalf("launch of the unit: %+v", got)
+	}
+	us, _, _ := f.store.Load()
+	var found bool
+	for _, u := range us {
+		if u.Slug == "billing" {
+			found = reflect.DeepEqual(u.Launch, launch)
+		}
+	}
+	if !found {
+		t.Error("the unit does not suggest the launch")
+	}
+}
+
+// Every other way an auto group gets a file keeps working, and the sessions
+// shown in the group stay in it.
+func TestOwnersChoicesStillMakeAnAutoGroupAFile(t *testing.T) {
+	for name, c := range map[string]struct {
+		route string
+		body  map[string]any
+	}{
+		"rename":  {"/units/rename", m("key", "repo:a", "name", "Alpha")},
+		"link":    {"/units/links/add", m("key", "repo:a", "url", "https://example.com/x")},
+		"park":    {"/units/park", m("key", "repo:a")},
+		"ongoing": {"/units/ongoing", m("key", "repo:a", "ongoing", true)},
+		"merge":   {"/units/merge", m("from", "repo:b", "into", "repo:a")},
+	} {
+		f := newFx(t)
+		f.ok(c.route, c.body)
+		if got := f.files(); len(got) != 1 {
+			t.Errorf("%s: files %v", name, got)
+		}
+	}
+	f := newFx(t)
+	if r := f.refused("/units/tasks/add", m("key", "repo:a", "text", "x")); !strings.Contains(r, "rename or merge") {
+		t.Errorf("task: %q", r)
+	}
+	eq(t, "task refusal makes no file", f.files(), []string{})
+	if _, err := f.store.AddPreset(f.input(), "repo:a", "web"); err != nil {
+		t.Fatal(err)
+	}
+	eq(t, "preset", f.files(), []string{"a.md"})
 }
 
 func TestSessionTaskRoutes(t *testing.T) {
@@ -86,17 +161,21 @@ func TestPrepareStartClaimAndAddPreset(t *testing.T) {
 	f := newFx(t)
 	f.put("a-unit", "repos", []string{"a"})
 
-	// An auto group becomes a unit file; its history key moves.
+	// A start in an auto group makes no file and moves no key: the session's
+	// repo puts it in the group.
 	info, res, err := f.store.PrepareStart(f.input(), "repo:b", nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if info.Slug != "b" || len(res.Rekeys) != 1 || res.Rekeys[0] != (Rekey{"repo:b", "b"}) {
+	if info.Slug != "" || info.Task != "" || len(res.Rekeys) != 0 {
 		t.Fatalf("%+v %+v", info, res)
 	}
-	if !strings.Contains(f.text("b"), "repos:") {
-		t.Fatal("no file for b")
+	eq(t, "files", f.files(), []string{"a-unit.md"})
+	// A task cannot be given to a start in a group without a file.
+	if _, _, err := f.store.PrepareStart(f.input(), "repo:b", map[string]any{"line": 2, "raw": "one"}, nil); err == nil || !strings.Contains(err.Error(), "unknown task") {
+		t.Errorf("task in an auto group: %v", err)
 	}
+	f.put("b", "name", "B", "priority", 9, "repos", []string{"b"})
 
 	// A task of the unit: its text without owner and deadline.
 	info, _, err = f.store.PrepareStart(f.input(), "a-unit", map[string]any{"line": 2, "raw": "one"}, nil)

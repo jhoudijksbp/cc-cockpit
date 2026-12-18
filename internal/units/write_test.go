@@ -260,20 +260,25 @@ func TestRoutesAndUnknownRoute(t *testing.T) {
 	}
 }
 
-func TestOrderMakesAutoGroupsFilesAndCreatesDir(t *testing.T) {
+// Ordering gives an auto group a file only when the owner put it above a unit;
+// the groups below the last unit keep their place without a file.
+func TestOrderMakesAutoGroupsAboveAUnitFilesAndCreatesDir(t *testing.T) {
 	f := newFx(t)
 	eq(t, "no dir yet", f.keys(), []string{"repo:a", "repo:b"})
 	f.ok("/units/order", m("order", list("repo:b", "repo:a")))
-	eq(t, "files", f.files(), []string{"a.md", "b.md"})
-	eq(t, "priorities", []any{f.val("b", "priority"), f.val("a", "priority")}, []any{1, 2})
-	eq(t, "repos", f.val("a", "repos"), []any{"a"})
-	eq(t, "name", f.val("a", "name"), "a")
-	eq(t, "keys", f.keys(), []string{"b", "a"})
-	body := f.text("a")
-	if !strings.Contains(body, "# a\n") || strings.Contains(body, "{{") || strings.Contains(body, "- [ ]") {
+	eq(t, "auto groups only: nothing to rank", f.files(), []string{})
+	f.put("x", "name", "X", "priority", 1, "repos", []string{"nobody"})
+	f.ok("/units/order", m("order", list("repo:b", "x", "repo:a")))
+	eq(t, "files", f.files(), []string{"b.md", "x.md"})
+	eq(t, "priorities", []any{f.val("b", "priority"), f.val("x", "priority")}, []any{1, 2})
+	eq(t, "repos", f.val("b", "repos"), []any{"b"})
+	eq(t, "name", f.val("b", "name"), "b")
+	eq(t, "keys", f.keys(), []string{"b", "x", "repo:a"})
+	body := f.text("b")
+	if !strings.Contains(body, "# b\n") || strings.Contains(body, "{{") || strings.Contains(body, "- [ ]") {
 		t.Fatalf("template not filled or empty task kept: %q", body)
 	}
-	if !strings.HasPrefix(body, "---\n"+fmComment+"name: a\nkind: task\nparents: []\npriority: 2\nstatus: active\nrepos: [a]\ntags: [context-unit]\n---\n") {
+	if !strings.HasPrefix(body, "---\n"+fmComment+"name: b\nkind: task\nparents: []\npriority: 1\nstatus: active\nrepos: [b]\ntags: [context-unit]\n---\n") {
 		t.Fatalf("frontmatter: %q", body)
 	}
 }
@@ -468,12 +473,35 @@ func TestMoveToExistingUnitRemovesFromOthers(t *testing.T) {
 	eq(t, "w", f.val("w", "sessions"), []any{"s2"})
 }
 
-func TestMoveToAutoGroupMakesItAFile(t *testing.T) {
+// A move to an auto group is no choice to make a unit: no file, no pin; the
+// session's repo puts it there once it is out of its unit.
+func TestMoveToAutoGroupOfItsRepoMakesNoFile(t *testing.T) {
 	f := newFx(t)
-	f.ok("/sessions/move", m("id", "s1", "to", "repo:b"))
-	eq(t, "sessions", f.val("b", "sessions"), []any{"s1"})
-	eq(t, "repos", f.val("b", "repos"), []any{"b"})
-	eq(t, "group", f.group("b").Sessions, []string{"s3", "s1", "s2"})
+	f.put("x", "name", "X", "priority", 1, "repos", []string{"nobody"}, "sessions", []string{"s2"}, "task_sessions", map[string]string{"s2": "one"})
+	eq(t, "before", f.group("x").Sessions, []string{"s2"})
+	f.ok("/sessions/move", m("id", "s2", "to", "repo:b"))
+	eq(t, "files", f.files(), []string{"x.md"})
+	eq(t, "pin gone", f.val("x", "sessions"), []any{})
+	if f.has("x", "task_sessions") {
+		t.Errorf("task link stays: %v", f.unitState("x"))
+	}
+	eq(t, "group", f.group("repo:b").Sessions, []string{"s3", "s2"})
+	eq(t, "x", f.group("x").Sessions, []string{})
+	// A session that is in the group already: nothing changes.
+	f.ok("/sessions/move", m("id", "s3", "to", "repo:b"))
+	eq(t, "files", f.files(), []string{"x.md"})
+}
+
+func TestMoveToAutoGroupOfAnotherRepoIsRefused(t *testing.T) {
+	f := newFx(t)
+	r := f.refused("/sessions/move", m("id", "s1", "to", "repo:b"))
+	if !strings.Contains(r, "give the group a name first to make it a context unit") {
+		t.Errorf("reason: %q", r)
+	}
+	eq(t, "files", f.files(), []string{})
+	// Naming a unit is the choice: toNew still makes a file.
+	f.ok("/sessions/move", m("id", "s1", "toNew", "Mine"))
+	eq(t, "files", f.files(), []string{"mine.md"})
 }
 
 func TestMoveToNewUnitGoesToBottom(t *testing.T) {
@@ -612,7 +640,7 @@ func TestRepoNameWithOddCharactersAndNoTemplate(t *testing.T) {
 	f := newFx(t)
 	f.store.Template = filepath.Join(f.root, "missing.md")
 	f.live = []Live{{ID: "s1", Repo: "..weird name"}}
-	f.ok("/units/order", m("order", list("repo:..weird name")))
+	f.ok("/units/rename", m("key", "repo:..weird name", "name", "..weird name"))
 	eq(t, "files", f.files(), []string{"weird-name.md"})
 	if !strings.HasSuffix(f.text("weird-name"), "---\n\n# ..weird name\n\n## Open tasks\n") {
 		t.Fatalf("fallback body: %q", f.text("weird-name"))
@@ -652,7 +680,8 @@ func TestBodyPreservedExactlyOnRewrite(t *testing.T) {
 
 func TestNoTempFilesLeftBehindAndFileMode(t *testing.T) {
 	f := newFx(t)
-	f.ok("/units/order", m("order", list("repo:a", "repo:b")))
+	f.put("x", "name", "X", "priority", 9, "repos", []string{"nobody"})
+	f.ok("/units/order", m("order", list("repo:a", "x", "repo:b")))
 	for _, n := range f.files() {
 		if strings.HasPrefix(n, ".") {
 			t.Fatalf("leftover %s", n)
@@ -717,13 +746,45 @@ func TestDeleteRemovesTheFileAndSessionsFallBack(t *testing.T) {
 	f := newFx(t)
 	f.put("keep", "name", "Keep", "priority", 1, "repos", []string{"other"})
 	f.put("gone", "name", "Gone", "priority", 2, "repos", []string{"a"})
+	f.put("quiet", "name", "Quiet", "priority", 3, "repos", []string{"nobody"})
+	f.ok("/units/delete", m("key", "quiet"))
+	// The sessions of a unit are ended or moved first.
+	r := f.refused("/units/delete", m("key", "gone"))
+	if r != "this context unit has running sessions: end them or move them to another unit first" {
+		t.Errorf("reason: %q", r)
+	}
+	f.ok("/sessions/move", m("id", "s1", "to", "keep"))
 	f.ok("/units/delete", m("key", "gone"))
 	eq(t, "files", f.files(), []string{"keep.md"})
-	eq(t, "keys", f.keys(), []string{"keep", "repo:a", "repo:b"})
+	eq(t, "keys", f.keys(), []string{"keep", "repo:b"})
 	for _, key := range []any{"repo:a", "ambiguous", "nope", "../keep", nil, 5.0} {
 		f.refused("/units/delete", m("key", key))
 	}
 	eq(t, "files", f.files(), []string{"keep.md"})
+}
+
+func TestMergeIsAllowedForAUnitWithSessions(t *testing.T) {
+	f := newFx(t)
+	f.put("src", "name", "Src", "priority", 1, "repos", []string{"a"})
+	f.put("dst", "name", "Dst", "priority", 2, "repos", []string{"zz"})
+	if r := f.refused("/units/delete", m("key", "src")); !strings.Contains(r, "has running sessions") {
+		t.Errorf("%q", r)
+	}
+	eq(t, "files", f.files(), []string{"dst.md", "src.md"})
+	f.ok("/units/merge", m("from", "src", "into", "dst"))
+	eq(t, "moved", f.group("dst").Sessions, []string{"s1"})
+}
+
+func TestMergeAutoGroupDropsItsStateEntry(t *testing.T) {
+	f := newFx(t)
+	if _, _, err := f.store.PrepareStart(f.input(), "repo:a", nil, &Launch{Folders: []string{"/workspaces/a"}, Flags: []string{}}); err != nil {
+		t.Fatal(err)
+	}
+	f.put("dst", "name", "Dst", "repos", []string{"b"})
+	f.ok("/units/merge", m("from", "repo:a", "into", "dst"))
+	if f.store.LaunchOf("repo:a") != nil {
+		t.Error("the merged group keeps a state entry")
+	}
 }
 
 func TestOngoing(t *testing.T) {
