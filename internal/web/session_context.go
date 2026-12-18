@@ -76,8 +76,8 @@ func (s *Server) sessionContext(sid, cwd string) map[string]any {
 	if u == nil {
 		return noUnit("this session's context unit has no file yet")
 	}
-	if u.Status == "closed" {
-		return noUnit("the context unit " + u.Name + " is closed")
+	if u.Status == "archived" {
+		return noUnit("the context unit " + u.Name + " is archived")
 	}
 	out := map[string]any{
 		"ok": true, "unit": u.Name, "slug": slug, "note": nil,

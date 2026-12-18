@@ -197,19 +197,19 @@ func TestComputeOwnership(t *testing.T) {
 	billing := unit("billing", 3, "active", "billing-api")
 	billing.Sessions = []string{"s-pinned"}
 	parked := unit("old", 4, "parked", "legacy")
-	closed := unit("done", 5, "closed", "done-repo")
-	closed.Sessions = []string{"s-closed"}
+	archived := unit("done", 5, "archived", "done-repo")
+	archived.Sessions = []string{"s-archived"}
 	live := []Live{
 		lv("s-pinned", "shop-web", session.Busy, 5), // sessions list wins over repos
 		lv("s-amb", "shop-web", session.Idle, 5),    // two active units claim shop-web
 		lv("s-bill", "billing-api", session.Waiting, 5),
 		lv("s-legacy", "legacy", session.Waiting, 5), // parked unit does not claim: auto group
-		lv("s-closed", "x", session.Idle, 5),         // closed unit still shows
+		lv("s-archived", "x", session.Idle, 5),       // archived unit still shows
 		lv("s-auto", "tools", session.Busy, 5),
 		lv("s-none", "", session.Busy, 5),
 		lv("", "tools", session.Busy, 5), // no ID: skipped
 	}
-	r := Compute([]Unit{shop, shop2, billing, parked, closed}, live)
+	r := Compute([]Unit{shop, shop2, billing, parked, archived}, live)
 	if got, want := keys(r.Groups), []string{"ambiguous", "shop", "shop-two", "billing", "done", "repo:", "repo:legacy", "repo:tools"}; !reflect.DeepEqual(got, want) {
 		t.Fatalf("groups %v, want %v", got, want)
 	}
@@ -309,5 +309,15 @@ func TestTaskLinks(t *testing.T) {
 	}
 	if g.Task["s1"] != "Fix checkout" || g.Task["s3"] != "" || len(g.Task) != 2 {
 		t.Fatalf("session tasks: %v", g.Task)
+	}
+}
+
+// A file from before the rename says closed: it is read as archived.
+func TestParseReadsClosedAsArchived(t *testing.T) {
+	for in, want := range map[string]string{"closed": "archived", "archived": "archived", "parked": "parked"} {
+		u, err := Parse("x", "---\nname: X\nstatus: "+in+"\n---\n")
+		if err != nil || u.Status != want {
+			t.Errorf("%s: %q, %v, want %q", in, u.Status, err, want)
+		}
 	}
 }

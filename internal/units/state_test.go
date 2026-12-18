@@ -204,7 +204,7 @@ func TestStateWriteFailsAfterTheUnitFiles(t *testing.T) {
 		t.Fatalf("err %v", err)
 	}
 	// The unit files were written; the sessions were not moved, so nothing is lost.
-	eq(t, "src status", f.val("src", "status"), "closed")
+	eq(t, "src status", f.val("src", "status"), "archived")
 	eq(t, "dst repos", f.val("dst", "repos"), []any{"b", "a"})
 	eq(t, "src sessions", f.val("src", "sessions"), []any{"s9"})
 	// A new unit created by a failing move has a file but no pins.

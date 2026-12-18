@@ -51,8 +51,8 @@ func opPageEdit(e *Edit, c *opCtx, body map[string]any) error {
 		return err
 	}
 	d := e.docs[slug]
-	if u, ok := unitOf(d, e.state); !ok || u.Status == "closed" {
-		return reject("this unit is closed: its page is a source now, not something a session changes")
+	if u, ok := unitOf(d, e.state); !ok || u.Status == "archived" {
+		return reject("this unit is archived: its page is a source now, not something a session changes")
 	}
 	edits, err := readEdits(body["edits"])
 	if err != nil {

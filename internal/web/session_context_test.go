@@ -83,17 +83,17 @@ func TestSessionContextHandsOverThePageWhole(t *testing.T) {
 	}
 }
 
-// A closed unit's page is a source, not instructions.
-func TestSessionContextOfAClosedUnit(t *testing.T) {
+// A archived unit's page is a source, not instructions.
+func TestSessionContextOfAnArchivedUnit(t *testing.T) {
 	u := unitEnv(t, sess("aaaa", "/workspaces/shop-web", session.Busy, 0))
-	u.write(t, "shop.md", strings.Replace(ctxUnit, "status: active", "status: closed", 1))
+	u.write(t, "shop.md", strings.Replace(ctxUnit, "status: active", "status: archived", 1))
 	m := u.context(t, "aaaa", "")
-	if m["ok"] != true || m["unit"] != nil || m["note"] != "the context unit Shop checkout is closed" || m["page"] != nil {
+	if m["ok"] != true || m["unit"] != nil || m["note"] != "the context unit Shop checkout is archived" || m["page"] != nil {
 		t.Fatalf("%v", m)
 	}
 	w := u.do2("GET", "/session/context?format=text&id=aaaa", "host.docker.internal:47232", "", "")
 	if w.Body.String() != "" {
-		t.Errorf("text for a closed unit: %q", w.Body.String())
+		t.Errorf("text for a archived unit: %q", w.Body.String())
 	}
 }
 

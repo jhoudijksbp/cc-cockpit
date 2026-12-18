@@ -370,7 +370,7 @@ func TestSlugCollisionGetsSuffixAndReservedSlugIsAvoided(t *testing.T) {
 	eq(t, "files", g.files(), []string{"ambiguous-2.md"})
 }
 
-func TestMergeMovesReposAndSessionsAndClosesSource(t *testing.T) {
+func TestMergeMovesReposAndSessionsAndArchivesSource(t *testing.T) {
 	f := newFx(t)
 	f.put("src", "name", "Src", "priority", 1, "repos", []string{"a"}, "sessions", []string{"s9"})
 	f.put("dst", "name", "Dst", "priority", 2, "repos", []string{"b"}, "sessions", []string{"s2"})
@@ -378,7 +378,7 @@ func TestMergeMovesReposAndSessionsAndClosesSource(t *testing.T) {
 	eq(t, "dst repos", f.val("dst", "repos"), []any{"b", "a"})
 	eq(t, "dst sessions", f.val("dst", "sessions"), []any{"s2", "s9"})
 	eq(t, "dst status", f.val("dst", "status"), "active")
-	eq(t, "src", []any{f.val("src", "status"), f.val("src", "repos"), f.val("src", "sessions")}, []any{"closed", []any{}, []any{}})
+	eq(t, "src", []any{f.val("src", "status"), f.val("src", "repos"), f.val("src", "sessions")}, []any{"archived", []any{}, []any{}})
 	eq(t, "files", f.files(), []string{"dst.md", "src.md"})
 	eq(t, "keys", f.keys(), []string{"dst"})
 	eq(t, "sessions", f.group("dst").Sessions, []string{"s3", "s1", "s2"})
@@ -400,7 +400,7 @@ func TestMergeUnitIntoAutoGroupMaterialisesTarget(t *testing.T) {
 	f.put("src", "name", "Src", "repos", []string{"x"})
 	res := f.ok("/units/merge", m("from", "src", "into", "repo:a"))
 	eq(t, "repos", f.val("a", "repos"), []any{"a", "x"})
-	eq(t, "src status", f.val("src", "status"), "closed")
+	eq(t, "src status", f.val("src", "status"), "archived")
 	eq(t, "rekeys", res.Rekeys, []Rekey{{"src", "a"}, {"repo:a", "a"}})
 }
 
@@ -424,9 +424,9 @@ func TestMergeRejections(t *testing.T) {
 			t.Errorf("%v: %q, want %q", c.body, r, c.reason)
 		}
 	}
-	f.put("c", "name", "C", "status", "closed", "sessions", []string{"s1"}) // closed with a live session is shown, but not active
+	f.put("c", "name", "C", "status", "archived", "sessions", []string{"s1"}) // archived with a live session is shown, but not active
 	if r := f.refused("/units/merge", m("from", "x", "into", "c")); r != "the target unit is not active" {
-		t.Errorf("closed target: %q", r)
+		t.Errorf("archived target: %q", r)
 	}
 	eq(t, "x status", f.val("x", "status"), "active")
 }
@@ -584,13 +584,13 @@ func TestMoveIntoParkedUnitUnparksItAtTheBottom(t *testing.T) {
 	eq(t, "no parked", len(f.result().Parked), 0)
 }
 
-func TestMoveToClosedOrUnknownStillRejected(t *testing.T) {
+func TestMoveToArchivedOrUnknownStillRejected(t *testing.T) {
 	f := newFx(t)
-	f.put("c", "name", "C", "status", "closed")
+	f.put("c", "name", "C", "status", "archived")
 	for _, to := range []string{"c", "nope", "../c"} {
 		f.refused("/sessions/move", m("id", "s1", "to", to))
 	}
-	eq(t, "status", f.val("c", "status"), "closed")
+	eq(t, "status", f.val("c", "status"), "archived")
 }
 
 func TestBadNamesAndKeys(t *testing.T) {
@@ -712,13 +712,13 @@ func TestUnpark(t *testing.T) {
 func TestUnparkRejections(t *testing.T) {
 	f := newFx(t)
 	f.put("x", "name", "X", "repos", []string{"a"})
-	f.put("c", "name", "C", "status", "closed")
+	f.put("c", "name", "C", "status", "archived")
 	for _, key := range []any{"x", "c", "nope", "../x", "repo:a", "", nil, 3.0} {
 		if r := f.refused("/units/unpark", m("key", key)); r != "unknown parked unit" {
 			t.Errorf("%v: %q", key, r)
 		}
 	}
-	eq(t, "closed", f.val("c", "status"), "closed")
+	eq(t, "archived", f.val("c", "status"), "archived")
 }
 
 func TestNewUnitCreatedAtBottomAndShownWhileEmpty(t *testing.T) {
@@ -1577,4 +1577,64 @@ func TestParseTaskLineEdgeCases(t *testing.T) {
 	if kebab("Klant Één / platform") != "klant-een-platform" || kebab("日本") != "unit" || kebab("  --A--b ") != "a-b" {
 		t.Fatalf("kebab: %q %q", kebab("Klant Één / platform"), kebab("日本"))
 	}
+}
+
+func TestArchive(t *testing.T) {
+	f := newFx(t)
+	f.put("x", "name", "X", "priority", 1, "repos", []string{"a"})
+	f.put("idle", "name", "Idle", "priority", 2, "repos", []string{"nobody"})
+	f.put("p", "name", "P", "priority", 3, "status", "parked", "repos", []string{"nobody2"})
+	f.ok("/units/archive", m("key", "idle"))
+	eq(t, "status", f.val("idle", "status"), "archived")
+	f.ok("/units/archive", m("key", "p"))
+	eq(t, "parked status", f.val("p", "status"), "archived")
+	eq(t, "keys", f.keys(), []string{"x", "repo:b"})
+	eq(t, "no parked", len(f.result().Parked), 0)
+}
+
+func TestArchiveRefusals(t *testing.T) {
+	f := newFx(t)
+	f.put("x", "name", "X", "repos", []string{"a"}) // s1 runs here
+	f.put("done", "name", "Done", "status", "archived")
+	want := []struct {
+		key    any
+		reason string
+	}{
+		{"x", "this context unit has running sessions: end them or move them to another unit first"},
+		{"repo:b", "give the group a name first"},
+		{"done", "this context unit is already archived"},
+		{"nope", "unknown unit"},
+		{nil, "unknown unit"},
+	}
+	for _, c := range want {
+		if r := f.refused("/units/archive", m("key", c.key)); !strings.Contains(r, c.reason) {
+			t.Errorf("%v: %q, want %q", c.key, r, c.reason)
+		}
+	}
+	eq(t, "x", f.val("x", "status"), "active")
+	eq(t, "files", f.files(), []string{"done.md", "x.md"})
+}
+
+func TestUnarchiveGoesToTheBottom(t *testing.T) {
+	f := newFx(t)
+	f.put("x", "name", "X", "priority", 1, "repos", []string{"a"})
+	f.put("old", "name", "Old", "priority", 2, "repos", []string{"nobody"})
+	f.put("y", "name", "Y", "priority", 3, "repos", []string{"b"})
+	f.ok("/units/archive", m("key", "old"))
+	f.ok("/units/unarchive", m("key", "old"))
+	eq(t, "status", f.val("old", "status"), "active")
+	eq(t, "priority", f.val("old", "priority"), 4)
+	eq(t, "keys", f.keys(), []string{"x", "y", "old"})
+}
+
+func TestUnarchiveRejections(t *testing.T) {
+	f := newFx(t)
+	f.put("x", "name", "X", "repos", []string{"a"})
+	f.put("p", "name", "P", "status", "parked")
+	for _, key := range []any{"x", "p", "nope", "../x", "repo:a", "", nil, 3.0} {
+		if r := f.refused("/units/unarchive", m("key", key)); r != "unknown archived unit" {
+			t.Errorf("%v: %q", key, r)
+		}
+	}
+	eq(t, "parked", f.val("p", "status"), "parked")
 }
