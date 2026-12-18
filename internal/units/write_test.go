@@ -250,7 +250,7 @@ func TestRoutesAndUnknownRoute(t *testing.T) {
 	}
 	for _, r := range []string{"/units/order", "/units/rename", "/units/merge", "/units/park", "/units/unpark", "/units/delete",
 		"/units/new", "/units/ongoing", "/units/links/add", "/units/links/remove", "/units/links/rename", "/units/tasks/add",
-		"/units/tasks/done", "/units/tasks/reopen", "/units/tasks/update", "/units/tasks/order", "/units/tasks/doc", "/sessions/move", "/sessions/task"} {
+		"/units/tasks/done", "/units/tasks/reopen", "/units/tasks/update", "/units/tasks/order", "/sessions/move", "/sessions/task"} {
 		if Routes[r] == 0 || ops[r] == nil {
 			t.Errorf("route %s is not wired", r)
 		}

@@ -397,29 +397,29 @@ session to a unit and link a session to a task (`POST /units/order`, `/units/ren
 `/units/park`, `/units/unpark`, `/units/delete`, `/units/new`, `/units/ongoing`, `/units/links/*`,
 `/units/tasks/*`, `/sessions/move`, `/sessions/task`; each answers `{ok, state}` or `{ok: false,
 reason}`). Only the frontmatter is rewritten, in PyYAML's style (same key order, comments in it
-are dropped); the body is only touched to add, tick, edit or reorder task lines. Moving a session,
+are dropped); the body is only touched to add, tick, edit or reorder task lines, and by an approved page edit (see below). Moving a session,
 linking it to a task, starting and resuming change the unit state, not the file. New units come from `unit_template=<file>` in the config (default `templates/unit.md`
 two folders above the units folder, else a built-in body). The routes answer 404 without a folder.
 
-**A unit's context.** A context unit is the right context for AI on one piece of work. Besides its
-sessions and tasks it holds:
+**A unit's context.** A context unit is one piece of work as you group it, and its page is the
+unit file's body: what the work is, where the rest of it is (repos, a team place, links, paths),
+where learnings go, and its tasks as lines. Every session on the unit gets the page whole, as it is
+in the file: no sections are cut out and nothing is cut short. What the page names (a repo, a link,
+a folder) the session reads when the work needs it. A repo's `CLAUDE.md` says how the code works,
+so don't repeat it on the page.
 
-- **Instructions**: the `## Instructions` section of the body (up to the next `##`), written by hand:
-  what this work is, why it matters, who is involved, how sessions should work on it. They sit one
-  layer above a repo's `CLAUDE.md` (how the code works), so don't repeat that here. The page shows
-  them under "▸ instructions" next to the unit's name; the server never writes the section.
-- **References**: its `links`, and the text of the body's `## References` section. A link can also
-  be a folder or file on the Mac (kind `path`): type an absolute path such as `/Users/me/notes` where
-  you add a link. A click opens a folder in Finder and shows anything else (a file, an app) in its
-  folder, so it never runs anything (`POST /units/links/open`: only a path the unit lists that
-  exists inside your home folder).
-- **Task documents**: what is known about one task, in `<units>/<slug>/<name>.md`. "Create document"
-  in a task's ⋯ menu makes one (`POST /units/tasks/doc`) from `doc_template=<file>` in the config
-  (default `task.md` beside the unit template, else a built-in body; `{{ task }}` and `{{ name }}`
-  are filled in), named after the task, and ends the task line with a link to it:
-  `- [ ] Fix the checkout [doc](webshop/fix-the-checkout.md)`. The link is not part of the task's
-  text and stays with the task when it is edited, moved or ticked. With `data-units-base` on the
-  mount the page links "doc" to the document's page. Deleting a unit leaves its documents folder.
+- **Links**: the unit's `links` go to the session with the page. A link can also be a folder or file
+  on the Mac (kind `path`): type an absolute path such as `/Users/me/notes` where you add a link.
+  A click opens a folder in Finder and shows anything else (a file, an app) in its folder, so it
+  never runs anything (`POST /units/links/open`: only a path the unit lists that exists inside
+  your home folder).
+- **Tasks** are lines on the page (`- [ ] ...`), not documents. Older task lines that end in a link
+  to a task document (`[doc](<slug>/<name>.md)`) are plain text now: the link is part of the task's
+  text, and the cockpit no longer creates or reads those documents (`doc_template` is gone from the
+  config).
+- **A closed unit** (`status: closed`) is not handed to a session: its page is a source now.
+- **The page changes only with the owner's approval.** A session proposes a change; you approve
+  the wording in the session; then the session applies it with `POST /session/page/edit` (below).
 
 **Presets per unit.** A unit lists the presets it starts sessions from with `presets: [shop, "web-shop --yolo"]`
 (a preset's name, or its label when it has none). `GET /presets?unit=<key>` adds `unit: {key, presets,
@@ -473,13 +473,25 @@ next to the local ones; the session must be live in the feed and in a unit with 
 limits: 20 tasks, 50 changes.
 
 `GET /session/context?id=<session id>&cwd=<dir>` (same rules) is what a session knows of its unit:
-`{ok, unit, slug, instructions, references: {links, text}, task, note}`, where `task` is the open
-task it was started for, with its document's text (`document`). Instructions are cut at 8 KB,
-references at 4 KB and a document at 16 KB, each with a note naming the full file. A session the feed
-does not list yet (it asks at its very start) gets the unit and task of the one page start for the
-repo of `cwd`, else the unit that claims that repo. A session in no unit, or in a repo several units
-claim, gets `unit: null` and a `note` that says so. `POST /session/docs/append {id, text}` (at most
-16 KB) adds text to the document of the session's task, creating the document when it has none.
+`{ok, unit, slug, page, bytes, links, task, note}`. `page` is the unit file's body, whole (`bytes`
+is its length); `links` is the unit's `links` (`[]` when none); `task` is the open task the session
+was started for (`{text, owner, waiting, due}`) or null. A session the feed does not list yet (it
+asks at its very start) gets the unit and task of the one page start for the repo of `cwd`, else
+the unit that claims that repo. A session in no unit, or in a repo several units claim, gets `unit:
+null` and a `note` that says so; so does a session of a closed unit (`the context unit <name> is
+closed`). With `&format=text` the answer is Markdown for Claude's context: the unit's name, the
+task, the page as it is, then the links as a list; empty when `unit` is null.
+
+`POST /session/page/edit {id, edits: [{old, new}]}` (same rules) applies a page change the owner
+approved in the session: 1 to 20 edits, in order, to the unit file's body only, never the
+frontmatter. Each `old` must occur exactly once in the body as it is at that edit; `old: ""` appends
+`new` at the end after a blank line; `new: ""` removes `old`. The whole request is refused, and
+nothing written, when an edit's `old` is missing or occurs more than once (the reason names the
+edit's number), when `old` equals `new`, when `old` or `new` is over 16 KB or the result over
+256 KB, when a text has a control character other than tab and newline, when an edit's text holds a
+task line (`- [ ]`, `- [x]`: tasks are changed with `/session/tasks`), or when the unit is closed.
+It answers `{ok: true, page, bytes}` with the new body, or `{ok: false, reason}`. The frontmatter
+and the rest of the file stay byte for byte as they were.
 
 **Commands for sessions: the `cu` plugin.** This repository is a Claude Code plugin marketplace with
 one plugin, `cu` (in `plugins/cu/`). Install it once; in claude-docker containers do it inside one
@@ -499,15 +511,8 @@ container, the plugin settings live in the shared volume:
 Both try `$CC_COCKPIT_URL`, then port 47232 (the default), on `host.docker.internal` and then
 `127.0.0.1`.
 
-**Optional: a hook that does it without asking.** A command does not run after `/clear` or a
-compaction, when the context is gone. `cockpit hook install` adds one SessionStart hook to an existing
-`~/.claude/settings.docker.json` (after a dated backup; it never creates the file, which would replace
-your settings in the volume): at every start, resume, `/clear` and compaction it asks
-`GET /session/context?format=text` and prints the answer, which Claude adds to its context. A session
-in no unit gets nothing. It gives up after 3 seconds and never stops a session from starting.
-`--url http://host.docker.internal:<port>` when `cockpit web` does not run on 47232;
-`cockpit hook print` shows the entry, `cockpit hook uninstall` takes it out. `install.sh` does not
-add it.
+**Optional: the `cu-auto` plugin.** It loads the unit's context by itself at every start, resume,
+`/clear` and compaction, so a command does not have to be run; install it like `cu`.
 
 ## Uninstall
 
@@ -518,8 +523,7 @@ add it.
 
 It takes the line out of your tmux config (the file is then as it was before), removes the
 binary, the feed container and image, and cc-cockpit's tmux file. The backups of your tmux
-config stay. If you added the unit context hook (`cockpit hook install`), run
-`cockpit hook uninstall` first.
+config stay.
 
 ## When something is off
 

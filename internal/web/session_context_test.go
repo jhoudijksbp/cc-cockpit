@@ -2,6 +2,7 @@ package web
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -13,7 +14,10 @@ import (
 
 const ctxUnit = "---\nname: Shop checkout\nstatus: active\nrepos: [shop-web]\nsessions: [aaaa]\ntask_sessions: {aaaa: Fix the cart}\n" +
 	"links:\n- {url: 'https://example.com/board', label: board, kind: link}\n---\n" +
-	"## Instructions\n\nAnswer in Dutch.\n\n## Open tasks\n- [ ] (Jan) Fix the cart (due 2026-12-15) [doc](shop/fix-the-cart.md)\n- [ ] Write notes\n\n## References\n\n- Slack #shop\n"
+	"# Shop checkout\n\nAnswer in Dutch.\n\n## Open tasks\n- [ ] (Jan) Fix the cart (due 2026-12-15)\n- [ ] Write notes\n\n## References\n\n- Slack #shop\n"
+
+// ctxPage is the body of ctxUnit: the page a session gets.
+const ctxPage = "# Shop checkout\n\nAnswer in Dutch.\n\n## Open tasks\n- [ ] (Jan) Fix the cart (due 2026-12-15)\n- [ ] Write notes\n\n## References\n\n- Slack #shop\n"
 
 func (u *unitEnvT) context(t *testing.T, id, cwd string) map[string]any {
 	t.Helper()
@@ -47,10 +51,9 @@ func asJSON(v any) string { b, _ := json.Marshal(v); return string(b) }
 func TestSessionContextOfALiveSessionWithItsTask(t *testing.T) {
 	u := unitEnv(t, sess("aaaa", "/workspaces/shop-web", session.Busy, 0))
 	u.write(t, "shop.md", ctxUnit)
-	u.write(t, "shop/fix-the-cart.md", "# Fix the cart\n\nTotals are off by one cent.\n")
 	m := u.context(t, "aaaa", "")
-	want := `{"instructions":"Answer in Dutch.","note":null,"ok":true,"references":{"links":[{"kind":"link","label":"board","url":"https://example.com/board"}],"text":"- Slack #shop"},` +
-		`"slug":"shop","task":{"doc":"shop/fix-the-cart.md","document":"# Fix the cart\n\nTotals are off by one cent.\n","due":"2026-12-15","owner":"Jan","text":"Fix the cart","waiting":""},"unit":"Shop checkout"}`
+	want := `{"bytes":` + fmt.Sprint(len(ctxPage)) + `,"links":[{"kind":"link","label":"board","url":"https://example.com/board"}],"note":null,"ok":true,` +
+		`"page":` + asJSON(ctxPage) + `,"slug":"shop","task":{"due":"2026-12-15","owner":"Jan","text":"Fix the cart","waiting":""},"unit":"Shop checkout"}`
 	if got := asJSON(m); got != want {
 		t.Fatalf("got  %s\nwant %s", got, want)
 	}
@@ -61,18 +64,36 @@ func TestSessionContextOfALiveSessionWithItsTask(t *testing.T) {
 	}
 }
 
-func TestSessionContextIsCut(t *testing.T) {
+// The page comes whole: no sections, no size cap.
+func TestSessionContextHandsOverThePageWhole(t *testing.T) {
 	u := unitEnv(t, sess("aaaa", "/workspaces/shop-web", session.Busy, 0))
-	u.write(t, "shop.md", strings.Replace(ctxUnit, "Answer in Dutch.", strings.Repeat("é", MaxInstructions), 1))
-	u.write(t, "shop/fix-the-cart.md", strings.Repeat("x", 40<<10))
+	big := "# Shop checkout\n\n" + strings.Repeat("é", 100<<10) + "\n\n## Instructions\n\nin a code block:\n\n```md\n## References\n```\n"
+	u.write(t, "shop.md", "---\nname: Shop checkout\nstatus: active\nrepos: [shop-web]\n---\n"+big)
 	m := u.context(t, "aaaa", "")
-	ins := m["instructions"].(string)
-	if len(ins) > MaxInstructions+200 || !strings.HasSuffix(ins, "[Cut at 8 KB: the full text is in "+filepath.Join(u.dir, "shop.md")+"]") || !strings.HasPrefix(ins, "éé") {
-		t.Errorf("instructions: %d bytes, ends %q", len(ins), ins[len(ins)-80:])
+	if m["page"] != big || m["bytes"] != float64(len(big)) {
+		t.Fatalf("page %d bytes, bytes %v, want %d", len(m["page"].(string)), m["bytes"], len(big))
 	}
-	doc := m["task"].(map[string]any)["document"].(string)
-	if !strings.HasPrefix(doc, strings.Repeat("x", MaxTaskDocument)+"\n\n[Cut at 16 KB: the full text is in "+filepath.Join(u.dir, "shop/fix-the-cart.md")) {
-		t.Errorf("document: %d bytes", len(doc))
+	if m["links"] == nil || len(m["links"].([]any)) != 0 {
+		t.Errorf("links without any must be []: %v", m["links"])
+	}
+	for _, k := range []string{"instructions", "references", "document"} {
+		if _, has := m[k]; has {
+			t.Errorf("%s is gone from the answer", k)
+		}
+	}
+}
+
+// A closed unit's page is a source, not instructions.
+func TestSessionContextOfAClosedUnit(t *testing.T) {
+	u := unitEnv(t, sess("aaaa", "/workspaces/shop-web", session.Busy, 0))
+	u.write(t, "shop.md", strings.Replace(ctxUnit, "status: active", "status: closed", 1))
+	m := u.context(t, "aaaa", "")
+	if m["ok"] != true || m["unit"] != nil || m["note"] != "the context unit Shop checkout is closed" || m["page"] != nil {
+		t.Fatalf("%v", m)
+	}
+	w := u.do2("GET", "/session/context?format=text&id=aaaa", "host.docker.internal:47232", "", "")
+	if w.Body.String() != "" {
+		t.Errorf("text for a closed unit: %q", w.Body.String())
 	}
 }
 
@@ -118,23 +139,6 @@ func TestSessionContextBeforeTheFeedListsTheSession(t *testing.T) {
 	}
 }
 
-func TestSessionDocumentsStayInTheirUnit(t *testing.T) {
-	u := unitEnv(t, sess("aaaa", "/workspaces/shop-web", session.Busy, 0))
-	u.write(t, "shop.md", strings.Replace(ctxUnit, "[doc](shop/fix-the-cart.md)", "[doc](other/secret.md)", 1))
-	u.write(t, "other/secret.md", "not yours\n")
-	m := u.context(t, "aaaa", "")
-	if tv := m["task"].(map[string]any); tv["doc"] != nil || tv["document"] != nil {
-		t.Errorf("read another unit's document: %v", tv)
-	}
-	_, r := u.session("POST", "/session/docs/append", "host.docker.internal:47232", "", `{"id":"aaaa","text":"x"}`)
-	if r["ok"] != false || !strings.Contains(r["reason"].(string), "another unit's folder") {
-		t.Errorf("append: %v", r)
-	}
-	if b, _ := os.ReadFile(filepath.Join(u.dir, "other", "secret.md")); string(b) != "not yours\n" {
-		t.Errorf("other unit's document changed: %q", b)
-	}
-}
-
 func TestSessionContextOutsideAUnit(t *testing.T) {
 	u := unitEnv(t, sess("tools-id", "/workspaces/tools", session.Busy, 0), sess("both-id", "/workspaces/shop-web", session.Busy, 0))
 	u.write(t, "other.md", "---\nname: Other shop\nstatus: active\nrepos: [shop-web]\n---\n")
@@ -159,9 +163,6 @@ func TestSessionContextRules(t *testing.T) {
 	if code, _ := u.session("GET", "/session/context?id=aaaa", host, "http://127.0.0.1:47232", ""); code != 403 {
 		t.Errorf("with an Origin: %d", code)
 	}
-	if code, _ := u.session("POST", "/session/docs/append", host, "http://127.0.0.1:47232", `{"id":"aaaa","text":"x"}`); code != 403 {
-		t.Errorf("append with an Origin: %d", code)
-	}
 	if code, _ := u.session("GET", "/session/context?id=aaaa", "evil.example:47232", "", ""); code != 403 {
 		t.Errorf("foreign host: %d", code)
 	}
@@ -181,53 +182,86 @@ type errorString string
 
 func (e errorString) Error() string { return string(e) }
 
-func TestSessionDocAppend(t *testing.T) {
-	u := unitEnv(t, sess("aaaa", "/workspaces/shop-web", session.Busy, 0), sess("bbbb", "/workspaces/shop-web", session.Busy, 0))
-	u.write(t, "shop.md", strings.Replace(ctxUnit, " [doc](shop/fix-the-cart.md)", "", 1))
+const editBody = `{"id":"aaaa","edits":[{"old":"Answer in Dutch.","new":"Answer in English."}]}`
+
+func TestSessionPageEditRules(t *testing.T) {
+	u := unitEnv(t, sess("aaaa", "/workspaces/shop-web", session.Busy, 0))
+	u.write(t, "shop.md", ctxUnit)
+	const dockerHost = "host.docker.internal:47232"
+	if code, _ := u.session("POST", "/session/page/edit", host, "http://127.0.0.1:47232", editBody); code != 403 {
+		t.Errorf("with an Origin: %d", code)
+	}
+	if code, _ := u.session("POST", "/session/page/edit", "evil.example:47232", "", editBody); code != 403 {
+		t.Errorf("foreign host: %d", code)
+	}
+	if code, _ := u.session("POST", "/session/page/edit", "host.docker.internal:9999", "", editBody); code != 403 {
+		t.Errorf("another port: %d", code)
+	}
+	if code, _ := u.session("GET", "/session/page/edit", dockerHost, "", ""); code != 405 {
+		t.Errorf("GET: %d", code)
+	}
+	if code, _ := u.session("POST", "/session/page/edit", dockerHost, "", `[]`); code != 400 && code != 200 {
+		t.Errorf("not an object: %d", code)
+	}
+	if code, _ := u.session("POST", "/session/page/edit", dockerHost, "", `{"id":"aaaa","edits":[`+strings.Repeat(`{"old":"","new":"x"},`, 40000)+`{}]}`); code != 413 {
+		t.Errorf("a body over the limit: %d", code)
+	}
+	if !strings.Contains(u.unitFile(t, "shop"), "Answer in Dutch.") {
+		t.Fatal("a refused request changed the file")
+	}
+	u.srv.cfg.UnitsDir = ""
+	if code, _ := u.session("POST", "/session/page/edit", host, "", editBody); code != 404 {
+		t.Errorf("without units: %d", code)
+	}
+}
+
+func TestSessionPageEdit(t *testing.T) {
+	u := unitEnv(t, sess("aaaa", "/workspaces/shop-web", session.Busy, 0), sess("tools-id", "/workspaces/tools", session.Busy, 0))
+	u.write(t, "shop.md", ctxUnit)
+	front := u.unitFile(t, "shop")
+	front = front[:strings.Index(front, "# Shop checkout")]
 	post := func(body string) map[string]any {
-		_, m := u.session("POST", "/session/docs/append", "host.docker.internal:47232", "", body)
+		_, m := u.session("POST", "/session/page/edit", "host.docker.internal:47232", "", body)
 		return m
 	}
-	if m := post(`{"id":"aaaa","text":"Totals are off by one cent."}`); m["ok"] != true {
+	m := post(editBody)
+	wantPage := strings.Replace(ctxPage, "Answer in Dutch.", "Answer in English.", 1)
+	if m["ok"] != true || m["page"] != wantPage || m["bytes"] != float64(len(wantPage)) {
 		t.Fatalf("%v", m)
 	}
-	if !strings.Contains(u.unitFile(t, "shop"), "- [ ] (Jan) Fix the cart (due 2026-12-15) [doc](shop/fix-the-cart.md)\n") {
-		t.Fatalf("task line:\n%s", u.unitFile(t, "shop"))
+	if got := u.unitFile(t, "shop"); got != front+wantPage {
+		t.Fatalf("file:\n%s", got)
 	}
-	if m := post(`{"id":"aaaa","text":"Fixed in the rounding.\n"}`); m["ok"] != true {
-		t.Fatalf("%v", m)
+	// The next /session/context gives the new page.
+	if c := u.context(t, "aaaa", ""); c["page"] != wantPage {
+		t.Errorf("context: %v", c["page"])
 	}
-	b, _ := os.ReadFile(filepath.Join(u.dir, "shop", "fix-the-cart.md"))
-	want := "# Fix the cart\n\nContext unit: Shop checkout\n\n## Notes\n\nTotals are off by one cent.\n\nFixed in the rounding.\n"
-	if string(b) != want {
-		t.Fatalf("doc %q\nwant %q", b, want)
-	}
-	if m := u.context(t, "aaaa", ""); !strings.HasSuffix(m["task"].(map[string]any)["document"].(string), "Fixed in the rounding.\n") {
-		t.Errorf("context: %v", m)
-	}
+	// A refusal names the edit and writes nothing.
 	for _, c := range []struct{ body, want string }{
-		{`{"id":"bbbb","text":"x"}`, "not started for a task"},
-		{`{"id":"aaaa","text":"  "}`, "'text' must be"},
-		{`{"id":"aaaa","text":"` + strings.Repeat("x", 16<<10+1) + `"}`, "'text' must be"},
-		{`{"id":"zzzz","text":"x"}`, "feed does not list"},
+		{`{"id":"aaaa","edits":[{"old":"Answer in English.","new":"x"},{"old":"nope","new":"y"}]}`, "edit 2:"},
+		{`{"id":"aaaa","edits":[{"old":"- [ ] Write notes","new":""}]}`, "tasks are changed with /session/tasks"},
+		{`{"id":"aaaa","edits":[]}`, "1 to 20 edits"},
+		{`{"id":"zzzz","edits":[{"old":"","new":"x"}]}`, "feed does not list"},
+		{`{"id":"tools-id","edits":[{"old":"","new":"x"}]}`, "not in a context unit yet"},
+		{`{"edits":[{"old":"","new":"x"}]}`, "'id' is missing"},
 	} {
-		if m := post(c.body); m["ok"] != false || !strings.Contains(m["reason"].(string), c.want) {
-			t.Errorf("%.40s: %v", c.body, m)
+		if r := post(c.body); r["ok"] != false || !strings.Contains(r["reason"].(string), c.want) || r["page"] != nil {
+			t.Errorf("%.60s: %v", c.body, r)
 		}
 	}
-	// A document that went missing is not created behind the link's back.
-	if err := os.Remove(filepath.Join(u.dir, "shop", "fix-the-cart.md")); err != nil {
-		t.Fatal(err)
+	if got := u.unitFile(t, "shop"); got != front+wantPage {
+		t.Fatalf("a refusal changed the file:\n%s", got)
 	}
-	if m := post(`{"id":"aaaa","text":"x"}`); m["ok"] != false || !strings.Contains(m["reason"].(string), "document is missing") {
-		t.Errorf("missing: %v", m)
+	// The feed being down: no write for a session nobody can vouch for.
+	u.feedErr = errorString("down")
+	if r := post(editBody); r["ok"] != false || !strings.Contains(r["reason"].(string), "feed is unreachable") {
+		t.Errorf("feed down: %v", r)
 	}
 }
 
 func TestSessionContextAsText(t *testing.T) {
 	u := unitEnv(t, sess("aaaa", "/workspaces/shop-web", session.Busy, 0), sess("tools-id", "/workspaces/tools", session.Busy, 0))
 	u.write(t, "shop.md", strings.Replace(ctxUnit, "links:\n", "links:\n- {url: /Users/me/shop, label: repo, kind: path}\n", 1))
-	u.write(t, "shop/fix-the-cart.md", "# Fix the cart\n\nTotals are off.\n")
 	text := func(id string) string {
 		w := u.do2("GET", "/session/context?format=text&id="+id, "host.docker.internal:47232", "", "")
 		if w.Code != 200 || !strings.HasPrefix(w.Header().Get("Content-Type"), "text/plain") {
@@ -236,18 +270,13 @@ func TestSessionContextAsText(t *testing.T) {
 		return w.Body.String()
 	}
 	got := text("aaaa")
-	for _, want := range []string{
-		"# Context unit: Shop checkout\n",
-		"\n## Instructions\n\nAnswer in Dutch.\n",
-		"\n## References\n\n- repo: /Users/me/shop (a folder or file on the user's Mac",
-		"- board: https://example.com/board\n\n- Slack #shop\n",
-		"\n## The task of this session\n\nFix the cart\n(owner: Jan, due: 2026-12-15)\n",
-		"\n### Task document (shop/fix-the-cart.md)\n\n# Fix the cart\n\nTotals are off.\n",
-		`POST http://host.docker.internal:47232/session/docs/append with JSON {"id": "aaaa", "text": "..."}`,
-	} {
-		if !strings.Contains(got, want) {
-			t.Errorf("missing %q in:\n%s", want, got)
-		}
+	want := "# Context unit: Shop checkout\n\nThe task of this session: Fix the cart\n(owner: Jan, due: 2026-12-15)\n\n" + ctxPage +
+		"\nLinks:\n\n- repo: /Users/me/shop (a folder or file on the user's Mac; inside this container only if it is one of the /workspaces folders)\n- board: https://example.com/board\n"
+	if got != want {
+		t.Errorf("got:\n%s\nwant:\n%s", got, want)
+	}
+	if strings.Contains(got, "/session/docs/append") {
+		t.Errorf("the old append instruction is still in the text:\n%s", got)
 	}
 	if got := text("tools-id"); got != "" { // outside a unit: nothing, also not a note
 		t.Errorf("no unit: %q", got)

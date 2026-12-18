@@ -2,108 +2,85 @@
 
 ## C1. Everything stays in the units folder, as Markdown
 
-`cockpit web` is the only writer of unit files now (the older Python helper is retired), so new
-keys need no parity work. Context still goes in plain Markdown beside the unit files: a units
-folder is often also a documentation site, and documents there are pages people read and search.
-No database, no second store.
+`cockpit web` is the only writer of unit files. Context is plain Markdown in the unit file: a units
+folder is often also a documentation site. No database, no second store.
 
-## C2. Instructions are a body section, not frontmatter
+## C2. The page is the body, handed over whole
 
-The frontmatter is rewritten by the server; the body is the user's. Instructions are prose that
-people edit by hand, so they are the `## Instructions` section of the body (up to the next `##`).
-A unit without the section has no instructions. The server never writes this section.
+The unit's page is its file's body: what the work is, where the rest of it is, where learnings go,
+and its tasks as lines. A session gets all of it, as it is in the file (CRLF read as LF). The server
+does not pick sections, summarise or cut: what a session cannot take whole is a page that has grown
+too big, and the model's answer to that is to move text to a source the page names. A source
+(a repo, a link, a path, a wiki) is read by the session when the work needs it; the cockpit does
+not fetch it. The frontmatter is the cockpit's own and is not part of the page (`links` come
+alongside it in the answer).
 
-Instructions sit one layer above what Claude already has: a repo's `CLAUDE.md` says how the code
-works, memory says how the user works, skills say how to do a kind of task. A unit says what this
-piece of work is, why it matters, who is involved and what is known, across its repos. Instructions
-should not repeat a repo's `CLAUDE.md`; the README says so where it explains the section.
+## C3. Tasks are lines, not documents
 
-## C2a. References are for the AI to reach
+The first version gave a task its own document, linked from the task line. The model has no
+documents per task: tasks are lines on the page, and what is known about the work is on the page
+or in a source it names. The `[doc](<slug>/<name>.md)` suffix, its creation and append routes,
+`doc_template` and the page's "Create document" are gone. A task line that still ends in such a
+link keeps it as part of its text.
 
-A reference only adds context when the session can open it. A `path` link points at something a
-session can read (mapped to `/workspaces/<repo>` when it is one of the session's folders); a URL
-link is something it can fetch or open with a connector. A name, a channel or a meeting is only a
-pointer: what matters from it belongs in the unit body or a task document, summarised.
+## C4. Sessions pull context through a route
 
-## C3. A task's document is linked from the task line
-
-Tasks are identified by `{line, raw}` today, and `task_sessions` stores the task's text: both break
-when a task is edited. A document needs a durable tie, so the task line carries it: a Markdown link
-at the end of the line whose target is `<slug>/<name>.md` inside the units folder. The link
-survives edits and reordering, renders as a link on a documentation site, and is visible to anyone
-reading the file. The task syntax (owner, waiting on, due) is unchanged; the link is not part of the
-task's text. `<name>` is derived from the task text when the document is created and never changes.
-Ticking a task keeps its document.
-
-## C4. Sessions pull context through a route, by command
-
-`GET /session/context?id=<id>&cwd=<dir>` answers `{ok, unit, instructions, references, task}`
-(Markdown with `format=text`). It follows the `/session/tasks` rules (no `Origin`,
-`host.docker.internal` accepted, 404 without units). It resolves the unit like the page does: the
-session's unit by `sessions`, else its task start, else the one active unit that claims the repo of
-`cwd`.
-
-A session gets it with `/cu:context`, a command in the `cu` Claude Code plugin that this repository
-ships as a marketplace (`plugins/cu/`). A plugin is installed once (in claude-docker, in the shared
-volume) and updates with the repository, so the command changes in the same commit as its routes;
-no copy in a dotfiles or ai-wingman repo to drift. `/unit-tasks` moves into it as `/cu:update`. The
-port is written in the commands (they try `$CC_COCKPIT_URL`, then port 47232). A line in the
-user's global `CLAUDE.md` can ask Claude to run it at the start of a session.
+`GET /session/context?id=<id>&cwd=<dir>` answers `{ok, unit, slug, page, bytes, links, task, note}`
+(Markdown with `format=text`: name, task, page, links). It follows the `/session/tasks` rules (no
+`Origin`, `host.docker.internal` accepted, 404 without units). It resolves the unit like the page
+does: the session's unit by the unit state, else its task start, else the one active unit that
+claims the repo of `cwd`. `/cu:context` (the `cu` plugin) fetches it on demand.
 
 ## C5. The start race
 
-A session that asks right at its start may not be in the feed yet, so a session started from the
-page for a task is not yet claimed. The server already holds each pending start (pane, unit and
-task) until the session shows up; it also keeps the start's repo (the last folder of its first
-folder). An unknown session gets the unit and task of the one pending start for the repo of its
-`cwd` that no other session has asked for, and that start is then its own: a second session in the
-same repo never gets the first one's task. With no such start it falls back to the repo rule.
+A session that asks right at its start may not be in the feed yet. The server holds each pending
+start (unit, task and the repo of its first folder) until the session shows up. An unknown session
+gets the unit and task of the one pending start for the repo of its `cwd` that no other session has
+asked for, and that start is then its own. With no such start it falls back to the repo rule.
 
-## C6. The automatic hook is opt-in
+## C6. Loading at start belongs to a plugin
 
-The goal is the right context without asking, and the one place a command cannot reach is a
-compaction or `/clear`: the context is gone and nobody remembers to load it again. A SessionStart
-hook covers that, but a hook only runs when a settings file lists it, and claude-docker reads
-`~/.claude/settings.docker.json` only when it exists (else the volume's settings, which this repo
-never touches). Wiring that into `install.sh` costs a settings editor, backups, an uninstall path
-and a port setting, for a file many users do not have. So `install.sh` does not install it.
+A command does not run after `/clear` or compaction. A SessionStart hook does, and it now ships as
+the optional `cu-auto` plugin, which asks `GET /session/context?format=text`. The server has no hook
+installer any more: a plugin is installed and updated like `cu`, and it does not edit the user's
+settings files.
 
-`cockpit hook install|uninstall|print` does it for whoever wants it: one shell command (no script
-in the volume: the feed image is `FROM scratch`), found again by a marker; it asks
-`GET /session/context?format=text` with a 3 s limit and prints the answer, which Claude Code adds to
-the context, and on any failure prints nothing and exits 0. The entry has no matcher, so it also runs
-after `/clear` and compaction. The Go editor keeps the file's key order and the user's hooks, writes
-a dated backup first, never creates the file, and changes nothing when the entry is there. `--url`
-names the server (default `http://host.docker.internal:47232`). The text answer is empty for a
-session outside a unit, so the hook adds nothing to sessions that have nothing to do with units.
+## C7. A session outside a unit, or in a closed one, gets a note
 
-## C7. Size limits
+A repo in no unit has an automatic group on the page, which has no file and so no page. The route
+answers `{ok: true, unit: null, note}`: the repo is in no context unit (or in several, naming
+them). A unit with status `closed` gives `unit: null` and the note `the context unit <name> is
+closed`: its page is a source now (model statement 11). The text form is empty for both: a note at
+every start of every unrelated session would be noise.
 
-What goes into a session's context is capped: instructions 8 KB, references 4 KB, the task
-document 16 KB; a longer one is cut with a note saying where the full file is.
+## C8. A page change is proposed, approved, then applied
 
-## C8. A session outside a unit gets a note, not context
+A session never changes the page on its own (statement 9). It proposes the wording, the owner
+approves it in the session, and the session then sends the approved change to
+`POST /session/page/edit {id, edits: [{old, new}]}`. The route is a plain applier: it does not judge
+the content.
 
-A repo in no unit has an automatic group on the page, which has no file and so no context. That is
-today's situation, not a new problem. The route answers `{ok: true, unit: null, note}`: the repo is
-in no context unit (or in several, naming them), and it can be assigned on the cockpit page.
-`/cu:context` says so in one line. The text form (the hook's) is empty then: a note at every start,
-clear and compaction of every unrelated session would be noise. An
-automatic group still becomes a unit file when a session is started from it, as today.
+- Exact text: each `old` must occur exactly once in the body as it is when that edit is applied
+  (so edits can build on each other); `old: ""` appends; `new: ""` removes. A missing or ambiguous
+  `old` refuses the whole request, naming the edit, instead of guessing.
+- All or nothing, 1 to 20 edits; `old`/`new` at most 16 KB each, the body at most 256 KB, no control
+  characters other than tab and newline (`\r\n` becomes `\n`).
+- Body only: the file's bytes up to the body are kept as they are, so hand-written frontmatter
+  (comments, key order) survives. Written atomically.
+- Tasks are not edited here: an edit whose text holds a task line, or that would change one, is
+  refused with "tasks are changed with /session/tasks", so the task routes' `{line, raw}` checks and
+  the task limits stay the only way to change tasks.
+- A closed unit is refused, like it gets no context.
+- Same access rules as the other `/session/*` routes: no `Origin`, a local Host or
+  `host.docker.internal`, the session live in the feed and in a unit with a file.
 
 ## C9. Paths open in Finder
 
-A `path` reference is shown, passed on to sessions, and opened from the page: `POST /units/links/open`
-runs `open <path>` on the Mac. Only an absolute path inside the user's home folder that exists is
-opened (the same home rule as resume folders); anything else is refused.
-
-## C9a. Documents stay in their unit
-
-A task line is hand-editable, so its link could name another unit's folder. Only a document in the
-task's own unit folder is read for a session or appended to; another link is ignored when reading
-and refused when appending.
+A `path` link is shown, passed on to sessions, and opened from the page: `POST /units/links/open`
+runs `open <path>` on the Mac. Only an absolute path inside the user's home folder that exists, and
+that the unit lists, is opened; anything else is refused.
 
 ## C10. Decided in review
 
-- Documents sit beside the unit file: `<units>/<slug>/<name>.md`.
 - No upstream review first: the page and its routes are owned here.
+- The model is the reference, not the first version of this change.
