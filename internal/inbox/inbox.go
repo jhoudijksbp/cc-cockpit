@@ -66,6 +66,10 @@ type Model struct {
 	// Notice is shown under the list when there is no other message.
 	Notice string
 	Now    func() time.Time
+	// Prefs is how the list is shown at the start; SavePrefs keeps a change
+	// (nil: the change lasts until the inbox closes).
+	Prefs     Prefs
+	SavePrefs func(Prefs) error
 
 	snap     session.Snapshot
 	rows     []session.Session
@@ -276,6 +280,17 @@ func (m Model) key(k tea.KeyMsg) (tea.Model, tea.Cmd) {
 	case "p":
 		m.previewOpen = !m.previewOpen
 		m.previewFor, m.preview, m.previewErr = "", nil, nil
+		return m, m.capture()
+	case "i":
+		m.Prefs.IdleOpen = !m.Prefs.IdleOpen
+		m.savePrefs()
+		m.keepCursor()
+		return m, m.capture()
+	case "a":
+		h := nextIdleAfter(m.Prefs.IdleAfter())
+		m.Prefs.IdleAfterHours = &h
+		m.savePrefs()
+		m.keepCursor()
 		return m, m.capture()
 	case "n":
 		return m, m.loadPresets(false, nil, nil)
@@ -548,39 +563,86 @@ func (m *Model) resort() {
 	names.Apply(rows, get, m.defaultPresets())
 	order.Sort(rows, m.Prio.Get)
 	m.rows = rows
-	if _, ok := m.selected(); !ok && len(rows) > 0 {
-		m.cursorID = rows[0].ID
+	m.keepCursor()
+}
+
+// keepCursor moves the cursor to the first row shown when its session is gone
+// or folded away under "Idle".
+func (m *Model) keepCursor() {
+	if _, ok := m.selected(); !ok {
+		if v := m.visible(); len(v) > 0 {
+			m.cursorID = v[0].ID
+		}
 	}
 }
 
-func (m Model) index() int {
-	for i, r := range m.rows {
-		if r.ID == m.cursorID {
-			return i
+// savePrefs keeps the view's settings; a failure is said under the list.
+func (m *Model) savePrefs() {
+	if m.SavePrefs == nil {
+		return
+	}
+	if err := m.SavePrefs(m.Prefs); err != nil {
+		m.msg = "Cannot keep the view settings: " + err.Error()
+	}
+}
+
+// sections splits the sorted rows as the web page's inbox view does: "Needs
+// you" (waiting, and your turn for less than the idle setting), "Agents at
+// work" (the rest) and "Idle" (your turn for longer). Each keeps the order.
+func (m Model) sections() (needs, work, idle []session.Session) {
+	h, now := m.Prefs.IdleAfter(), m.now()
+	for _, r := range m.rows {
+		switch {
+		case isOld(r, h, now):
+			idle = append(idle, r)
+		case session.NeedsYou(r.Status):
+			needs = append(needs, r)
+		default:
+			work = append(work, r)
 		}
 	}
-	return -1
+	return needs, work, idle
+}
+
+// visible are the rows the cursor moves over, in the order shown: "Idle" only
+// when it is open.
+func (m Model) visible() []session.Session {
+	needs, work, idle := m.sections()
+	v := append(needs, work...)
+	if m.Prefs.IdleOpen {
+		v = append(v, idle...)
+	}
+	return v
 }
 
 func (m Model) selected() (session.Session, bool) {
-	if i := m.index(); i >= 0 {
-		return m.rows[i], true
+	for _, r := range m.visible() {
+		if r.ID == m.cursorID {
+			return r, true
+		}
 	}
 	return session.Session{}, false
 }
 
 func (m *Model) move(d int) {
-	if len(m.rows) == 0 {
+	v := m.visible()
+	if len(v) == 0 {
 		return
 	}
-	i := m.index() + d
+	i := -1
+	for j, r := range v {
+		if r.ID == m.cursorID {
+			i = j
+		}
+	}
+	i += d
 	if i < 0 {
 		i = 0
 	}
-	if i >= len(m.rows) {
-		i = len(m.rows) - 1
+	if i >= len(v) {
+		i = len(v) - 1
 	}
-	m.cursorID = m.rows[i].ID
+	m.cursorID = v[i].ID
 }
 
 var (
@@ -603,16 +665,18 @@ func (m Model) View() string {
 		return ""
 	}
 	var b strings.Builder
-	waiting, idle := 0, 0
-	for _, r := range m.rows {
-		switch r.Status {
-		case session.Waiting:
+	needs, working, idle := m.sections()
+	waiting := 0
+	for _, r := range needs {
+		if r.Status == session.Waiting {
 			waiting++
-		case session.Idle:
-			idle++
 		}
 	}
-	b.WriteString(title.Render(fmt.Sprintf("cc-cockpit · %d waiting · %d your turn · %d sessions", waiting, idle, len(m.rows))))
+	head := fmt.Sprintf("cc-cockpit · %d waiting · %d your turn", waiting, len(needs)-waiting)
+	if len(idle) > 0 {
+		head += fmt.Sprintf(" · %d idle", len(idle))
+	}
+	b.WriteString(title.Render(fmt.Sprintf("%s · %d sessions", head, len(m.rows))))
 	if t := m.total(); t != "" {
 		b.WriteString(dim.Render(" · " + t))
 	}
@@ -632,15 +696,6 @@ func (m Model) View() string {
 		b.WriteString(dim.Render("No Claude Code sessions running.") + "\n")
 	}
 	if len(m.rows) > 0 {
-		// The rows are sorted so that those needing the user come first.
-		var needs, working []session.Session
-		for _, r := range m.rows {
-			if session.NeedsYou(r.Status) {
-				needs = append(needs, r)
-			} else {
-				working = append(working, r)
-			}
-		}
 		b.WriteString(title.Render("Needs you") + "\n")
 		if len(needs) == 0 {
 			b.WriteString(dim.Render("  Nothing needs you right now.") + "\n")
@@ -649,6 +704,17 @@ func (m Model) View() string {
 		if len(working) > 0 {
 			b.WriteString("\n" + dim.Render("Agents at work") + "\n")
 			m.writeRows(&b, working)
+		}
+		if len(idle) > 0 {
+			// Folded by default: i opens it, a changes after how long.
+			fold := "▸ "
+			if m.Prefs.IdleOpen {
+				fold = "▾ "
+			}
+			b.WriteString("\n" + dim.Render(fmt.Sprintf("%sIdle (%d) · after %s", fold, len(idle), IdleLabel(m.Prefs.IdleAfter()))) + "\n")
+			if m.Prefs.IdleOpen {
+				m.writeRows(&b, idle)
+			}
 		}
 	}
 	if m.previewOpen {
@@ -669,7 +735,12 @@ func (m Model) View() string {
 	if m.Names != nil {
 		keys = "enter jump · n new task · e edit presets · r name · p preview · 1-9 priority · ↑↓ move · q close"
 	}
-	b.WriteString(dim.Render(keys))
+	fold := "i show idle"
+	if m.Prefs.IdleOpen {
+		fold = "i hide idle"
+	}
+	b.WriteString(dim.Render(keys) + "\n")
+	b.WriteString(dim.Render(fold + " · a idle after " + IdleLabel(m.Prefs.IdleAfter())))
 	return b.String()
 }
 

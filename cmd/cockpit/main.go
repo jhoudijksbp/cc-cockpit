@@ -173,6 +173,7 @@ func runInbox(args []string) error {
 	url := config.FeedURL()
 	pv := &hub.Previewer{R: jump.Exec{}}
 	presetsPath := filepath.Join(config.Dir(), presets.FileName)
+	prefsPath := filepath.Join(config.StateDir(), inbox.PrefsFileName)
 	prices, err := cost.Load(filepath.Join(config.Dir(), cost.FileName))
 	notice := "Costs are estimates at list prices of " + cost.BuiltinDate + "; on a subscription nothing is billed per token."
 	if err != nil {
@@ -200,8 +201,10 @@ func runInbox(args []string) error {
 		RenameWindow: func(container, name string) error {
 			return hub.RenameWindow(jump.Exec{}, container, name, time.Now())
 		},
-		Prices: prices,
-		Notice: notice,
+		Prices:    prices,
+		Notice:    notice,
+		Prefs:     inbox.LoadPrefs(prefsPath),
+		SavePrefs: func(p inbox.Prefs) error { return inbox.SavePrefs(prefsPath, p) },
 	}
 	_, err = tea.NewProgram(m, tea.WithAltScreen()).Run()
 	return err
