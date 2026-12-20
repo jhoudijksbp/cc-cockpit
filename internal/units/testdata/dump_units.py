@@ -1,5 +1,5 @@
 """Prints {slug: text} as JSON: what the Python cockpit helper writes for each unit file in a
-folder when it loads and dumps it unchanged (read_unit, drop_temporary_sessions, dump_unit).
+folder when it loads and dumps it unchanged (read_unit, dump_unit).
 Run:  uv run --no-project --with pyyaml python -I dump_units.py <folder>
 """
 import json
@@ -12,10 +12,6 @@ import yaml
 FM_COMMENT = "# Written by the cockpit helper; edit the body below, not this block.\n"
 FM_RE = re.compile(r"^---\n(.*?)\n---\n?(.*)$", re.S)
 SLUG_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]*$")
-
-
-def temporary(sid):
-    return str(sid).startswith(("pid:", "tty:"))
 
 
 out = {}
@@ -31,8 +27,6 @@ for path in sorted(Path(sys.argv[1]).glob("*.md")):
         continue
     if not isinstance(meta, dict) or not meta.get("name"):
         continue
-    if isinstance(meta.get("sessions"), list):
-        meta["sessions"] = [s for s in meta["sessions"] if not temporary(s)]
     fm = yaml.safe_dump(meta, sort_keys=False, allow_unicode=True, default_flow_style=None, width=100000)
     out[path.stem] = f"---\n{FM_COMMENT}{fm}---\n{m.group(2)}"
 print(json.dumps(out))

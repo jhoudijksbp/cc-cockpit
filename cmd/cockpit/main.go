@@ -12,9 +12,11 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
 	"os"
@@ -42,6 +44,7 @@ import (
 	"cc-cockpit/internal/priority"
 	"cc-cockpit/internal/session"
 	"cc-cockpit/internal/status"
+	"cc-cockpit/internal/units"
 	"cc-cockpit/internal/web"
 )
 
@@ -55,6 +58,7 @@ const usage = `usage: cockpit <command>
   status          one line for the tmux status bar
   jump <session>  switch tmux to the pane of that session ID
   open <session>  what a click on a notification runs: jump there and bring Ghostty forward
+  units           list the context units (--json for the machine view; --units <dir>)
   feed            serve the sessions (runs in the feed container)
   version         print the version
 `
@@ -73,6 +77,8 @@ func main() {
 		err = runInbox(args)
 	case "web":
 		err = runWeb(args)
+	case "units":
+		err = runUnits(args, os.Stdout)
 	case "window":
 		// tmux's run-shell shows standard output, not standard error.
 		out = os.Stdout
@@ -278,6 +284,47 @@ func (o *originFlag) Set(v string) error {
 	return nil
 }
 
+// runUnits prints the context units of the units folder without a server:
+// the JSON view with --json, else a short list. It writes no file.
+func runUnits(args []string, w io.Writer) error {
+	fs := flag.NewFlagSet("units", flag.ExitOnError)
+	unitsDir := fs.String("units", "", "folder of context unit files (default: units in the config file)")
+	asJSON := fs.Bool("json", false, "print the JSON view (version 1) instead of a list")
+	_ = fs.Parse(args)
+	dir := config.Units()
+	if *unitsDir != "" {
+		dir = *unitsDir
+	}
+	if home, err := os.UserHomeDir(); err == nil && (dir == "~" || strings.HasPrefix(dir, "~/")) {
+		dir = filepath.Join(home, dir[1:])
+	}
+	if dir == "" {
+		return errors.New("no units folder: pass --units <dir> or set units= in the config file")
+	}
+	us, errs, err := units.Load(dir, nil)
+	if err != nil {
+		return err
+	}
+	for _, e := range errs {
+		fmt.Fprintln(os.Stderr, "cockpit: skipped", e)
+	}
+	v := units.BuildView(dir, us)
+	if *asJSON {
+		return json.NewEncoder(w).Encode(v)
+	}
+	for _, u := range v.Units {
+		where := "parked"
+		switch {
+		case u.Ongoing:
+			where = "ongoing"
+		case u.Rank != nil:
+			where = fmt.Sprintf("P%d", *u.Rank)
+		}
+		fmt.Fprintf(w, "%-8s %s (%s): %d open tasks\n", where, u.Name, u.Slug, len(u.Tasks))
+	}
+	return nil
+}
+
 // runWeb serves the web page on the host, where tmux and the stores are.
 func runWeb(args []string) error {
 	fs := flag.NewFlagSet("web", flag.ExitOnError)
@@ -286,8 +333,9 @@ func runWeb(args []string) error {
 	fs.Var(&origins, "origin", "extra origin allowed to call the API, e.g. http://127.0.0.1:8000 (repeatable)")
 	unitsDir := fs.String("units", "", "folder of context unit files (default: units in the config file)")
 	histFile := fs.String("history", "", "file of ended sessions, for Resume (default: history in the config file)")
+	unitStateFile := fs.String("unit-state", "", "file of the sessions, task links and launch of the units (default: unit_state in the config file, else unit-state.json in the state folder)")
 	syncCmd := fs.String("sync-command", "", "shell command behind Sync now (default: sync_command in the config file)")
-	template := fs.String("unit-template", "", "template for a new unit file (default: unit_template in the config file)")
+	template := fs.String("unit-template", "", "template for a new unit file (default: unit_template in the config file, else a built-in body)")
 	_ = fs.Parse(args)
 	if err := web.ValidateListen(*listen); err != nil {
 		return err
@@ -325,9 +373,13 @@ func runWeb(args []string) error {
 	if *unitsDir != "" {
 		units = tilde(*unitsDir)
 	}
-	histPath := config.History()
+	histPath := config.History(units)
 	if *histFile != "" {
 		histPath = tilde(*histFile)
+	}
+	unitState := config.UnitState(units)
+	if *unitStateFile != "" {
+		unitState = tilde(*unitStateFile)
 	}
 	var hist *history.Store
 	if histPath != "" && units != "" {
@@ -337,7 +389,7 @@ func runWeb(args []string) error {
 	if *syncCmd != "" {
 		sync = *syncCmd
 	}
-	unitTemplate := config.UnitTemplate(units)
+	unitTemplate := config.UnitTemplate()
 	if *template != "" {
 		unitTemplate = tilde(*template)
 	}
@@ -345,6 +397,7 @@ func runWeb(args []string) error {
 		History:      hist,
 		SyncCommand:  sync,
 		UnitsDir:     units,
+		UnitState:    unitState,
 		UnitTemplate: unitTemplate,
 		Port:         ln.Addr().(*net.TCPAddr).Port,
 		Origins:      origins,
@@ -365,6 +418,7 @@ func runWeb(args []string) error {
 	})
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+	h.MigrateUnits()
 	if hist != nil { // the history is also kept while no page is open
 		h.SweepPrompts()
 		go func() {

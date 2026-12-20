@@ -29,7 +29,8 @@ const (
 	Flush = 5 * time.Minute
 	// ObserveEvery is how often the observer looks at the feed.
 	ObserveEvery = 30 * time.Second
-	// EndedAfter is how long the feed must not list a session before it counts as ended.
+	// EndedAfter is how long the feed must not list a session before it counts
+	// as ended, unless the feed confirmed its end (Confirm).
 	EndedAfter = 90 * time.Second
 	// ResumeGuard is the window in which one session is resumed once.
 	ResumeGuard = 60 * time.Second
@@ -74,6 +75,8 @@ type Store struct {
 	live    map[string]bool
 	saved   time.Time
 	resumed map[string]time.Time
+	// confirmed are sessions whose end the feed saw for certain (in memory only).
+	confirmed map[string]bool
 }
 
 // Open reads the history file; a missing or unreadable file is an empty
@@ -83,7 +86,7 @@ func Open(path string, now func() time.Time) *Store {
 	if now == nil {
 		now = time.Now
 	}
-	s := &Store{path: path, now: now, entries: map[string]Entry{}, live: map[string]bool{}, resumed: map[string]time.Time{}}
+	s := &Store{path: path, now: now, entries: map[string]Entry{}, live: map[string]bool{}, resumed: map[string]time.Time{}, confirmed: map[string]bool{}}
 	s.load()
 	return s
 }
@@ -176,6 +179,7 @@ func (s *Store) Observe(seen []Seen) {
 			continue
 		}
 		live[v.ID] = true
+		delete(s.confirmed, v.ID) // runs (again)
 		old, had := s.entries[v.ID]
 		e := Entry{Title: v.Title, Unit: v.Unit, Repo: v.Repo, Worktree: v.Worktree, Launch: v.Launch, LastSeen: stamp}
 		if e.Launch == nil {
@@ -235,6 +239,9 @@ func (s *Store) save() error {
 	if err != nil {
 		return err
 	}
+	if err := os.MkdirAll(filepath.Dir(s.path), 0o700); err != nil {
+		return err
+	}
 	tmp := filepath.Join(filepath.Dir(s.path), "."+filepath.Base(s.path)+".tmp")
 	if err := os.WriteFile(tmp, b, 0o600); err != nil {
 		_ = os.Remove(tmp)
@@ -264,6 +271,28 @@ func (s *Store) Rekey(moves map[string]string) {
 	s.saved = time.Time{}
 }
 
+// Confirm notes sessions whose end the feed confirmed (session.Snapshot.Ended):
+// they count as ended at once, without the EndedAfter wait. Pass the feed's
+// whole list each time: it replaces the last one. A session seen live again
+// is no longer confirmed.
+func (s *Store) Confirm(ids []string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.confirmed = map[string]bool{}
+	for _, id := range ids {
+		if _, ok := s.entries[id]; ok {
+			s.confirmed[id] = true
+		}
+	}
+}
+
+// Confirmed says whether the feed confirmed the session's end.
+func (s *Store) Confirmed(id string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.confirmed[id]
+}
+
 // Get is the entry of a session.
 func (s *Store) Get(id string) (Entry, bool) {
 	s.mu.Lock()
@@ -281,7 +310,8 @@ type Ended struct {
 
 // EndedIn lists the sessions last seen in the unit group that no longer run,
 // newest first (at most MaxRecent). Sessions that were seen less than
-// EndedAfter ago, or longer than Days ago, are left out.
+// EndedAfter ago (unless their end is confirmed), or longer than Days ago,
+// are left out.
 func (s *Store) EndedIn(key string, live map[string]bool) []Ended {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -290,7 +320,7 @@ func (s *Store) EndedIn(key string, live map[string]bool) []Ended {
 	var out []Ended
 	for id, e := range s.entries {
 		at, ok := ParseStamp(e.LastSeen)
-		if e.Unit != key || live[id] || !ok || at.Before(cutoff) || now.Sub(at) < EndedAfter {
+		if e.Unit != key || live[id] || !ok || at.Before(cutoff) || (now.Sub(at) < EndedAfter && !s.confirmed[id]) {
 			continue
 		}
 		out = append(out, Ended{id, e, at})
@@ -309,9 +339,10 @@ func (s *Store) EndedIn(key string, live map[string]bool) []Ended {
 
 // StartResume checks that the session may be resumed now: it is known, was last
 // seen longer than EndedAfter ago and is not being resumed already. The reason
-// is "" when it may; MarkResumed then starts the guard window. A restart (the
-// user quit the session on purpose, and the caller has just checked the feed no
-// longer lists it) skips the EndedAfter wait.
+// is "" when it may; MarkResumed then starts the guard window. A confirmed end
+// (Confirm) and a restart (the user quit the session on purpose, and the caller
+// has just checked the feed no longer lists it) skip the EndedAfter wait; the
+// guard window always applies.
 func (s *Store) StartResume(id string, restart bool) (Entry, string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -320,7 +351,7 @@ func (s *Store) StartResume(id string, restart bool) (Entry, string) {
 		return Entry{}, "the cockpit has no record of this session"
 	}
 	now := s.now()
-	if at, ok := ParseStamp(e.LastSeen); ok && !restart && now.Sub(at) < EndedAfter {
+	if at, ok := ParseStamp(e.LastSeen); ok && !restart && !s.confirmed[id] && now.Sub(at) < EndedAfter {
 		return Entry{}, "this session was running moments ago; if it really ended, try again in a minute"
 	}
 	if t, ok := s.resumed[id]; ok && now.Sub(t) < ResumeGuard {
@@ -329,11 +360,19 @@ func (s *Store) StartResume(id string, restart bool) (Entry, string) {
 	return e, ""
 }
 
-// MarkResumed starts the guard window of a resume that was opened.
-func (s *Store) MarkResumed(id string) {
+// MarkResumed starts the guard window of a resume that was opened, and
+// remembers the launch it was opened with (nil keeps what was known): the
+// next Restart form starts from it even when the launcher of the new process
+// cannot be found by its terminal.
+func (s *Store) MarkResumed(id string, l *Launch) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	now := s.now()
+	if e, ok := s.entries[id]; ok && l != nil && len(l.Folders) > 0 && !sameLaunch(e.Launch, l) {
+		e.Launch = &Launch{Folders: append([]string{}, l.Folders...), Flags: append([]string{}, l.Flags...)}
+		s.entries[id] = e
+		s.saved = time.Time{} // written on the next pass
+	}
 	for k, t := range s.resumed {
 		if now.Sub(t) >= ResumeGuard {
 			delete(s.resumed, k)

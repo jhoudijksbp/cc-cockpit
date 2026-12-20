@@ -44,6 +44,9 @@ type Proc struct {
 // a line typed again cannot do more than the launch did.
 var argRe = regexp.MustCompile(`^[A-Za-z0-9._/@:=+~-]+$`)
 
+// shells run a launcher script: ps shows the shell first, then the script.
+var shells = map[string]bool{"bash": true, "sh": true, "zsh": true, "dash": true}
+
 // ParseLauncher returns the arguments of a launcher command line, without the
 // part after `--` (that is for Claude itself). ok is false when the line is
 // not a launcher or its arguments could not be launched again.
@@ -58,6 +61,10 @@ func ParseLauncher(command, launcher string) (args []string, ok bool) {
 	}
 	if i < 0 && len(words) > 0 && path.Base(words[0]) == launcher {
 		i = 0
+	}
+	// A launcher script as ps shows it run by its shell: bash ~/bin/claude-docker ...
+	if i < 0 && len(words) > 1 && shells[path.Base(words[0])] && path.Base(words[1]) == launcher {
+		i = 1
 	}
 	if i < 0 {
 		return nil, false
@@ -82,8 +89,11 @@ func ParseLauncher(command, launcher string) (args []string, ok bool) {
 
 // ParseProcs returns every launcher process on a terminal. Input is
 // `ps -A -o pid=,tty=,command=`.
+// A launch seen twice on one terminal with the same arguments (a shim that
+// starts the real launcher) counts once.
 func ParseProcs(ps, launcher string) []Proc {
 	var found []Proc
+	seen := map[string]bool{}
 	for _, line := range strings.Split(ps, "\n") {
 		f := strings.Fields(line)
 		if len(f) < 3 {
@@ -100,6 +110,11 @@ func ParseProcs(ps, launcher string) []Proc {
 		// The command is the rest of the line, as ps printed it.
 		cmd := strings.TrimSpace(line[strings.Index(line, f[1])+len(f[1]):])
 		if args, ok := ParseLauncher(cmd, launcher); ok {
+			key := tty + "\x00" + strings.Join(args, "\x00")
+			if seen[key] {
+				continue
+			}
+			seen[key] = true
 			found = append(found, Proc{PID: pid, TTY: tty, Args: args})
 		}
 	}

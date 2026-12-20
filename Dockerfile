@@ -11,6 +11,7 @@ COPY go.mod go.sum ./
 RUN go mod download
 COPY cmd ./cmd
 COPY internal ./internal
+COPY examples ./examples
 ARG VERSION=dev
 RUN go test ./... \
  && go build -trimpath -ldflags "-s -w -X main.version=${VERSION}" -o /out/cockpit-linux ./cmd/cockpit \

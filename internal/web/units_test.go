@@ -36,8 +36,12 @@ func TestStateUnits(t *testing.T) {
 	}
 	write("shop.md", "---\nname: Shop checkout\nkind: customer\npriority: 1\nrepos: [shop-web]\ntask_sessions:\n  s2: Fix the cart\nlinks:\n  - url: https://example.com/pr/1\n    label: PR\n    kind: gitlab-mr\n---\n## Open tasks\n- [ ] (Jan) Fix the cart (due 2026-12-15)\n- [ ] Write notes\n")
 	write("old.md", "---\nname: Old thing\nstatus: parked\nrepos: [legacy]\nsessions: [s4]\n---\n")
+	write("zeta.md", "---\nname: zeta done\nkind: customer\nstatus: archived\n---\n")
+	write("alpha.md", "---\nname: Alpha done\nstatus: archived\n---\n")
 	write("broken.md", "no frontmatter")
 	e.srv.cfg.UnitsDir = dir
+	e.srv.cfg.UnitState = filepath.Join(t.TempDir(), "unit-state.json")
+	e.srv.MigrateUnits() // the files carry sessions and task links the old way
 
 	var st struct {
 		Units struct {
@@ -65,6 +69,11 @@ func TestStateUnits(t *testing.T) {
 				Key      string        `json:"key"`
 				Sessions []SessionView `json:"sessions"`
 			} `json:"parked"`
+			Archived []struct {
+				Key  string `json:"key"`
+				Name string `json:"name"`
+				Kind string `json:"kind"`
+			} `json:"archived"`
 			NeedsYou []struct {
 				ID   string `json:"id"`
 				Unit string `json:"unit"`
@@ -99,6 +108,9 @@ func TestStateUnits(t *testing.T) {
 	}
 	if len(u.Parked) != 1 || u.Parked[0].Key != "old" || len(u.Parked[0].Sessions) != 1 {
 		t.Fatalf("parked: %+v", u.Parked)
+	}
+	if len(u.Archived) != 2 || u.Archived[0].Key != "alpha" || u.Archived[0].Name != "Alpha done" || u.Archived[1].Key != "zeta" || u.Archived[1].Kind != "customer" {
+		t.Fatalf("archived: %+v", u.Archived)
 	}
 	if len(u.NeedsYou) != 2 || u.NeedsYou[0].ID != "s1" || u.NeedsYou[0].Unit != "shop" || u.NeedsYou[1].ID != "s3" {
 		t.Fatalf("needsYou: %+v", u.NeedsYou)

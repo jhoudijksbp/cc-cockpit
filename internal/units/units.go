@@ -1,7 +1,8 @@
-// Package units reads context units: Markdown files with YAML frontmatter in
-// one folder, each a piece of work (a project, an area) with repos, open
-// tasks and the sessions that belong to it. Read-only: nothing here writes a
-// unit file.
+// Package units reads context units: a folder <slug>/ with an index.md (a
+// legacy <slug>.md still counts) with YAML frontmatter, in one folder, each a piece of work (a project, an area) with repos, open
+// tasks and the sessions that belong to it. Reading only: what the server
+// keeps per unit at run time (sessions, task links, launch) is in the unit
+// state (state.go), not in the file; writing is in write.go.
 package units
 
 import (
@@ -10,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"sort"
 	"strings"
 
 	"gopkg.in/yaml.v3"
@@ -30,30 +32,36 @@ type Link struct {
 
 // Unit is one context unit file.
 type Unit struct {
-	Slug         string
-	Name         string
-	Kind         string
-	Parents      []string
-	Priority     int
-	Status       string // active | parked | closed
-	Ongoing      bool
-	Repos        []string
-	Sessions     []string
-	TaskSessions map[string]string // session ID -> text of the task it was started for
+	Slug     string
+	Name     string
+	Kind     string
+	Parents  []string
+	Priority int
+	Status   string // active | parked | archived
+	Ongoing  bool
+	Repos    []string
+	// Sessions are the IDs pinned to the unit, from the unit state.
+	Sessions []string
+	// TaskSessions maps a session ID to the text of the task it was started
+	// for, from the unit state.
+	TaskSessions map[string]string
 	Links        []Link
 	Tasks        []Task
+	// Body is the unit file's body, everything after the frontmatter, as it is
+	// in the file (CRLF read as LF). A session gets it whole.
+	Body string
 	// Presets are the names or labels of the presets this unit starts sessions
 	// from (frontmatter `presets`).
 	Presets []string
-	// Launch is the `launch` key (folders and flags): the last start from the
-	// page in this unit, or an old hand-written key. Read as a suggestion.
+	// Launch is the last start from the page in this unit (the unit state), or
+	// else a hand-written `launch` key of the file. Read as a suggestion.
 	Launch *Launch
 }
 
 // Launch is how a session was started: workspace folders and launcher flags.
 type Launch struct {
-	Folders []string
-	Flags   []string
+	Folders []string `json:"folders"`
+	Flags   []string `json:"flags"`
 }
 
 var (
@@ -62,15 +70,45 @@ var (
 		"link": true, "slack-thread": true, "slack-channel": true, "slack-dm": true, "slack-group": true,
 		"github-pr": true, "github-issue": true, "github-repo": true,
 		"gitlab-mr": true, "gitlab-issue": true, "gitlab-repo": true,
+		"path": true,
 	}
 )
 
-// Load reads every unit in dir. Unreadable files are skipped and reported in
-// errs as "<file>: <reason>"; err is set when the folder itself cannot be read.
-func Load(dir string) (us []Unit, errs []string, err error) {
+// pageName is the unit's page inside its folder.
+const pageName = "index.md"
+
+// found is one unit page on disk.
+type found struct {
+	slug   string
+	path   string // the page file
+	label  string // the file as errors name it: "<slug>/index.md" or "<slug>.md"
+	legacy bool   // the old layout: <slug>.md beside the folders
+}
+
+// discover lists the unit pages of dir. A unit is <slug>/index.md; a legacy
+// <slug>.md is one too, unless <slug>/index.md exists (the folder wins and the
+// file is reported in errs). A folder without index.md is not a unit, and the
+// other files of a unit's folder are never looked at.
+func discover(dir string) (list []found, errs []string, err error) {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		return nil, nil, err
+	}
+	folders := map[string]bool{}
+	for _, e := range entries {
+		name := e.Name()
+		if !slugRe.MatchString(name) || reservedSlug(name) {
+			continue
+		}
+		if fi, err := os.Stat(filepath.Join(dir, name)); err != nil || !fi.IsDir() {
+			continue
+		}
+		page := filepath.Join(dir, name, pageName)
+		if fi, err := os.Stat(page); err != nil || !fi.Mode().IsRegular() {
+			continue
+		}
+		folders[name] = true
+		list = append(list, found{slug: name, path: page, label: name + "/" + pageName})
 	}
 	for _, e := range entries {
 		name := e.Name()
@@ -78,18 +116,54 @@ func Load(dir string) (us []Unit, errs []string, err error) {
 			continue
 		}
 		slug := strings.TrimSuffix(name, ".md")
-		if !slugRe.MatchString(slug) || slug == "ambiguous" || slug == "index" {
+		if !slugRe.MatchString(slug) || reservedSlug(slug) {
 			continue
 		}
-		raw, err := os.ReadFile(filepath.Join(dir, name))
-		if err != nil {
-			errs = append(errs, name+": "+err.Error())
+		if folders[slug] {
+			errs = append(errs, name+": ignored, "+slug+"/"+pageName+" exists (the folder wins; delete this file)")
 			continue
 		}
-		u, err := Parse(slug, string(raw))
+		list = append(list, found{slug: slug, path: filepath.Join(dir, name), label: name, legacy: true})
+	}
+	sort.Slice(list, func(i, j int) bool { return list[i].slug < list[j].slug })
+	return list, errs, nil
+}
+
+// pageFile is the page file of a unit that exists: the folder's index.md, else
+// the legacy file, else (a unit not written yet) the place a new one goes.
+func pageFile(dir, slug string) string {
+	idx := filepath.Join(dir, slug, pageName)
+	if fi, err := os.Stat(idx); err == nil && fi.Mode().IsRegular() {
+		return idx
+	}
+	old := filepath.Join(dir, slug+".md")
+	if _, err := os.Stat(old); err == nil {
+		return old
+	}
+	return idx
+}
+
+// Load reads every unit in dir and puts the unit state on it (nil is an empty
+// state). Unreadable pages are skipped and reported in errs as
+// "<file>: <reason>"; err is set when the folder itself cannot be read.
+func Load(dir string, st *State) (us []Unit, errs []string, err error) {
+	list, errs, err := discover(dir)
+	if err != nil {
+		return nil, nil, err
+	}
+	for _, f := range list {
+		raw, err := os.ReadFile(f.path)
 		if err != nil {
-			errs = append(errs, name+": "+err.Error())
+			errs = append(errs, f.label+": "+err.Error())
 			continue
+		}
+		u, err := Parse(f.slug, string(raw))
+		if err != nil {
+			errs = append(errs, f.label+": "+err.Error())
+			continue
+		}
+		if st != nil {
+			u.applyState(st.Units[f.slug])
 		}
 		us = append(us, u)
 	}
@@ -124,7 +198,9 @@ func split(text string) (front, body string, ok bool) {
 	return "", "", false
 }
 
-// Parse reads one unit file's text.
+// Parse reads one unit file's text. The `sessions` and `task_sessions` keys
+// are not read (the unit state holds them); a `launch` key is, as the
+// hand-written fallback.
 func Parse(slug, text string) (Unit, error) {
 	front, body, ok := split(text)
 	if !ok {
@@ -157,23 +233,13 @@ func build(slug string, m map[string]any, body string) (Unit, error) {
 	if p, ok := m["priority"].(int); ok {
 		u.Priority = p
 	}
-	if s, _ := m["status"].(string); s == "active" || s == "parked" || s == "closed" {
+	if s, _ := m["status"].(string); s == "closed" { // the old name of archived
+		u.Status = "archived"
+	} else if s == "active" || s == "parked" || s == "archived" {
 		u.Status = s
 	}
 	u.Ongoing, _ = m["ongoing"].(bool)
 	u.Repos = strs(m["repos"])
-	for _, id := range strs(m["sessions"]) {
-		if !synthetic(id) {
-			u.Sessions = append(u.Sessions, id)
-		}
-	}
-	if ts, ok := m["task_sessions"].(map[string]any); ok {
-		for id, v := range ts {
-			if t, ok := v.(string); ok && t != "" && !synthetic(id) {
-				u.TaskSessions[id] = t
-			}
-		}
-	}
 	if ls, ok := m["links"].([]any); ok {
 		for _, it := range ls {
 			lm, ok := it.(map[string]any)
@@ -182,10 +248,17 @@ func build(slug string, m map[string]any, body string) (Unit, error) {
 			}
 			url, ok1 := lm["url"].(string)
 			label, ok2 := lm["label"].(string)
-			if !ok1 || !ok2 || !strings.HasPrefix(url, "https://") {
+			kind, _ := lm["kind"].(string)
+			if !ok1 || !ok2 {
 				continue
 			}
-			kind, _ := lm["kind"].(string)
+			if kind == "path" {
+				if !validPath(url) {
+					continue
+				}
+			} else if !strings.HasPrefix(url, "https://") {
+				continue
+			}
 			if !linkKinds[kind] {
 				kind = "link"
 			}
@@ -195,6 +268,7 @@ func build(slug string, m map[string]any, body string) (Unit, error) {
 	u.Presets = strs(m["presets"])
 	u.Launch = readLaunch(m["launch"])
 	u.Tasks = OpenTasks(body)
+	u.Body = body
 	return u, nil
 }
 

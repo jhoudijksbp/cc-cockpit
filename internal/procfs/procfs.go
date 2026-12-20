@@ -95,15 +95,28 @@ var sessionDir = regexp.MustCompile(`/claude-[0-9]+/[^/]+/([0-9a-f]{8}-[0-9a-f]{
 // SessionID returns the ID of the session a Claude Code process runs, from
 // the files it holds open; "" when none tells. The format is internal to
 // Claude Code, so this is a best effort.
+//
+// Standard input, output and error (fds 0-2), and other fds on the same
+// files (the runtime duplicates them), are left out: they are inherited, not
+// opened. A claude started from a session's shell (claude mcp serve, claude
+// -p) writes to that shell's output file in the session's folder, and would
+// otherwise be taken for a second process of that session, which turns both
+// rows unknown.
 func SessionID(root string, hostPID int) string {
 	dir := filepath.Join(root, strconv.Itoa(hostPID), "fd")
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		return ""
 	}
+	stdio := map[string]bool{}
+	for _, fd := range []string{"0", "1", "2"} {
+		if link, err := os.Readlink(filepath.Join(dir, fd)); err == nil {
+			stdio[link] = true
+		}
+	}
 	for _, e := range entries {
 		link, err := os.Readlink(filepath.Join(dir, e.Name()))
-		if err != nil {
+		if err != nil || stdio[link] {
 			continue
 		}
 		if m := sessionDir.FindStringSubmatch(link); m != nil {

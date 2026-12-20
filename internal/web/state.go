@@ -132,6 +132,9 @@ func (s *Server) build(snap session.Snapshot, feedErr error) State {
 	}
 	st.Groups = groups.list
 	if s.cfg.UnitsDir != "" {
+		if s.cfg.History != nil {
+			s.cfg.History.Confirm(endedIDs(snap))
+		}
 		st.Units = s.buildUnits(feedRows, prio)
 	}
 	return st

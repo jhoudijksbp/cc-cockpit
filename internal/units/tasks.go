@@ -27,8 +27,8 @@ var (
 func cutFirst(s string, loc []int) string { return s[:loc[0]] + s[loc[1]:] }
 
 // ParseTask reads the text after "- [ ] ": optional owner "(Name)" first,
-// "(due YYYY-MM-DD)" and "(waiting on Name)" anywhere. An invalid date stays
-// in the text.
+// "(due YYYY-MM-DD)" and "(waiting on Name)" anywhere. An invalid date stays in
+// the text.
 func ParseTask(raw string, line int) Task {
 	text := strings.TrimSpace(raw)
 	due := ""

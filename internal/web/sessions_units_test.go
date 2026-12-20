@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -52,6 +53,7 @@ func unitEnv(t *testing.T, ss ...session.Session) *unitEnvT {
 	u.hist = history.Open(filepath.Join(root, "sessions.json"), func() time.Time { return *u.clock })
 	e.srv.cfg.Now = func() time.Time { return *u.clock }
 	e.srv.cfg.UnitsDir, e.srv.cfg.History, e.srv.cfg.Home = dir, u.hist, home
+	e.srv.cfg.UnitState = filepath.Join(root, "state", "unit-state.json")
 	e.srv.cfg.PromptDir = filepath.Join(root, "prompts")
 	e.srv.cfg.PaneOf = func(c string) (string, error) {
 		if c == "c-new" {
@@ -70,7 +72,10 @@ func unitEnv(t *testing.T, ss ...session.Session) *unitEnvT {
 
 func (u *unitEnvT) unitFile(t *testing.T, slug string) string {
 	t.Helper()
-	b, err := os.ReadFile(filepath.Join(u.dir, slug+".md"))
+	b, err := os.ReadFile(filepath.Join(u.dir, slug, "index.md"))
+	if err != nil {
+		b, err = os.ReadFile(filepath.Join(u.dir, slug+".md")) // not migrated
+	}
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -114,11 +119,56 @@ func (u *unitEnvT) ended(t *testing.T, id string, launch *history.Launch) {
 	u.srv.Observe()
 }
 
-// withTaskLink adds a task_sessions entry to the shop unit.
+// unitState is the unit state of a unit as the server keeps it (the state
+// file, not the unit file): its sessions, task links and launch.
+func (u *unitEnvT) unitState(t *testing.T, slug string) (sessions []string, links map[string]string, launch map[string]any) {
+	t.Helper()
+	b, err := os.ReadFile(u.srv.cfg.UnitState)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, nil, nil
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	var st struct {
+		Units map[string]struct {
+			Sessions     []string          `json:"sessions"`
+			TaskSessions map[string]string `json:"task_sessions"`
+			Launch       map[string]any    `json:"launch"`
+		} `json:"units"`
+	}
+	if err := json.Unmarshal(b, &st); err != nil {
+		t.Fatal(err)
+	}
+	e := st.Units[slug]
+	return e.Sessions, e.TaskSessions, e.Launch
+}
+
+// withTaskLink links a session to a task of the shop unit in the unit state
+// (replacing the unit's links).
 func (u *unitEnvT) withTaskLink(t *testing.T, id, task string) {
 	t.Helper()
-	text := strings.Replace(shopUnit, "---\n## Open", "task_sessions:\n  "+id+": "+task+"\n---\n## Open", 1)
-	if err := os.WriteFile(filepath.Join(u.dir, "shop.md"), []byte(text), 0o644); err != nil {
+	st := map[string]any{"version": 1}
+	if b, err := os.ReadFile(u.srv.cfg.UnitState); err == nil {
+		if err := json.Unmarshal(b, &st); err != nil {
+			t.Fatal(err)
+		}
+	}
+	units, _ := st["units"].(map[string]any)
+	if units == nil {
+		units = map[string]any{}
+	}
+	shop, _ := units["shop"].(map[string]any)
+	if shop == nil {
+		shop = map[string]any{}
+	}
+	shop["task_sessions"] = map[string]string{id: task}
+	units["shop"], st["units"] = shop, units
+	b, _ := json.Marshal(st)
+	if err := os.MkdirAll(filepath.Dir(u.srv.cfg.UnitState), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(u.srv.cfg.UnitState, b, 0o600); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -222,8 +272,11 @@ func TestResumeOpensTheSessionInTmuxAndPutsItBackInTheUnit(t *testing.T) {
 	if shop == nil || len(shop.Sessions) != 1 || shop.Sessions[0].ID != "new" || shop.Sessions[0].Task != "Write notes" {
 		t.Fatalf("shop: %+v", shop)
 	}
-	if !strings.Contains(u.unitFile(t, "shop"), "sessions: [new]") {
-		t.Errorf("not in sessions:\n%s", u.unitFile(t, "shop"))
+	if ss, _, _ := u.unitState(t, "shop"); !reflect.DeepEqual(ss, []string{"new"}) {
+		t.Errorf("not in the state's sessions: %v", ss)
+	}
+	if strings.Contains(u.unitFile(t, "shop"), "sessions:") {
+		t.Errorf("the unit file got sessions:\n%s", u.unitFile(t, "shop"))
 	}
 }
 
@@ -466,6 +519,9 @@ func TestATypedLaunchStartsOnceTheMacSaysYes(t *testing.T) {
 		if strings.Contains(u.unitFile(t, "shop"), "launch:") {
 			t.Error("launch written for a start that did not happen")
 		}
+		if _, _, l := u.unitState(t, "shop"); l != nil {
+			t.Errorf("launch in the state for a start that did not happen: %v", l)
+		}
 	}
 	c := &confirmFake{answer: true}
 	u.srv.cfg.Confirm = c.fn
@@ -617,16 +673,16 @@ func TestNewSessionForAUnitTaskWithAPrompt(t *testing.T) {
 	if shop == nil || len(shop.Sessions) != 1 || shop.Sessions[0].ID != "new" || shop.Sessions[0].Task != "Fix the cart" {
 		t.Fatalf("shop %+v", shop)
 	}
-	if got := u.unitFile(t, "shop"); !strings.Contains(got, "sessions: [new]") || !strings.Contains(got, "new: Fix the cart") {
-		t.Errorf("unit file:\n%s", got)
+	ss, links, launch := u.unitState(t, "shop")
+	if !reflect.DeepEqual(ss, []string{"new"}) || !reflect.DeepEqual(links, map[string]string{"new": "Fix the cart"}) {
+		t.Errorf("state: sessions %v, links %v", ss, links)
 	}
-	if strings.Contains(u.unitFile(t, "shop"), "[old") || strings.Contains(u.unitFile(t, "shop"), "old:") {
-		t.Error("old session claimed")
+	if got := u.unitFile(t, "shop"); strings.Contains(got, "sessions:") || strings.Contains(got, "task_sessions:") || strings.Contains(got, "launch:") {
+		t.Errorf("runtime state in the unit file:\n%s", got)
 	}
 	// The start is the unit's launch now: absolute folders and the flags.
-	want := "launch:\n  folders: [/Users/me/Projects/billing-api]\n  flags: [--gh]\n" // the presets file's ~
-	if got := u.unitFile(t, "shop"); !strings.Contains(got, want) {
-		t.Errorf("launch, want %q in:\n%s", want, got)
+	if want := map[string]any{"folders": []any{"/Users/me/Projects/billing-api"}, "flags": []any{"--gh"}}; !reflect.DeepEqual(launch, want) { // the presets file's ~
+		t.Errorf("launch %v, want %v", launch, want)
 	}
 }
 
@@ -651,18 +707,56 @@ func TestStartWithAFlagValueLeavesTheLaunchAlone(t *testing.T) {
 	if got := u.unitFile(t, "shop"); strings.Contains(got, "launch:") {
 		t.Errorf("launch written:\n%s", got)
 	}
+	if _, _, l := u.unitState(t, "shop"); l != nil {
+		t.Errorf("launch in the state: %v", l)
+	}
 }
 
-func TestNewSessionForAnAutoGroupMakesItAUnit(t *testing.T) {
+func TestNewSessionForAnAutoGroupMakesNoUnit(t *testing.T) {
 	u := unitEnv(t, sess("old", "/workspaces/tools", session.Idle, time.Hour))
 	if m := u.body(t, u.post("/sessions/new", newBody(`,"unit":"repo:tools"`))); m["ok"] != true {
 		t.Fatalf("%v", m)
 	}
-	if !strings.Contains(u.unitFile(t, "tools"), "repos:") {
-		t.Error("no unit file")
+	for _, p := range []string{"tools.md", "tools"} {
+		if _, err := os.Stat(filepath.Join(u.dir, p)); err == nil {
+			t.Error("a start made a unit file", p)
+		}
+	}
+	for _, g := range u.unitsState(t).Groups {
+		if g.Key == "tools" {
+			t.Error("the group became a unit")
+		}
 	}
 	if got := u.mac.ranWith("tmux send-keys"); len(got) != 1 || strings.Contains(got[0], " -- ") {
 		t.Errorf("%v", u.mac.ran)
+	}
+}
+
+func TestStartInAnAutoGroupKeepsItsLaunchForTheNextStart(t *testing.T) {
+	u := unitEnv(t, sess("old", "/workspaces/tools", session.Idle, time.Hour))
+	if m := u.body(t, u.post("/sessions/new", newBody(`,"unit":"repo:tools"`))); m["ok"] != true {
+		t.Fatalf("%v", m)
+	}
+	_, _, launch := u.unitState(t, "repo:tools")
+	if launch == nil {
+		t.Fatal("the group's launch is not in the state")
+	}
+	// Nothing is a preset here, so the launch shows as the suggestion.
+	if up := u.srv.unitPresets("repo:tools", nil); up.Launch == nil || !strings.Contains(up.Launch.Folder, "billing-api") {
+		t.Fatalf("suggestion %+v", up.Launch)
+	}
+	if !u.srv.unitLaunchIs("repo:tools", "/Users/me/Projects/billing-api", []string{"--gh"}) {
+		t.Error("the group's launch is not found")
+	}
+	// The owner names the group: the suggestion follows it.
+	if m := u.body(t, u.post("/units/rename", `{"key":"repo:tools","name":"Tools"}`)); m["ok"] != true {
+		t.Fatalf("%v", m)
+	}
+	if up := u.srv.unitPresets("tools", nil); up.Launch == nil {
+		t.Error("the unit lost the launch of its group")
+	}
+	if _, _, l := u.unitState(t, "repo:tools"); l != nil {
+		t.Errorf("the group's key keeps its launch: %v", l)
 	}
 }
 
@@ -813,7 +907,7 @@ func TestSessionRoutesRefuseBrowsersAndForeignHosts(t *testing.T) {
 	u := unitEnv(t, sess("11111111-aaaa", "/workspaces/shop-web", session.Busy, 0))
 	post := `{"id":"11111111-aaaa","tasks":["x"]}`
 	// Any Origin, even an allowed one, is refused: a browser always sends one.
-	for _, o := range []string{"http://127.0.0.1:47233", "http://127.0.0.1:8000", "http://evil.example"} {
+	for _, o := range []string{"http://127.0.0.1:47232", "http://127.0.0.1:8000", "http://evil.example"} {
 		if code, _ := u.session("GET", "/session/tasks?id=11111111-aaaa", host, o, ""); code != 403 {
 			t.Errorf("GET with %s: %d", o, code)
 		}
@@ -821,14 +915,14 @@ func TestSessionRoutesRefuseBrowsersAndForeignHosts(t *testing.T) {
 			t.Errorf("POST with %s: %d", o, code)
 		}
 	}
-	if code, _ := u.session("GET", "/session/tasks?id=11111111-aaaa", "evil.example:47233", "", ""); code != 403 {
+	if code, _ := u.session("GET", "/session/tasks?id=11111111-aaaa", "evil.example:47232", "", ""); code != 403 {
 		t.Errorf("foreign host: %d", code)
 	}
 	// The container reaches the host by this name; only the session routes accept it.
-	if code, m := u.session("GET", "/session/tasks?id=11111111-aaaa", "host.docker.internal:47233", "", ""); code != 200 || m["ok"] != true {
+	if code, m := u.session("GET", "/session/tasks?id=11111111-aaaa", "host.docker.internal:47232", "", ""); code != 200 || m["ok"] != true {
 		t.Errorf("from a container: %d %v", code, m)
 	}
-	if code, _ := u.session("GET", "/state", "host.docker.internal:47233", "", ""); code != 403 {
+	if code, _ := u.session("GET", "/state", "host.docker.internal:47232", "", ""); code != 403 {
 		t.Errorf("state from a container: %d", code)
 	}
 	if code, _ := u.session("GET", "/session/tasks?id=x", "host.docker.internal:9999", "", ""); code != 403 {
@@ -1069,21 +1163,124 @@ func TestLaunchIsExposedForEndedAndLiveSessions(t *testing.T) {
 	}
 }
 
-func TestResumeKeepsTheFirstFolder(t *testing.T) {
+func TestAResumedSessionShowsTheLaunchOfItsNewProcess(t *testing.T) {
+	u := unitEnv(t)
+	shopWeb, shared := filepath.Join(u.home, "Projects/shop-web"), filepath.Join(u.home, "Projects/shared")
+	a := &history.Launch{Folders: []string{shopWeb, shared}, Flags: []string{"--glab"}}
+	b := &history.Launch{Folders: []string{shared}, Flags: []string{"--yolo"}}
+	launch := a
+	u.srv.cfg.LaunchOf = func(session.Session) *history.Launch { return launch }
+	first := sess("11111111-aaaa", "/workspaces/shop-web", session.Idle, time.Minute)
+	first.PID, first.ProcStart = 42, "1000"
+	u.snap.Sessions = []session.Session{first}
+	u.srv.Observe()
+	// It ends, and is resumed (same ID) in a new container and process, started another way.
+	u.snap.Sessions = nil
+	*u.clock = u.clock.Add(5 * time.Minute)
+	u.srv.Observe()
+	launch = b
+	second := first
+	second.ContainerID, second.ProcStart = "c-other", "2000"
+	u.snap.Sessions = []session.Session{second}
+	*u.clock = u.clock.Add(time.Minute)
+	u.srv.Observe()
+	var got *LaunchView
+	for _, g := range u.unitsState(t).Groups {
+		for _, x := range g.Sessions {
+			if x.ID == "11111111-aaaa" {
+				got = x.Launch
+			}
+		}
+	}
+	if got == nil || strings.Join(got.Folders, " ") != "~/Projects/shared" || strings.Join(got.Flags, " ") != "--yolo" {
+		t.Fatalf("live launch (the Restart dialog's): %+v", got)
+	}
+	if e, _ := u.srv.cfg.History.Get("11111111-aaaa"); e.Launch == nil || strings.Join(e.Launch.Folders, " ") != shared {
+		t.Errorf("history launch: %+v", e.Launch)
+	}
+	// The same process is not looked up again.
+	launch = a
+	*u.clock = u.clock.Add(time.Minute)
+	u.srv.Observe()
+	if l := u.srv.knownLaunch("11111111-aaaa"); l != b {
+		t.Errorf("launch of the same process changed: %+v", l)
+	}
+}
+
+// A restart from the page remembers the folders and flags it used, so the next
+// Restart form starts from them even when the launcher of the new process is
+// not found by its terminal.
+func TestAResumeRemembersItsLaunchForTheNextRestart(t *testing.T) {
+	u := unitEnv(t)
+	shopWeb, shared := filepath.Join(u.home, "Projects/shop-web"), filepath.Join(u.home, "Projects/shared")
+	u.ended(t, "22222222-bbbb", nil)
+	body := `{"id":"22222222-bbbb","folders":["~/Projects/shop-web","~/Projects/shared"],"flags":["--yolo"]}`
+	if m := u.body(t, u.post("/sessions/resume", body)); m["ok"] != true {
+		t.Fatalf("%v", m)
+	}
+	if e, _ := u.srv.cfg.History.Get("22222222-bbbb"); e.Launch == nil || strings.Join(e.Launch.Folders, " ") != shopWeb+" "+shared || strings.Join(e.Launch.Flags, " ") != "--yolo" {
+		t.Fatalf("history launch: %+v", e.Launch)
+	}
+	// The resumed session runs; its launcher is not found.
+	u.srv.cfg.LaunchOf = func(session.Session) *history.Launch { return nil }
+	u.snap.Sessions = []session.Session{sess("22222222-bbbb", "/workspaces/shop-web", session.Idle, time.Minute)}
+	*u.clock = u.clock.Add(time.Minute)
+	u.srv.Observe()
+	var got *LaunchView
+	for _, g := range u.unitsState(t).Groups {
+		for _, x := range g.Sessions {
+			if x.ID == "22222222-bbbb" {
+				got = x.Launch
+			}
+		}
+	}
+	if got == nil || strings.Join(got.Folders, " ") != "~/Projects/shop-web ~/Projects/shared" || strings.Join(got.Flags, " ") != "--yolo" {
+		t.Fatalf("live launch (the Restart dialog's): %+v", got)
+	}
+}
+
+func TestAConfirmedEndIsResumableAtOnce(t *testing.T) {
 	u := unitEnv(t)
 	shopWeb := filepath.Join(u.home, "Projects/shop-web")
+	u.srv.cfg.LaunchOf = func(session.Session) *history.Launch {
+		return &history.Launch{Folders: []string{shopWeb}, Flags: []string{}}
+	}
+	u.snap.Sessions = []session.Session{
+		sess("11111111-aaaa", "/workspaces/shop-web", session.Idle, time.Minute),
+		sess("22222222-bbbb", "/workspaces/shop-web", session.Idle, time.Minute),
+	}
+	u.srv.Observe()
+	// Both closed 10 s ago; the feed confirmed only a's end.
+	u.snap.Sessions = nil
+	u.snap.Ended = []session.Ended{{ID: "11111111-aaaa", At: *u.clock}}
+	*u.clock = u.clock.Add(10 * time.Second)
+	r := recentOf(t, u.unitsState(t), "shop")
+	if len(r) != 1 || r[0].ID != "11111111-aaaa" || !r[0].Confirmed || !r[0].Resumable {
+		t.Fatalf("recent: %+v", r)
+	}
+	if m := u.body(t, u.post("/sessions/resume", `{"id":"22222222-bbbb"}`)); m["ok"] != false || !strings.Contains(m["reason"].(string), "moments ago") {
+		t.Fatalf("an unconfirmed end waits: %v", m)
+	}
+	if m := u.body(t, u.post("/sessions/resume", `{"id":"11111111-aaaa"}`)); m["ok"] != true {
+		t.Fatalf("a confirmed end resumes at once: %v", m)
+	}
+	if m := u.body(t, u.post("/sessions/resume", `{"id":"11111111-aaaa"}`)); m["ok"] != false || !strings.Contains(m["reason"].(string), "already being resumed") {
+		t.Fatalf("the guard still applies: %v", m)
+	}
+}
+
+func TestResumeChangesTheFirstFolder(t *testing.T) {
+	u := unitEnv(t)
+	shopWeb, shared := filepath.Join(u.home, "Projects/shop-web"), filepath.Join(u.home, "Projects/shared")
 	u.ended(t, "11111111-aaaa", &history.Launch{Folders: []string{shopWeb}, Flags: []string{"--gh"}})
-	m := u.body(t, u.post("/sessions/resume", `{"id":"11111111-aaaa","folders":["~/Projects/shared","~/Projects/shop-web"],"flags":["--gh"]}`))
-	if m["ok"] != false || !strings.Contains(m["reason"].(string), "first folder") || !strings.Contains(m["reason"].(string), "~/Projects/shop-web") {
-		t.Fatalf("a different first folder must be refused: %v", m)
-	}
-	if n := len(u.mac.ranWith("tmux new-window")); n != 0 {
-		t.Errorf("windows opened: %d", n)
-	}
-	// Same first folder (absolute or with ~), other extras and flags: fine.
-	m = u.body(t, u.post("/sessions/resume", `{"id":"11111111-aaaa","folders":["`+shopWeb+`/","~/Projects/shared"],"flags":["--yolo"]}`))
+	// Claude Code finds the conversation by its ID from any folder: another first folder is fine.
+	m := u.body(t, u.post("/sessions/resume", `{"id":"11111111-aaaa","folders":["~/Projects/shared","~/Projects/shop-web"],"flags":["--yolo"]}`))
 	if m["ok"] != true {
 		t.Fatalf("%v", m)
+	}
+	w := u.mac.ranWith("tmux new-window")
+	if len(w) != 1 || !strings.HasSuffix(w[0], " -c "+shared) || !strings.Contains(w[0], "--yolo ~/Projects/shop-web") {
+		t.Fatalf("windows: %q", w)
 	}
 }
 
@@ -1219,7 +1416,7 @@ func TestFsHasTheOriginRulesOfTheOtherRoutes(t *testing.T) {
 	if w := u.do2("GET", "/fs?path=~", "evil.example", "", ""); w.Code != 403 {
 		t.Errorf("foreign host = %d", w.Code)
 	}
-	if w := u.do("POST", "/fs", "http://127.0.0.1:47233", "application/json", "{}"); w.Code != 405 {
+	if w := u.do("POST", "/fs", "http://127.0.0.1:47232", "application/json", "{}"); w.Code != 405 {
 		t.Errorf("POST = %d", w.Code)
 	}
 }
@@ -1243,5 +1440,33 @@ func TestFsAllowsExtraRoots(t *testing.T) {
 	}
 	if m := u.fs(t, "?path=/etc", ""); m["reason"] != "outside your home folder and "+extra {
 		t.Errorf("%v", m)
+	}
+}
+
+func TestSyncMigratesUnitFilesThatItBrought(t *testing.T) {
+	var u *unitEnvT
+	u = syncEnv(t, func(ctx context.Context, command string) (string, error) {
+		// The sync command pulled a unit file that still carries runtime keys.
+		text := strings.Replace(shopUnit, "---\n## Open", "sessions: [pulled-session]\n---\n## Open", 1)
+		return "pulled\n", os.WriteFile(filepath.Join(u.dir, "shop.md"), []byte(text), 0o644)
+	})
+	if m := u.body(t, u.post("/sync/now", `{}`)); m["ok"] != true {
+		t.Fatalf("%v", m)
+	}
+	if ss, _, _ := u.unitState(t, "shop"); !reflect.DeepEqual(ss, []string{"pulled-session"}) {
+		t.Errorf("state sessions %v", ss)
+	}
+	if strings.Contains(u.unitFile(t, "shop"), "pulled-session") {
+		t.Errorf("still in the file:\n%s", u.unitFile(t, "shop"))
+	}
+	// A failed sync migrates nothing.
+	text := strings.Replace(shopUnit, "---\n## Open", "sessions: [other]\n---\n## Open", 1)
+	u.srv.cfg.SyncRun = func(context.Context, string) (string, error) {
+		_ = os.WriteFile(filepath.Join(u.dir, "shop", "index.md"), []byte(text), 0o644) // the first sync moved it into its folder
+		return "", errors.New("boom")
+	}
+	u.post("/sync/now", `{}`)
+	if !strings.Contains(u.unitFile(t, "shop"), "sessions: [other]") {
+		t.Errorf("migrated after a failed sync:\n%s", u.unitFile(t, "shop"))
 	}
 }

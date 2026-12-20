@@ -92,13 +92,30 @@ func Units() string {
 
 // History is history in <Dir>/config: the file the web page keeps the
 // sessions it has seen in, so ended ones can be resumed (a leading "~"
-// expanded). "" when unset: no history.
-func History() string {
-	v := read(filepath.Join(Dir(), "config"))["history"]
+// expanded). Unset: <StateDir>/session-history.json when there is a units
+// folder, else "" (no history).
+func History(unitsDir string) string {
+	return fileSetting("history", unitsDir, "session-history.json")
+}
+
+// UnitState is unit_state in <Dir>/config: the file that holds the sessions,
+// task links and launch of the units (a leading "~" expanded). Unset:
+// <StateDir>/unit-state.json when there is a units folder, else "".
+func UnitState(unitsDir string) string {
+	return fileSetting("unit_state", unitsDir, "unit-state.json")
+}
+
+// fileSetting is a file named in the config, else a default file in the state
+// folder for a units folder.
+func fileSetting(key, unitsDir, def string) string {
+	v := read(filepath.Join(Dir(), "config"))[key]
 	if v == "~" || strings.HasPrefix(v, "~/") {
 		if home, err := os.UserHomeDir(); err == nil {
 			return filepath.Join(home, v[1:])
 		}
+	}
+	if v == "" && unitsDir != "" {
+		return filepath.Join(StateDir(), def)
 	}
 	return v
 }
@@ -110,27 +127,15 @@ func SyncCommand() string {
 }
 
 // UnitTemplate is the file new units are made from: unit_template in
-// <Dir>/config (a leading "~" expanded), else templates/unit.md two folders
-// above the units folder when that file exists (the layout of the knowledge
-// base the units live in). "" means the built-in body.
-func UnitTemplate(unitsDir string) string {
+// <Dir>/config (a leading "~" expanded). "" means the built-in body.
+func UnitTemplate() string {
 	v := read(filepath.Join(Dir(), "config"))["unit_template"]
 	if v == "~" || strings.HasPrefix(v, "~/") {
 		if home, err := os.UserHomeDir(); err == nil {
 			return filepath.Join(home, v[1:])
 		}
 	}
-	if v != "" {
-		return v
-	}
-	if unitsDir == "" {
-		return ""
-	}
-	def := filepath.Join(unitsDir, "..", "..", "templates", "unit.md")
-	if fi, err := os.Stat(def); err == nil && !fi.IsDir() {
-		return filepath.Clean(def)
-	}
-	return ""
+	return v
 }
 
 // read parses key=value lines; # starts a comment.

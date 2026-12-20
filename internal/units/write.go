@@ -2,8 +2,9 @@ package units
 
 import (
 	"errors"
+	"fmt"
 	"os"
-	"path/filepath"
+	"path"
 	"regexp"
 	"strconv"
 	"strings"
@@ -19,8 +20,17 @@ type Store struct {
 	Dir string
 	// Template is the unit template file; "" or unreadable: the built-in body.
 	Template string
+	// StatePath is the unit state file (sessions, task links and launch of the
+	// units). Without one, no state can be written.
+	StatePath string
+	// Logf logs a problem with the state file (once); default: stderr.
+	Logf func(format string, args ...any)
 
-	mu sync.Mutex
+	mu       sync.Mutex
+	lastWarn string
+	// afterMigrateState is a test hook: it runs between the state write and
+	// the unit-file writes of Migrate.
+	afterMigrateState func()
 }
 
 // NewStore returns a Store for the folder.
@@ -54,13 +64,27 @@ type opCtx struct {
 	keys   []string
 	feed   map[string]bool // IDs in the feed
 	feedOK bool
-	res    Result // the grouping this write started from
+	repos  map[string]string // session ID -> its repo, "" when none
+	res    Result            // the grouping this write started from
+}
+
+// liveCount is the number of live sessions shown in the unit (a parked unit too).
+func (c *opCtx) liveCount(key string) int {
+	n := 0
+	for _, gs := range [][]Group{c.res.Groups, c.res.Parked} {
+		for _, g := range gs {
+			if g.Key == key {
+				n += len(g.Sessions)
+			}
+		}
+	}
+	return n
 }
 
 // Routes are the write routes Apply handles, with their body limit in bytes.
 var Routes = map[string]int64{
 	"/units/order": 4 << 10, "/units/rename": 4 << 10, "/units/merge": 4 << 10, "/units/park": 4 << 10,
-	"/units/unpark": 4 << 10, "/units/delete": 4 << 10, "/units/new": 4 << 10, "/units/ongoing": 4 << 10,
+	"/units/unpark": 4 << 10, "/units/archive": 4 << 10, "/units/unarchive": 4 << 10, "/units/delete": 4 << 10, "/units/new": 4 << 10, "/units/ongoing": 4 << 10,
 	"/units/links/add": 4 << 10, "/units/links/remove": 4 << 10, "/units/links/rename": 4 << 10,
 	"/units/tasks/add": 4 << 10, "/units/tasks/done": 4 << 10, "/units/tasks/reopen": 4 << 10,
 	"/units/tasks/update": 64 << 10, "/units/tasks/order": 128 << 10,
@@ -69,7 +93,7 @@ var Routes = map[string]int64{
 
 var ops = map[string]op{
 	"/units/order": opOrder, "/units/rename": opRename, "/units/merge": opMerge, "/units/park": opPark,
-	"/units/unpark": opUnpark, "/units/delete": opDelete, "/units/new": opNew, "/units/ongoing": opOngoing,
+	"/units/unpark": opUnpark, "/units/archive": opArchive, "/units/unarchive": opUnarchive, "/units/delete": opDelete, "/units/new": opNew, "/units/ongoing": opOngoing,
 	"/units/links/add": opLinkAdd, "/units/links/remove": opLinkRemove, "/units/links/rename": opLinkRename,
 	"/units/tasks/add": opTaskAdd, "/units/tasks/done": opTaskDone, "/units/tasks/update": opTaskUpdate,
 	"/units/tasks/reopen": opTaskReopen,
@@ -113,35 +137,56 @@ func toGo(v any) any {
 	return v
 }
 
-// unitOf is the Unit view of a loaded file; false when it is not a valid unit.
-func unitOf(d *doc) (Unit, bool) {
+// unitOf is the Unit view of a loaded file with the unit state on it; false
+// when it is not a valid unit.
+func unitOf(d *doc, st *State) (Unit, bool) {
 	m, _ := toGo(d.Meta).(map[string]any)
 	u, err := build(d.Slug, m, d.Body)
+	if err == nil && st != nil {
+		u.applyState(st.Units[d.Slug])
+	}
 	return u, err == nil
 }
 
+// readState reads the state file and logs a problem with it once. Call it
+// with s.mu held.
+func (s *Store) readState() stateFile {
+	sf := readState(s.StatePath)
+	msg := stateProblem(s.StatePath, sf)
+	if msg != s.lastWarn {
+		s.lastWarn = msg
+		if msg != "" {
+			logf := s.Logf
+			if logf == nil {
+				logf = func(format string, args ...any) { fmt.Fprintf(os.Stderr, "cockpit: "+format+"\n", args...) }
+			}
+			logf("%s", msg)
+		}
+	}
+	return sf
+}
+
+// Load reads the units of the folder with their unit state, like the
+// package's Load.
+func (s *Store) Load() (us []Unit, errs []string, err error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return Load(s.Dir, s.readState().State)
+}
+
 // loadDocs reads the unit files of dir like Load; files that are not units
-// are skipped. migrated are the files whose temporary session IDs were
-// dropped; they are written again with the next write.
-func loadDocs(dir string) (docs []*doc, migrated map[string]bool, err error) {
-	migrated = map[string]bool{}
-	entries, err := os.ReadDir(dir)
+// are skipped.
+func loadDocs(dir string) (docs []*doc, err error) {
+	list, _, err := discover(dir)
 	if err != nil {
 		if os.IsNotExist(err) {
-			return nil, migrated, nil
+			return nil, nil
 		}
-		return nil, nil, err
+		return nil, err
 	}
-	for _, en := range entries {
-		name := en.Name()
-		if en.IsDir() || !strings.HasSuffix(name, ".md") {
-			continue
-		}
-		slug := strings.TrimSuffix(name, ".md")
-		if !slugRe.MatchString(slug) || reservedSlug(slug) {
-			continue
-		}
-		raw, err := os.ReadFile(filepath.Join(dir, name))
+	for _, f := range list {
+		slug := f.slug
+		raw, err := os.ReadFile(f.path)
 		if err != nil {
 			continue
 		}
@@ -149,17 +194,14 @@ func loadDocs(dir string) (docs []*doc, migrated map[string]bool, err error) {
 		if err != nil {
 			continue
 		}
-		if dropTemporary(d.Meta) {
-			migrated[slug] = true
-		}
-		if u, ok := unitOf(d); ok {
+		if u, ok := unitOf(d, nil); ok {
 			d.Tasks, d.Status = u.Tasks, u.Status
 		} else {
 			d.Tasks, d.Status = OpenTasks(d.Body), "active"
 		}
 		docs = append(docs, d)
 	}
-	return docs, migrated, nil
+	return docs, nil
 }
 
 // Apply runs one write route against the unit files. The error is a *Reject
@@ -172,20 +214,22 @@ func (s *Store) Apply(route string, body map[string]any, in Input) (WriteResult,
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	docs, migrated, err := loadDocs(s.Dir)
+	docs, err := loadDocs(s.Dir)
 	if err != nil {
 		return WriteResult{}, &WriteError{Reason: "could not read the unit files: " + reasonOf(err)}
 	}
+	sf := s.readState()
 	var us []Unit
 	for _, d := range docs {
-		if u, ok := unitOf(d); ok {
+		if u, ok := unitOf(d, sf.State); ok {
 			us = append(us, u)
 		}
 	}
 	res := Compute(us, in.Live)
-	c := &opCtx{shown: map[string]*shown{}, feed: map[string]bool{}, feedOK: in.FeedOK, res: res}
+	c := &opCtx{shown: map[string]*shown{}, feed: map[string]bool{}, feedOK: in.FeedOK, res: res, repos: map[string]string{}}
 	for _, l := range in.Live {
 		c.feed[l.ID] = true
+		c.repos[l.ID] = l.Repo
 	}
 	byslug := map[string]*Unit{}
 	for i := range us {
@@ -208,13 +252,14 @@ func (s *Store) Apply(route string, body map[string]any, in Input) (WriteResult,
 			tmpl = string(b)
 		}
 	}
-	e := newEdit(s.Dir, tmpl, docs, migrated)
+	e := newEdit(s.Dir, tmpl, docs, sf, s.StatePath)
 	if err := o(e, c, body); err != nil {
 		return WriteResult{}, err
 	}
 	if err := e.write(); err != nil {
 		var rj *Reject
-		if errors.As(err, &rj) {
+		var we *WriteError
+		if errors.As(err, &rj) || errors.As(err, &we) {
 			return WriteResult{}, err
 		}
 		return WriteResult{}, &WriteError{Reason: "could not write the unit file: " + reasonOf(err)}
@@ -292,7 +337,18 @@ func opOrder(e *Edit, c *opCtx, body map[string]any) error {
 			final = append(final, k)
 		}
 	}
+	// An auto group is listed after all units anyway: it only gets a file (and
+	// a rank) when the owner put it above a unit.
+	lastUnit := -1
 	for i, key := range final {
+		if _, ok := e.docs[key]; ok {
+			lastUnit = i
+		}
+	}
+	for i, key := range final {
+		if _, ok := e.docs[key]; !ok && i > lastUnit {
+			continue
+		}
 		slug := e.materialise(key, nil)
 		rank := Int(strconv.Itoa(i + 1))
 		if e.docs[slug].Meta.Val("priority") != any(rank) {
@@ -337,24 +393,29 @@ func opMerge(e *Edit, c *opCtx, body map[string]any) error {
 	if dst != into {
 		e.Rekeys = append(e.Rekeys, Rekey{dst, into})
 	}
-	repos, sess := e.listed(into, "repos"), e.listed(into, "sessions")
-	var movedRepos, movedSess []any
+	repos := e.listed(into, "repos")
+	var movedRepos []any
 	if c.shown[src].Auto {
 		movedRepos = []any{c.shown[src].Repo}
+		delete(e.state.Units, src) // the repo is the unit's now; the group's launch is not
 	} else {
 		d := e.docs[src]
 		if l, ok := d.Meta.Val("repos").(*List); ok {
 			movedRepos = append(movedRepos, l.Items...)
 		}
-		if l, ok := d.Meta.Val("sessions").(*List); ok {
-			movedSess = append(movedSess, l.Items...)
-		}
 		e.listed(src, "repos").Items = []any{}
-		e.listed(src, "sessions").Items = []any{}
-		e.meta(src).Set("status", "closed")
+		e.meta(src).Set("status", "archived")
+		if from := e.state.Units[src]; from != nil {
+			to := e.state.entry(into)
+			for _, id := range from.Sessions {
+				if !to.hasSession(id) {
+					to.Sessions = append(to.Sessions, id)
+				}
+			}
+			from.Sessions = nil
+		}
 	}
 	appendMissing(repos, movedRepos)
-	appendMissing(sess, movedSess)
 	return nil
 }
 
@@ -383,6 +444,9 @@ func opDelete(e *Edit, c *opCtx, body map[string]any) error {
 	if _, ok := e.docs[key]; c.shown[key].Auto || !ok {
 		return reject("only a context unit with a file can be deleted")
 	}
+	if c.liveCount(key) > 0 {
+		return reject("this context unit has running sessions: end them or move them to another unit first")
+	}
 	e.remove(key)
 	return nil
 }
@@ -393,10 +457,10 @@ func opPark(e *Edit, c *opCtx, body map[string]any) error {
 		return err
 	}
 	slug := e.materialise(key, nil)
-	pinned := e.listed(slug, "sessions") // live sessions stay visible under the parked unit
+	pinned := e.state.entry(slug) // live sessions stay visible under the parked unit
 	for _, id := range c.shown[key].Sessions {
-		if !hasString(pinned, id) && !synthetic(id) {
-			pinned.Items = append(pinned.Items, id)
+		if !pinned.hasSession(id) && !synthetic(id) {
+			pinned.Sessions = append(pinned.Sessions, id)
 		}
 	}
 	e.meta(slug).Set("status", "parked")
@@ -408,7 +472,7 @@ func opNew(e *Edit, c *opCtx, body map[string]any) error {
 	if err != nil {
 		return err
 	}
-	e.create(name, nil, nil) // bottom: next priority
+	e.create(name, nil) // bottom: next priority
 	return nil
 }
 
@@ -417,6 +481,39 @@ func opUnpark(e *Edit, c *opCtx, body map[string]any) error {
 	d, ok := e.docs[key]
 	if !ok || d.Status != "parked" {
 		return reject("unknown parked unit")
+	}
+	meta := e.meta(key)
+	meta.Set("status", "active")
+	meta.Set("priority", Int(strconv.Itoa(e.nextPriority()))) // bottom
+	return nil
+}
+
+// opArchive sets a unit to archived: done work whose page stays as a source. Not for a
+// unit with running sessions (they would lose their context) nor an automatic group.
+func opArchive(e *Edit, c *opCtx, body map[string]any) error {
+	key, _ := body["key"].(string)
+	d, ok := e.docs[key]
+	switch {
+	case ok && d.Status == "archived":
+		return reject("this context unit is already archived")
+	case !ok && c.shown[key] != nil && c.shown[key].Auto:
+		return reject("give the group a name first: only a context unit with a file can be archived")
+	case !ok:
+		return reject("unknown unit")
+	}
+	if c.liveCount(key) > 0 {
+		return reject("this context unit has running sessions: end them or move them to another unit first")
+	}
+	e.meta(key).Set("status", "archived")
+	return nil
+}
+
+// opUnarchive makes an archived unit active again, at the bottom of the ranking.
+func opUnarchive(e *Edit, c *opCtx, body map[string]any) error {
+	key, _ := body["key"].(string)
+	d, ok := e.docs[key]
+	if !ok || d.Status != "archived" {
+		return reject("unknown archived unit")
 	}
 	meta := e.meta(key)
 	meta.Set("status", "active")
@@ -450,11 +547,18 @@ func opLinkAdd(e *Edit, c *opCtx, body map[string]any) error {
 	if err != nil {
 		return err
 	}
-	url, err := cleanURL(body["url"])
-	if err != nil {
-		return err
+	var url, kind, label string
+	if raw, _ := body["url"].(string); strings.HasPrefix(strings.TrimSpace(raw), "/") {
+		if url, err = cleanPath(raw); err != nil {
+			return err
+		}
+		kind, label = "path", path.Base(url)
+	} else {
+		if url, err = cleanURL(body["url"]); err != nil {
+			return err
+		}
+		kind, label = linkKind(url)
 	}
-	kind, label := linkKind(url)
 	if raw, present := body["label"]; present && raw != nil {
 		if s, isStr := raw.(string); !isStr || strings.TrimSpace(s) != "" {
 			if label, err = cleanName(raw, "label"); err != nil {
@@ -835,11 +939,7 @@ func opLinkSession(e *Edit, c *opCtx, body map[string]any) error {
 		slug = g.Key
 	}
 	if body["task"] == nil { // wherever the link is, whichever unit the page named
-		for _, other := range append([]string(nil), e.order...) {
-			if _, ok := e.links(other).Get(sid); ok {
-				e.unlinkSession(other, sid)
-			}
-		}
+		e.unlinkEverywhere(sid)
 		return nil
 	}
 	text, err := checkTask(e, slug, body["task"])
@@ -884,10 +984,18 @@ func opMove(e *Edit, c *opCtx, body map[string]any) error {
 			return err
 		}
 	}
-	if hasNew {
-		target = e.create(newName, nil, nil)
-	} else {
-		target = e.materialise(target, nil)
+	switch _, isUnit := e.docs[target]; {
+	case hasNew:
+		target = e.create(newName, nil)
+	case !isUnit:
+		// An auto group: no file, no pin. The session's repo puts it in the
+		// group, which only works when that is the group's repo.
+		if c.repos[sid] != c.shown[target].Repo {
+			return reject("this session is in another repo, so it cannot be moved to this group: give the group a name first to make it a context unit")
+		}
+		e.unassignSession(sid)
+		return nil
+	default:
 		if v, _ := e.docs[target].Meta.Val("status").(string); v == "parked" { // moving into a parked unit unparks it
 			e.meta(target).Set("status", "active")
 			e.meta(target).Set("priority", Int(strconv.Itoa(e.nextPriority())))
