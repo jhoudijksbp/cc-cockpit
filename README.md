@@ -7,7 +7,7 @@ home base: from there you go to a session, come back with `prefix i`, and start 
 `n`.
 
 ```
-cc-cockpit · 2 waiting · 1 your turn · 4 sessions
+cc-cockpit · 2 waiting · 1 your turn · 1 idle · 5 sessions
 
 Needs you
 › P1 ● waiting   billing-api-d9             billing-api ⎇ fix-retry                 4m  input needed
@@ -17,11 +17,17 @@ Needs you
 Agents at work
   P3 … busy      infra-61                   infra ⎇ bump-terraform                  1m
 
+▸ Idle (1) · after 4h
+
 enter jump · n new task · e edit presets · r name · p preview · 1-9 priority · ↑↓ move · q close
+i show idle · a idle after 4h
 ```
 
-The list has two parts. **Needs you** holds the sessions where you are on; **Agents at work**
-the ones busy on their own. A session moves between them as soon as its state changes.
+The list has three parts, as on the web page. **Needs you** holds the sessions where you are on;
+**Agents at work** the ones busy on their own; **Idle** the ones that have been your turn for longer
+than the idle setting (4h by default). A session moves between them as soon as its state changes.
+**Idle** is folded: `i` opens and closes it, `a` steps the setting through 1h, 4h, 12h, 24h and never.
+Both choices are kept in `~/.local/state/cc-cockpit/inbox.json`.
 
 Two kinds of "needs you", in their own colour:
 

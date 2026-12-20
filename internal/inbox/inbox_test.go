@@ -360,6 +360,8 @@ func section(view, name string) string {
 			current = "Needs you"
 		case strings.HasPrefix(l, "Agents at work"):
 			current = "Agents at work"
+		case strings.HasPrefix(l, "▸ Idle"), strings.HasPrefix(l, "▾ Idle"):
+			current = "Idle"
 		case strings.Contains(l, name):
 			return current
 		}
