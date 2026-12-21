@@ -12,4 +12,4 @@
 
 ## 3. On the Mac
 
-- [ ] 3.1 Mac check: the migration moves the real units and the site still links
+- [x] 3.1 Mac check: the migration moves the real units and the site still links
