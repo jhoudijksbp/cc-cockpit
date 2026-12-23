@@ -413,6 +413,8 @@ Quick start:
    `repos` decides which sessions land in the unit: a session's repo is its folder under
    `/workspaces`, or the last folder of its working directory outside a container (`~/git/webshop`
    is `webshop`). A unit without `repos` only gets the sessions you start from it or move to it on the page.
+   Repos… in the unit's ⋯ menu adds and removes them (`POST /units/repos/add` and `/remove`,
+   `{key, repo}`); sessions you placed in the unit stay when you remove their repo.
 
    A unit is a folder: `<units>/<slug>/index.md` is its page, and the other files in the folder
    (`webshop/decisions.md`, images) are the unit's own pages, never read as units. A folder without
@@ -454,9 +456,9 @@ stays in the file as a hand-written suggestion; until a file is migrated its `se
 `task_sessions` do nothing.
 
 The page can also change units: reorder (projects among projects, ongoing units among ongoing units; by dragging or Move up/down in the ⋯ menu), rename, merge, park, unpark, archive, unarchive, delete and create
-a unit, mark it ongoing, add, remove and rename links, add, tick, edit and reorder tasks, move a
+a unit, mark it ongoing, add, remove and rename links, add and remove repos, add, tick, edit and reorder tasks, move a
 session to a unit and link a session to a task (`POST /units/order`, `/units/rename`, `/units/merge`,
-`/units/park`, `/units/unpark`, `/units/archive`, `/units/unarchive`, `/units/delete`, `/units/new`, `/units/ongoing`, `/units/links/*`,
+`/units/park`, `/units/unpark`, `/units/archive`, `/units/unarchive`, `/units/delete`, `/units/new`, `/units/ongoing`, `/units/links/*`, `/units/repos/*`,
 `/units/tasks/*`, `/sessions/move`, `/sessions/task`; each answers `{ok, state}` or `{ok: false,
 reason}`). Only the frontmatter is rewritten, in PyYAML's style (same key order, comments in it
 are dropped); the body is only touched to add, tick, edit or reorder task lines, and by an approved page edit (see below). Moving a session,

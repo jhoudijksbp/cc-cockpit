@@ -1,6 +1,7 @@
 package web
 
 import (
+	"slices"
 	"sort"
 	"strings"
 
@@ -32,8 +33,34 @@ type UnitGroup struct {
 	Tasks     []UnitTask    `json:"tasks"`
 	Sessions  []UnitSession `json:"sessions"`
 	Links     []units.Link  `json:"links"`
+	Repos     []UnitRepo    `json:"repos"`
 	// Recent are the ended sessions last seen here that can be resumed.
 	Recent []RecentSession `json:"recent"`
+}
+
+// UnitRepo is a repo a unit lists. AlsoIn names the other active units that
+// list it: sessions there that are in no unit yet go to "Which unit?".
+type UnitRepo struct {
+	Name   string   `json:"name"`
+	AlsoIn []string `json:"alsoIn"`
+}
+
+// unitRepos are the repos of u (none for a group without a file).
+func unitRepos(u *units.Unit, us []units.Unit) []UnitRepo {
+	out := []UnitRepo{}
+	if u == nil {
+		return out
+	}
+	for _, r := range u.Repos {
+		ur := UnitRepo{Name: r, AlsoIn: []string{}}
+		for i := range us {
+			if u.Status == "active" && us[i].Status == "active" && us[i].Slug != u.Slug && slices.Contains(us[i].Repos, r) {
+				ur.AlsoIn = append(ur.AlsoIn, us[i].Name)
+			}
+		}
+		out = append(out, ur)
+	}
+	return out
 }
 
 // UnitTask is an open task; Due is null without a deadline.
@@ -106,7 +133,7 @@ func (s *Server) buildUnits(rows []session.Session, prio map[string]int) *UnitsV
 		ug := UnitGroup{
 			Key: g.Key, Auto: g.Auto, Name: g.Name, Kind: g.Kind, Parents: orEmpty(g.Parents),
 			Priority: g.Priority, Ongoing: g.Ongoing, OpenTasks: len(g.Tasks),
-			Tasks: []UnitTask{}, Sessions: []UnitSession{}, Links: g.Links,
+			Tasks: []UnitTask{}, Sessions: []UnitSession{}, Links: g.Links, Repos: unitRepos(bySlug[g.Slug], us),
 			Recent: s.recent(g, bySlug[g.Slug], liveIDs, resolve),
 		}
 		if g.Slug != "" {
