@@ -23,14 +23,16 @@ type Price struct {
 // Table maps a model ID to its price.
 type Table map[string]Price
 
-// BuiltinDate is when the built-in prices were taken from the claude-api
-// skill's model table.
-const BuiltinDate = "2026-11-03"
+// BuiltinDate is when the built-in prices were last checked (LiteLLM's price
+// catalog).
+const BuiltinDate = "2026-12-23"
 
 // Builtin are list prices of the current models.
 func Builtin() Table {
 	return Table{
+		"claude-opus-5-6":   {Input: 4, Output: 20, CacheRead: 0.20},
 		"claude-opus-5-5":   {Input: 4, Output: 20, CacheRead: 0.20},
+		"claude-sonnet-5-6": {Input: 2, Output: 10, CacheRead: 0.10},
 		"claude-sonnet-5-5": {Input: 2, Output: 10, CacheRead: 0.10},
 		"claude-haiku-5-5":  {Input: 0.10, Output: 0.50, CacheRead: 0.01},
 		"claude-fable-5-2":  {Input: 8, Output: 40, CacheRead: 0.20},
@@ -96,4 +98,19 @@ func (t Table) Of(usage map[string]transcript.Usage) (dollars float64, known boo
 			float64(u.CacheWrite1h)*p.Input*2) / 1e6
 	}
 	return dollars, known
+}
+
+// Reload returns the estimated dollars for writing tokens of context to the
+// cache again after it expired. oneHour picks the 1-hour cache's rate. known is
+// false when the model is not in the table.
+func (t Table) Reload(model string, tokens int64, oneHour bool) (dollars float64, known bool) {
+	p, ok := t[model]
+	if !ok {
+		return 0, false
+	}
+	rate := 1.25
+	if oneHour {
+		rate = 2
+	}
+	return float64(tokens) * p.Input * rate / 1e6, true
 }

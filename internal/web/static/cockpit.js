@@ -175,6 +175,37 @@
     return n >= 1000 ? Math.round(n / 1000) + "k ctx" : n + " ctx";
   }
 
+  // coldMark says when a big session's prompt cache runs out ({at, cost} from the server): a
+  // warning in the last 20 minutes, while compacting is still cheap, then what the next prompt
+  // costs extra. null: nothing to say yet.
+  var COLD_SOON_MS = 20 * 60 * 1000;
+  function coldMark(at, cost, now) {
+    var left = Date.parse(at) - now;
+    if (isNaN(left) || left > COLD_SOON_MS) return null;
+    var usd = cost ? "≈$" + Number(cost).toFixed(2) : "";
+    if (left > 0) return {
+      soon: true,
+      text: "cold in " + Math.ceil(left / 60000) + "m",
+      title: "The prompt cache runs out soon. Stopping for now? Run /compact or save with /cu:update first: " +
+        "after that the next prompt loads the whole context again" + (usd ? " (" + usd + ")" : "") + "."
+    };
+    return {
+      soon: false,
+      text: "cold" + (usd ? " " + usd : ""),
+      title: "The prompt cache ran out: the next prompt loads the whole context again" + (usd ? " (" + usd + ")" : "") +
+        ", /compact included. A new session from the context unit avoids that."
+    };
+  }
+
+  function paintCold(n) {
+    var m = coldMark(n.getAttribute("data-cold-at"), Number(n.getAttribute("data-cold-cost")), Date.now());
+    var txt = m ? m.text : "";
+    n.hidden = !m;
+    if (n.textContent !== txt) n.textContent = txt;
+    n.title = m ? m.title : "";
+    n.classList.toggle("is-soon", !!m && m.soon);
+  }
+
   function isTyping(t) {
     if (!t || !t.tagName) return false;
     var n = t.tagName.toLowerCase();
@@ -1145,6 +1176,13 @@
     var since = el("span", "cc-time cc-since", elapsed(s.since));
     since.setAttribute("data-since", s.since || "");
     top.appendChild(since);
+    if (s.cold) {
+      var cold = el("span", "cc-cold", "");
+      cold.setAttribute("data-cold-at", s.cold.at);
+      cold.setAttribute("data-cold-cost", s.cold.cost == null ? "" : String(s.cold.cost));
+      paintCold(cold);
+      top.appendChild(cold);
+    }
     if (s.copies > 1) {
       var cp = el("span", "cc-stuck cc-copies", s.copies === 2 ? "runs twice" : "runs " + s.copies + " times");
       cp.title = "This conversation runs in " + s.copies + " tabs, which write the same history. Close the one you don't use.";
@@ -1752,6 +1790,8 @@
       if (nodes[i].classList.contains("cc-dim")) txt = " " + txt;
       if (nodes[i].textContent !== txt) nodes[i].textContent = txt;
     }
+    var colds = this.root.querySelectorAll(".cc-cold");
+    for (var c = 0; c < colds.length; c++) paintCold(colds[c]);
     var expired = false;
     for (var id in this.errors) {
       if (this.errors[id].until <= Date.now()) { delete this.errors[id]; expired = true; }

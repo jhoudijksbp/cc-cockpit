@@ -137,7 +137,7 @@ Add the inbox · ⎇ add-hub · opus-5.5 high · 463k ctx · ≈$8.93
 The feed takes these from the session's transcript, reading only these fields; no message text
 leaves it. A name you give a session with `/name` is served as `customTitle`, next to Claude's
 own title. The cost is a weight indicator, not a bill: on a subscription nothing is charged per
-token. The built-in prices (the `claude-api` skill, 2026-11-03) can be overridden or extended in
+token. The built-in prices (checked 2026-12-23) can be overridden or extended in
 `~/.config/cc-cockpit/prices`, in dollars per million tokens; cache writes cost 1.25x input
 (5 minutes) and 2x input (1 hour):
 
@@ -155,6 +155,12 @@ A session that works with subagents or with a team of teammates carries them in 
 whether it is active, each with the time of its last record. Subagents show while they run and
 for ten minutes after they finish. The feed finds them in the volume it already reads, never
 reading message text.
+
+`cold in 12m` and `cold ≈$2.84` (on the page only) mark a session with 100k tokens of context or
+more that waits for you. Claude's prompt cache lasts an hour after the last answer (5 minutes when
+the session uses the short cache). In the last 20 minutes the mark counts down: compact or save now
+if you are stopping. After that it shows what the next prompt costs extra, because the whole context
+is loaded again, for `/compact` too; a new session avoids it.
 
 `stuck?` (red, on the page and in the inbox) marks a working agent that has been silent for over
 5 minutes. It is a question, not a verdict: a long tool call is silent too. A session with a stuck
