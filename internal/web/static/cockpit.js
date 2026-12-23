@@ -1879,6 +1879,7 @@
     this.renderDialog();
     var first = this.dlg.form && this.box.querySelector('[data-f="f-name"]');
     if (kind === "links") first = this.box.querySelector('[data-f="l-url"]');
+    if (kind === "repos") first = this.box.querySelector('[data-f="r-name"]');
     (first || this.box).focus();
     if (kind !== "links" && kind !== "keys") this.loadPresets();
   };
@@ -1912,6 +1913,7 @@
     if (d.kind === "new" && d.inited && t && t.getAttribute && t.getAttribute("data-f") === "addfolder" && this.acKey(e)) return true;
     if (k === "Escape") {
       if (d.kind === "new" && d.save) { d.save = null; this.renderDialog(); var sb = this.box.querySelector('[data-f="saveas"]'); (sb || this.box).focus(); return true; }
+      if (d.kind === "repos" && d.confirm) { d.confirm = ""; this.renderDialog(); this.box.focus(); return true; }
       if (d.kind === "links" && (d.rename || d.confirm)) { d.rename = null; d.confirm = ""; this.renderDialog(); this.box.focus(); return true; }
       if (d.form) d.form = null;
       else if (d.confirm) d.confirm = "";
@@ -2065,6 +2067,80 @@
     lbtns.appendChild(button("Close", "", function () { self.closeDialog(); }));
     lbtns.appendChild(addBtn);
     foot.appendChild(lbtns);
+    box.appendChild(foot);
+  };
+
+  // ---- the Repos dialog: which repos' sessions land in a unit
+
+  // knownRepos: the folders of the running sessions, the presets and the suggestions, by name.
+  P.knownRepos = function () {
+    var seen = {}, pd = this.pdata || {};
+    this.allSessions().forEach(function (s) { if (s.repo) seen[s.repo] = true; });
+    (pd.presets || []).concat(pd.suggestions || []).forEach(function (p) {
+      [p.folder].concat((p.options || []).filter(function (o) { return /^(\/|~\/|\.\.?\/)/.test(o); })).forEach(function (f) {
+        var n = baseName(f);
+        if (n && !/^[.~]+$/.test(n)) seen[n] = true;
+      });
+    });
+    return Object.keys(seen).sort();
+  };
+
+  P.renderRepos = function (box) {
+    var self = this, d = this.dlg;
+    var g = this.groupByKey(d.ctx.unit.key) || d.ctx.unit;
+    var repos = g.repos || [];
+    heading(box, "Repos of " + g.name);
+    box.appendChild(el("p", "cc-dim", "Sessions in these repos land in this unit, unless you placed them in another."));
+    alertLine(box, d.error);
+    var list = el("div", "cc-opts cc-links-list");
+    if (!repos.length) list.appendChild(el("p", "cc-dim", "No repos yet."));
+    repos.forEach(function (r) {
+      var row = el("div", "cc-prow cc-link-row");
+      var text = el("div", "cc-opt-text");
+      text.appendChild(el("span", "cc-opt-label", r.name));
+      if ((r.alsoIn || []).length) {
+        text.appendChild(el("div", "cc-waiting", "Also in " + r.alsoIn.join(", ") + ": sessions here that you have not placed go to “Which unit?”."));
+      }
+      row.appendChild(text);
+      if (d.confirm === r.name) {
+        row.appendChild(button("Yes, remove", "cc-btn-danger", function () {
+          self.linkPost("/units/repos/remove", { key: g.key, repo: r.name }, function () { d.confirm = ""; });
+        }));
+      } else {
+        row.appendChild(button("Remove", "", function () { d.confirm = r.name; d.error = ""; self.renderDialog(); }));
+      }
+      list.appendChild(row);
+    });
+    box.appendChild(list);
+    d.add = d.add || { repo: "" };
+    var add = function () {
+      if (d.busy || !d.add.repo.trim()) return;
+      self.linkPost("/units/repos/add", { key: g.key, repo: d.add.repo.trim() }, function () { d.add.repo = ""; });
+    };
+    var form = el("div", "cc-form cc-link-add");
+    var inp = input(d.add.repo, "r-name", "The repo's folder, such as webshop", function (v) { d.add.repo = v; }, add);
+    inp.maxLength = 80;
+    var known = el("datalist");
+    known.id = "cc-known-repos";
+    this.knownRepos().forEach(function (n) {
+      if (repos.some(function (r) { return r.name === n; })) return;
+      var o = el("option");
+      o.value = n;
+      known.appendChild(o);
+    });
+    inp.setAttribute("list", known.id);
+    form.appendChild(field("Add a repo", inp));
+    form.appendChild(known);
+    box.appendChild(form);
+    var foot = el("div", "cc-dlg-foot");
+    if (d.busy) foot.appendChild(el("span", "cc-busy-note", "Saving…"));
+    else foot.appendChild(el("span", "cc-dim cc-hint", "Enter add · Esc close"));
+    var addBtn = button("Add", "cc-btn-primary", add);
+    addBtn.disabled = d.busy;
+    var btns = el("div", "cc-foot-btns");
+    btns.appendChild(button("Close", "", function () { self.closeDialog(); }));
+    btns.appendChild(addBtn);
+    foot.appendChild(btns);
     box.appendChild(foot);
   };
 
@@ -2829,6 +2905,7 @@
     box.textContent = "";
     if (d.kind === "new") this.renderNew(box);
     else if (d.kind === "links") this.renderLinks(box);
+    else if (d.kind === "repos") this.renderRepos(box);
     else if (d.kind === "keys") this.renderKeys(box);
     else this.renderPresets(box);
     box.scrollTop = top;
@@ -3929,6 +4006,7 @@
       self.openInline(card, ctl, "Name", g.name, function (name) { self.act("/units/rename", { key: g.key, name: name }); });
     } }, { label: "Links…", fn: function () { self.openDialog("links", { unit: g }); } }];
     if (!g.auto) {
+      entries.push({ label: "Repos…", fn: function () { self.openDialog("repos", { unit: g }); } });
       entries.splice(1, 0, { label: "Add task…", fn: function () {
         // The list opens with the form: render it now, then open the form in its "+ Add task" row.
         if (!self.openTasks[g.key]) {

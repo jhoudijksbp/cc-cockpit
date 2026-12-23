@@ -86,6 +86,7 @@ var Routes = map[string]int64{
 	"/units/order": 4 << 10, "/units/rename": 4 << 10, "/units/merge": 4 << 10, "/units/park": 4 << 10,
 	"/units/unpark": 4 << 10, "/units/archive": 4 << 10, "/units/unarchive": 4 << 10, "/units/delete": 4 << 10, "/units/new": 4 << 10, "/units/ongoing": 4 << 10,
 	"/units/links/add": 4 << 10, "/units/links/remove": 4 << 10, "/units/links/rename": 4 << 10,
+	"/units/repos/add": 4 << 10, "/units/repos/remove": 4 << 10,
 	"/units/tasks/add": 4 << 10, "/units/tasks/done": 4 << 10, "/units/tasks/reopen": 4 << 10,
 	"/units/tasks/update": 64 << 10, "/units/tasks/order": 128 << 10,
 	"/sessions/move": 4 << 10, "/sessions/task": 4 << 10,
@@ -95,6 +96,7 @@ var ops = map[string]op{
 	"/units/order": opOrder, "/units/rename": opRename, "/units/merge": opMerge, "/units/park": opPark,
 	"/units/unpark": opUnpark, "/units/archive": opArchive, "/units/unarchive": opUnarchive, "/units/delete": opDelete, "/units/new": opNew, "/units/ongoing": opOngoing,
 	"/units/links/add": opLinkAdd, "/units/links/remove": opLinkRemove, "/units/links/rename": opLinkRename,
+	"/units/repos/add": opRepoAdd, "/units/repos/remove": opRepoRemove,
 	"/units/tasks/add": opTaskAdd, "/units/tasks/done": opTaskDone, "/units/tasks/update": opTaskUpdate,
 	"/units/tasks/reopen": opTaskReopen,
 	"/units/tasks/order":  opTaskOrder,
@@ -628,6 +630,63 @@ func opLinkRename(e *Edit, c *opCtx, body map[string]any) error {
 		return err
 	}
 	link.Set("label", label)
+	return nil
+}
+
+// repoUnit is the slug of the unit a repo request names; an auto group is its repo.
+func repoUnit(e *Edit, c *opCtx, body map[string]any) (string, error) {
+	key, err := c.key(body["key"])
+	if err != nil {
+		return "", err
+	}
+	if _, ok := e.docs[key]; c.shown[key].Auto || !ok {
+		return "", reject("repos belong to a context unit; rename or merge this group first")
+	}
+	return key, nil
+}
+
+// opRepoAdd is {key, repo}: sessions of the repo that are in no unit go to
+// this one. Another unit may list the repo too ("Which unit?" shows those sessions).
+func opRepoAdd(e *Edit, c *opCtx, body map[string]any) error {
+	slug, err := repoUnit(e, c, body)
+	if err != nil {
+		return err
+	}
+	repo, err := cleanRepo(body["repo"])
+	if err != nil {
+		return err
+	}
+	repos := e.listed(slug, "repos")
+	for _, it := range repos.Items {
+		if it == any(repo) {
+			return reject("%s is already on this unit", repo)
+		}
+	}
+	if len(repos.Items) >= MaxRepos {
+		return reject("a unit can have at most %d repos", MaxRepos)
+	}
+	repos.Items = append(repos.Items, repo)
+	return nil
+}
+
+// opRepoRemove is {key, repo}. Sessions the owner put in the unit stay in it.
+func opRepoRemove(e *Edit, c *opCtx, body map[string]any) error {
+	slug, err := repoUnit(e, c, body)
+	if err != nil {
+		return err
+	}
+	repo, _ := body["repo"].(string)
+	repos := e.listed(slug, "repos")
+	kept := []any{}
+	for _, it := range repos.Items {
+		if it != any(repo) {
+			kept = append(kept, it)
+		}
+	}
+	if len(kept) == len(repos.Items) {
+		return reject("no such repo on this unit")
+	}
+	repos.Items = kept
 	return nil
 }
 
