@@ -82,7 +82,6 @@ func TestOwnersChoicesStillMakeAnAutoGroupAFile(t *testing.T) {
 		body  map[string]any
 	}{
 		"rename":  {"/units/rename", m("key", "repo:a", "name", "Alpha")},
-		"link":    {"/units/links/add", m("key", "repo:a", "url", "https://example.com/x")},
 		"park":    {"/units/park", m("key", "repo:a")},
 		"ongoing": {"/units/ongoing", m("key", "repo:a", "ongoing", true)},
 		"merge":   {"/units/merge", m("from", "repo:b", "into", "repo:a")},

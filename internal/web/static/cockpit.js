@@ -2041,6 +2041,7 @@
     var g = this.groupByKey(d.ctx.unit.key) || d.ctx.unit;
     d.add = d.add || { url: "", label: "" };
     heading(box, "Links of " + g.name);
+    box.appendChild(el("p", "cc-dim", "The links under “References” on the unit's page."));
     alertLine(box, d.error);
     var links = (g.links || []).filter(function (l) { return l && typeof l.url === "string"; });
     var list = el("div", "cc-opts cc-links-list");
@@ -2070,6 +2071,11 @@
         text.appendChild(a);
         text.appendChild(el("div", "cc-opt-meta", l.url));
         row.appendChild(text);
+        if (!l.editable) {
+          text.appendChild(el("div", "cc-opt-meta", "In a sentence on the unit's page: change it in the file, or ask a session."));
+          list.appendChild(row);
+          return;
+        }
         row.appendChild(button("Rename", "", function () { d.rename = { url: l.url, label: l.label || "" }; d.confirm = ""; self.renderDialog(); var n = self.box.querySelector('[data-f="l-rename"]'); if (n) { n.focus(); n.select(); } }));
         if (d.confirm === l.url) {
           row.appendChild(button("Yes, remove", "cc-btn-danger", function () {
@@ -4044,8 +4050,9 @@
     var addRow = this.addTaskRow(g.key);
     var entries = [{ label: "Rename…", fn: function () {
       self.openInline(card, ctl, "Name", g.name, function (name) { self.act("/units/rename", { key: g.key, name: name }); });
-    } }, { label: "Links…", fn: function () { self.openDialog("links", { unit: g }); } }];
+    } }];
     if (!g.auto) {
+      entries.push({ label: "Links…", fn: function () { self.openDialog("links", { unit: g }); } });
       entries.push({ label: "Repos…", fn: function () { self.openDialog("repos", { unit: g }); } });
       entries.splice(1, 0, { label: "Add task…", fn: function () {
         // The list opens with the form: render it now, then open the form in its "+ Add task" row.

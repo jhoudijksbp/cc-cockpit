@@ -544,22 +544,23 @@ func opOngoing(e *Edit, c *opCtx, body map[string]any) error {
 	return nil
 }
 
+// opLinkAdd is {key, url, label?}: a line with the link under References.
 func opLinkAdd(e *Edit, c *opCtx, body map[string]any) error {
-	key, err := c.key(body["key"])
+	slug, err := fileUnit(e, c, body, "links")
 	if err != nil {
 		return err
 	}
-	var url, kind, label string
+	var url, label string
 	if raw, _ := body["url"].(string); strings.HasPrefix(strings.TrimSpace(raw), "/") {
 		if url, err = cleanPath(raw); err != nil {
 			return err
 		}
-		kind, label = "path", path.Base(url)
+		label = path.Base(url)
 	} else {
 		if url, err = cleanURL(body["url"]); err != nil {
 			return err
 		}
-		kind, label = linkKind(url)
+		_, label = linkKind(url)
 	}
 	if raw, present := body["label"]; present && raw != nil {
 		if s, isStr := raw.(string); !isStr || strings.TrimSpace(s) != "" {
@@ -568,79 +569,67 @@ func opLinkAdd(e *Edit, c *opCtx, body map[string]any) error {
 			}
 		}
 	}
-	slug := e.materialise(key, nil)
-	links := e.listed(slug, "links")
-	for _, l := range links.Items {
-		if m, ok := l.(*Map); ok && m.Val("url") == any(url) {
+	d := e.linkUnit(slug)
+	own := 0
+	for _, l := range pageLinks(d.Body) {
+		if l.URL == url {
 			return reject("that link is already on this unit")
 		}
+		if l.Editable {
+			own++
+		}
 	}
-	if len(links.Items) >= MaxLinks {
+	if own >= MaxLinks {
 		return reject("a unit can have at most %d links", MaxLinks)
 	}
-	m := NewMap()
-	m.Set("url", url)
-	m.Set("label", label)
-	m.Set("kind", kind)
-	links.Items = append(links.Items, m)
-	return nil
+	next, ok := addPageLink(d.Body, url, strings.Join(strings.Fields(label), " "))
+	if !ok {
+		return reject("the link could not be added to the page; add it by hand under ## References")
+	}
+	return e.setLinks(slug, next)
 }
 
-// findLink is the link a request names (by unit key and URL), and its list.
-func findLink(e *Edit, body map[string]any) (*Map, *List, error) {
+// changeLink renames (label not nil) or removes the link a request names.
+func changeLink(e *Edit, body map[string]any, label *string) error {
 	key, ok := body["key"].(string)
-	d := e.docs[key]
-	if !ok || d == nil {
-		return nil, nil, reject("no such link")
+	if !ok || e.docs[key] == nil {
+		return reject("no such link")
 	}
 	url, _ := body["url"].(string)
 	url = strings.TrimSpace(url)
-	if l, ok := d.Meta.Val("links").(*List); ok {
-		for _, it := range l.Items {
-			if m, ok := it.(*Map); ok && m.Val("url") == any(url) {
-				e.meta(key)
-				return m, l, nil
-			}
+	d := e.linkUnit(key)
+	next, found := changePageLink(d.Body, url, label)
+	if found {
+		return e.setLinks(key, next)
+	}
+	for _, l := range pageLinks(d.Body) {
+		if l.URL == url {
+			return reject("that link is in a sentence on the page: change it there")
 		}
 	}
-	return nil, nil, reject("no such link")
+	return reject("no such link")
 }
 
-func opLinkRemove(e *Edit, c *opCtx, body map[string]any) error {
-	link, list, err := findLink(e, body)
-	if err != nil {
-		return err
-	}
-	for i, it := range list.Items {
-		if it == any(link) {
-			list.Items = append(list.Items[:i:i], list.Items[i+1:]...)
-			break
-		}
-	}
-	return nil
-}
+func opLinkRemove(e *Edit, c *opCtx, body map[string]any) error { return changeLink(e, body, nil) }
 
 func opLinkRename(e *Edit, c *opCtx, body map[string]any) error {
 	label, err := cleanName(body["label"], "label")
 	if err != nil {
 		return err
 	}
-	link, _, err := findLink(e, body)
-	if err != nil {
-		return err
-	}
-	link.Set("label", label)
-	return nil
+	label = strings.Join(strings.Fields(label), " ")
+	return changeLink(e, body, &label)
 }
 
-// repoUnit is the slug of the unit a repo request names; an auto group is its repo.
-func repoUnit(e *Edit, c *opCtx, body map[string]any) (string, error) {
+// fileUnit is the slug of the unit a request for its links or repos names; an
+// auto group has no file to keep them in.
+func fileUnit(e *Edit, c *opCtx, body map[string]any, what string) (string, error) {
 	key, err := c.key(body["key"])
 	if err != nil {
 		return "", err
 	}
 	if _, ok := e.docs[key]; c.shown[key].Auto || !ok {
-		return "", reject("repos belong to a context unit; rename or merge this group first")
+		return "", reject("%s belong to a context unit; rename or merge this group first", what)
 	}
 	return key, nil
 }
@@ -648,7 +637,7 @@ func repoUnit(e *Edit, c *opCtx, body map[string]any) (string, error) {
 // opRepoAdd is {key, repo}: sessions of the repo that are in no unit go to
 // this one. Another unit may list the repo too ("Which unit?" shows those sessions).
 func opRepoAdd(e *Edit, c *opCtx, body map[string]any) error {
-	slug, err := repoUnit(e, c, body)
+	slug, err := fileUnit(e, c, body, "repos")
 	if err != nil {
 		return err
 	}
@@ -671,7 +660,7 @@ func opRepoAdd(e *Edit, c *opCtx, body map[string]any) error {
 
 // opRepoRemove is {key, repo}. Sessions the owner put in the unit stay in it.
 func opRepoRemove(e *Edit, c *opCtx, body map[string]any) error {
-	slug, err := repoUnit(e, c, body)
+	slug, err := fileUnit(e, c, body, "repos")
 	if err != nil {
 		return err
 	}
