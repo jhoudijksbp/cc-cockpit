@@ -3684,6 +3684,12 @@
     return this.unitGroups().filter(function (g) { return g.key !== AMBIGUOUS && g.key !== OTHER && g.key !== key; });
   };
 
+  // movedNote ends the notice of a move: the session keeps its old page until it loads the new one.
+  // An automatic group has no page to load.
+  function movedNote(auto) {
+    return auto ? "" : ". Run /cu:context in the session to load its page.";
+  }
+
   P.sessionMenu = function (host, ctl, s, g) {
     var self = this, entries = [];
     var targets = this.targetsExcept(g.key);
@@ -3694,7 +3700,7 @@
         var list = targets.map(function (t) {
           return { label: t.name, fn: function () {
             self.closeLock(true);
-            self.act("/sessions/move", { id: s.id, to: t.key });
+            self.act("/sessions/move", { id: s.id, to: t.key }, "Moved to " + t.name + movedNote(t.auto));
           } };
         });
         if (parked.length) {
@@ -3702,7 +3708,7 @@
           parked.forEach(function (t) {
             list.push({ label: t.name || t.key, fn: function () {
               self.closeLock(true);
-              self.act("/sessions/move", { id: s.id, to: t.key }, "Moved to " + (t.name || t.key) + " (unparked)");
+              self.act("/sessions/move", { id: s.id, to: t.key }, "Moved to " + (t.name || t.key) + " (unparked)" + movedNote(false));
             } });
           });
         }
@@ -3718,7 +3724,7 @@
     } });
     moves.push({ label: "Move to new context unit…", fn: function () {
       self.openInline(function () { return self.findBy("id", s.id) || host; }, ctl, "Name of the new context unit", "", function (name) {
-        self.act("/sessions/move", { id: s.id, toNew: name });
+        self.act("/sessions/move", { id: s.id, toNew: name }, "Moved to " + name + movedNote(false));
       });
     } });
     // Link to one of this unit's open tasks (a session has at most one).
@@ -3776,7 +3782,7 @@
       return { label: name + (moves ? " · " + x.g.name : "") + (x.s.task ? " (now: " + x.s.task + ")" : ""), fn: function () {
         self.closeLock(true);
         self.act("/sessions/task", { id: x.s.id, unit: g.key, task: { line: t.line, raw: t.raw } },
-          "Linked " + name + " to: " + t.text + (moves ? " (moved to " + g.name + ")" : ""));
+          "Linked " + name + " to: " + t.text + (moves ? " (moved to " + g.name + ")" + movedNote(false) : ""));
       } };
     }
     var list = [{ heading: true, label: "Which session works on this task?" }].concat(mine.map(function (x) { return entry(x, false); }));
