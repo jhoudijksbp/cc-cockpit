@@ -378,6 +378,8 @@ and memory; it does not replace them.
 - **Archiving.** A unit with running sessions cannot be deleted or archived. End or move
   them first. An archived unit is done work whose page stays as a reference.
 
+The full model, with its terms and rules, is in [docs/context-units.md](docs/context-units.md).
+
 **Who writes what in a unit file.** `cockpit web` writes the frontmatter keys
 it reads and the task lines. Everything else on the page is yours: the cockpit
 changes it only to apply an edit you approved in a session.
