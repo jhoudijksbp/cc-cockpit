@@ -48,27 +48,61 @@ type Group struct {
 
 // SessionView is one row of the page.
 type SessionView struct {
-	ID         string          `json:"id"`
-	Title      string          `json:"title"`
-	Subtitle   string          `json:"subtitle"`
-	Name       string          `json:"name"`
-	Repo       string          `json:"repo"`
-	Worktree   string          `json:"worktree"`
-	Branch     string          `json:"branch"`
-	Status     string          `json:"status"`
-	WaitingFor string          `json:"waitingFor"`
-	Since      time.Time       `json:"since"`
-	Tasks      int             `json:"tasks"`
-	Priority   int             `json:"priority"`
-	Model      string          `json:"model"`
-	Effort     string          `json:"effort"`
-	Context    int64           `json:"context"`
-	Cost       *float64        `json:"cost"`
-	Agents     []session.Agent `json:"agents"`
+	ID         string    `json:"id"`
+	Title      string    `json:"title"`
+	Subtitle   string    `json:"subtitle"`
+	Name       string    `json:"name"`
+	Repo       string    `json:"repo"`
+	Worktree   string    `json:"worktree"`
+	Branch     string    `json:"branch"`
+	Status     string    `json:"status"`
+	WaitingFor string    `json:"waitingFor"`
+	Since      time.Time `json:"since"`
+	Tasks      int       `json:"tasks"`
+	Priority   int       `json:"priority"`
+	Model      string    `json:"model"`
+	Effort     string    `json:"effort"`
+	Context    int64     `json:"context"`
+	Cost       *float64  `json:"cost"`
+	// Cold is when the prompt cache of a big session that waits for the user
+	// runs out; nil when there is nothing to warn about.
+	Cold   *ColdView       `json:"cold"`
+	Agents []session.Agent `json:"agents"`
 	// Copies: how many processes run this conversation (2 and up), else 0.
 	Copies int `json:"copies"`
 	// Launch is how its launcher was started (folders with ~); nil when unknown.
 	Launch *LaunchView `json:"launch"`
+}
+
+// ColdView is when a session's prompt cache expires, and what its next prompt
+// then costs extra: the whole context is written to the cache again.
+type ColdView struct {
+	At   time.Time `json:"at"`
+	Cost *float64  `json:"cost"` // null without a price
+}
+
+// coldContext is the context from which a cold cache is worth a warning: below
+// it the reload is cheap, and marking every row would only be noise.
+const coldContext = 100_000
+
+// cold is the ColdView of a session, nil when it is small or not waiting for
+// the user. The clock starts at the last state change, which for these states
+// is the end of the last answer.
+func (s *Server) cold(r session.Session) *ColdView {
+	st := r.Stats
+	if st == nil || st.Context < coldContext || !session.NeedsYou(r.Status) || r.Since.IsZero() {
+		return nil
+	}
+	oneHour := st.Usage[st.Model].CacheWrite1h > 0
+	ttl := 5 * time.Minute
+	if oneHour {
+		ttl = time.Hour
+	}
+	c := &ColdView{At: r.Since.Add(ttl).UTC()}
+	if d, known := s.cfg.Prices.Reload(st.Model, st.Context, oneHour); known {
+		c.Cost = &d
+	}
+	return c
 }
 
 // build turns a feed snapshot into the page's state.
@@ -152,6 +186,7 @@ func (s *Server) view(r session.Session, prio int) SessionView {
 		v.Agents = []session.Agent{}
 	}
 	v.Launch = s.liveLaunch(r.ID)
+	v.Cold = s.cold(r)
 	if r.Named {
 		v.Name = r.Name
 	}
