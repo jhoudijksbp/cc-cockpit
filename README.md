@@ -578,8 +578,13 @@ containers do it inside one container, the plugin settings live in the shared vo
   for example: "At the start of a session, run /cu:context if the cockpit is reachable."
 - `/cu:update` proposes what to write back from the session: changes to the task list, changes to
   the unit's page, and items for a team place. Only the items you pick are sent.
+- `/cu:discuss` lets two sessions, in any units or none, align on a question without you in between.
+  Run `/cu:discuss author <topic>: <what to check>` in the one that owns the view and
+  `/cu:discuss reviewer <topic>` in the other. They take turns in `~/.claude/discuss/<topic>/`, which
+  claude-docker sessions share (not with `--ephemeral`), until the reviewer finds it good enough or
+  they need you. The author then tells you the outcome. The folder stays; delete it when you like.
 
-Both try `$CC_COCKPIT_URL`, then port 47232 (the default), on `host.docker.internal` and then
+`/cu:context` and `/cu:update` try `$CC_COCKPIT_URL`, then port 47232 (the default), on `host.docker.internal` and then
 `127.0.0.1`.
 
 **Optional: the `cu-auto` plugin.** It loads the unit's context by itself at every start, resume,
