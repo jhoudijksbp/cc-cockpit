@@ -331,7 +331,8 @@ preset saves SHALL need no dialog. Cancel or a timeout SHALL write nothing.
 
 ### Requirement: Keys for New session and Presets
 The page SHALL also handle `n` and `e`, in the capture phase, and stop the host page from also
-acting on them; `p` SHALL stay unhandled. While a dialog is open the list's hotkeys SHALL not act. This replaces "Keys that do not clash" of `add-web-page`
+acting on them; `p` SHALL stay unhandled. While a dialog is open the list's hotkeys SHALL not act,
+and the host page SHALL NOT act on keys pressed in the dialog or with the focus nowhere. This replaces "Keys that do not clash" of `add-web-page`
 where it says `n` and `e` are not handled.
 
 #### Scenario: Embedded in a host that binds `n`
@@ -342,6 +343,16 @@ where it says `n` and `e` are not handled.
 #### Scenario: Typing in a dialog
 - **WHEN** a dialog is open and the user types `1` in its name field
 - **THEN** it is text, and no priority changes
+
+#### Scenario: Typing before a dialog has loaded
+- **GIVEN** the page embedded in a site that opens its search on `s`
+- **WHEN** New session is still loading and the user types `s`
+- **THEN** the search does not open and the focus stays in the dialog
+
+#### Scenario: The host's search is open
+- **GIVEN** a dialog is open and the user opened the site's search
+- **WHEN** the user clicks a field of the dialog and types
+- **THEN** the text goes in that field and the focus stays there
 
 ### Requirement: Dialogs inside the mount
 Dialogs SHALL be modal over the page's mount, not the whole host page, keep focus inside, close

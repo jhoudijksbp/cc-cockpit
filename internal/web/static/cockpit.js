@@ -1910,6 +1910,9 @@
     this.overlay.addEventListener("mousedown", function (e) {
       if (e.target === self.overlay) self.closeDialog();
     });
+    // Keys pressed in the dialog stop here, after its own fields saw them: MkDocs Material opens its
+    // search on f, s and /, and while that is open pulls the focus back to it on every key.
+    this.overlay.addEventListener("keydown", function (e) { e.stopPropagation(); });
     this.root.appendChild(this.overlay);
     this.root.classList.add("has-dialog");
     this.head.inert = true;
@@ -1981,7 +1984,9 @@
     // Presets: the list keys act only while no form is open (a form owns the keys).
     if (d.kind === "presets" && !d.form && this.presetsKey(k, onButton)) return true;
     if (k === "Enter") return !onButton;
-    // The page's own hotkeys are inert here; other keys (a host page's p, say) pass through.
+    // The focus can be nowhere (its button was rebuilt): the host page's hotkeys stay out then too.
+    if (t === document.body && k.length === 1) return true;
+    // The page's own hotkeys are inert here; keys in the host page's own parts pass through.
     return (d.kind === "presets" ? /^[jkrneadtvw?1-9]$/ : /^[jkrnetvw?1-9]$/).test(k) || k === "ArrowDown" || k === "ArrowUp";
   };
 
