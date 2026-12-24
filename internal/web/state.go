@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"time"
 
+	"cc-cockpit/internal/history"
 	"cc-cockpit/internal/inbox"
 	"cc-cockpit/internal/names"
 	"cc-cockpit/internal/order"
@@ -85,24 +86,42 @@ type ColdView struct {
 // it the reload is cheap, and marking every row would only be noise.
 const coldContext = 100_000
 
-// cold is the ColdView of a session, nil when it is small or not waiting for
-// the user. The clock starts at the last state change, which for these states
-// is the end of the last answer.
-func (s *Server) cold(r session.Session) *ColdView {
+// cacheOf is what a session's prompt cache depends on, nil when that is not
+// known. The clock starts at the last answer. While the session waits on a
+// question that answer is not in the transcript yet (and an older feed reports
+// none), so the last state change counts. The mark and the history both use
+// this, so they cannot differ.
+func cacheOf(r session.Session) *history.Cache {
 	st := r.Stats
-	if st == nil || st.Context < coldContext || !session.NeedsYou(r.Status) || r.Since.IsZero() {
+	if st == nil || st.Context <= 0 {
 		return nil
 	}
-	oneHour := st.Usage[st.Model].CacheWrite1h > 0
-	ttl := 5 * time.Minute
-	if oneHour {
-		ttl = time.Hour
+	last := st.LastAnswer
+	if r.Status == session.Waiting || last.IsZero() {
+		last = r.Since
 	}
-	c := &ColdView{At: r.Since.Add(ttl).UTC()}
-	if d, known := s.cfg.Prices.Reload(st.Model, st.Context, oneHour); known {
-		c.Cost = &d
+	if last.IsZero() {
+		return nil
 	}
-	return c
+	return &history.Cache{Context: st.Context, LastAnswer: last.UTC(), Model: st.Model, OneHour: st.Usage[st.Model].CacheWrite1h > 0}
+}
+
+// cold is the ColdView of a session, nil when it is small or not waiting for
+// the user.
+func (s *Server) cold(r session.Session) *ColdView {
+	c := cacheOf(r)
+	if c == nil || c.Context < coldContext || !session.NeedsYou(r.Status) {
+		return nil
+	}
+	return &ColdView{At: c.Expires().UTC(), Cost: s.reloadCost(*c)}
+}
+
+// reloadCost is what loading the context again costs, nil without a price.
+func (s *Server) reloadCost(c history.Cache) *float64 {
+	if d, known := s.cfg.Prices.Reload(c.Model, c.Context, c.OneHour); known {
+		return &d
+	}
+	return nil
 }
 
 // build turns a feed snapshot into the page's state.

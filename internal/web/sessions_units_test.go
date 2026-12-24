@@ -14,6 +14,7 @@ import (
 
 	"cc-cockpit/internal/history"
 	"cc-cockpit/internal/session"
+	"cc-cockpit/internal/transcript"
 )
 
 const shopUnit = "---\nname: Shop checkout\nkind: customer\npriority: 1\nstatus: active\nrepos: [shop-web]\npresets: [billing, \"web-shop --yolo\", gone]\n---\n## Open tasks\n- [ ] (Jan) Fix the cart (due 2026-12-15)\n- [ ] Write notes\n"
@@ -1468,5 +1469,48 @@ func TestSyncMigratesUnitFilesThatItBrought(t *testing.T) {
 	u.post("/sync/now", `{}`)
 	if !strings.Contains(u.unitFile(t, "shop"), "sessions: [other]") {
 		t.Errorf("migrated after a failed sync:\n%s", u.unitFile(t, "shop"))
+	}
+}
+
+func TestRecentSaysWhatResumingCosts(t *testing.T) {
+	u := unitEnv(t)
+	const opus = "claude-opus-5-6"
+	mk := func(id, model string, context int64, answered time.Duration) session.Session {
+		s := sess(id, "/workspaces/shop-web", session.Idle, time.Minute)
+		s.Stats = &transcript.Stats{Model: model, Context: context, LastAnswer: t0.Add(-answered),
+			Usage: map[string]transcript.Usage{model: {CacheWrite1h: 1}}}
+		return s
+	}
+	u.snap.Sessions = []session.Session{
+		mk("11111111-warm", opus, 355_000, 35*time.Minute),
+		mk("22222222-cold", opus, 355_000, 10*time.Hour),
+		mk("33333333-small", opus, 30_000, 24*time.Hour),
+		sess("44444444-unknown", "/workspaces/shop-web", session.Idle, time.Minute),
+		mk("55555555-unpriced", "mystery", 355_000, 10*time.Hour),
+	}
+	u.srv.Observe()
+	u.snap.Sessions = nil
+	*u.clock = u.clock.Add(5 * time.Minute)
+	got := map[string]*CacheView{}
+	for _, r := range recentOf(t, u.unitsState(t), "shop") {
+		got[r.ID] = r.Cache
+	}
+	if len(got) != 5 {
+		t.Fatalf("recent: %v", got)
+	}
+	if c := got["11111111-warm"]; c == nil || !c.At.Equal(t0.Add(25*time.Minute)) || !c.Large || c.Context != 355_000 {
+		t.Errorf("warm = %+v", c)
+	}
+	if c := got["22222222-cold"]; c == nil || !c.At.Equal(t0.Add(-9*time.Hour)) || !c.Large || c.Cost == nil || *c.Cost < 2.83 || *c.Cost > 2.85 {
+		t.Errorf("cold = %+v", c)
+	}
+	if c := got["33333333-small"]; c == nil || c.Large {
+		t.Errorf("small = %+v", c)
+	}
+	if c := got["44444444-unknown"]; c != nil {
+		t.Errorf("unknown = %+v", c)
+	}
+	if c := got["55555555-unpriced"]; c == nil || !c.Large || c.Cost != nil {
+		t.Errorf("unpriced = %+v", c)
 	}
 }

@@ -5,6 +5,7 @@ import (
 	"sort"
 	"strings"
 
+	"cc-cockpit/internal/history"
 	"cc-cockpit/internal/session"
 	"cc-cockpit/internal/units"
 )
@@ -113,13 +114,15 @@ func (s *Server) buildUnits(rows []session.Session, prio map[string]int) *UnitsV
 
 	views := map[string]SessionView{}
 	live := make([]units.Live, 0, len(rows))
+	caches := map[string]*history.Cache{}
 	for _, r := range rows {
+		caches[r.ID] = cacheOf(r)
 		repo, _ := session.Place(r.Cwd)
 		views[r.ID] = s.view(r, prio[r.ID])
 		live = append(live, units.Live{ID: r.ID, Repo: repo, Status: r.Status, Since: r.Since})
 	}
 	res := units.Compute(us, live)
-	s.observe(res, views)
+	s.observe(res, views, caches)
 	bySlug := map[string]*units.Unit{}
 	for i := range us {
 		bySlug[us[i].Slug] = &us[i]

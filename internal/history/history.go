@@ -47,9 +47,29 @@ type Launch struct {
 	Folders []string `json:"folders"`
 }
 
+// Cache is what the prompt cache of a session depends on. The price of loading
+// it again is not kept: it is computed when shown, with the prices of then.
+type Cache struct {
+	Context    int64     `json:"context"`
+	LastAnswer time.Time `json:"lastAnswer"`
+	Model      string    `json:"model"`
+	OneHour    bool      `json:"oneHour"`
+}
+
+// Expires is when the cache runs out: an hour after the last answer, or five
+// minutes when the model wrote nothing to the 1-hour cache.
+func (c Cache) Expires() time.Time {
+	ttl := 5 * time.Minute
+	if c.OneHour {
+		ttl = time.Hour
+	}
+	return c.LastAnswer.Add(ttl)
+}
+
 // Entry is one remembered session.
 // The fields are in the key order the helper writes (sorted).
 type Entry struct {
+	Cache    *Cache  `json:"cache,omitempty"`
 	Launch   *Launch `json:"launch"`
 	LastSeen string  `json:"lastSeen"`
 	Repo     string  `json:"repo"`
@@ -63,6 +83,8 @@ type Seen struct {
 	ID, Title, Unit, Repo, Worktree string
 	// Launch is how its launcher was started; nil keeps what was known.
 	Launch *Launch
+	// Cache is nil without stats, which keeps what was known.
+	Cache *Cache
 }
 
 // Store is the history, in memory and in its file (when it has a path).
@@ -118,6 +140,8 @@ func (s *Store) load() {
 				Flags   []string `json:"flags"`
 			} `json:"launch"`
 			LastSeen *string `json:"lastSeen"`
+			// Raw: a bad cache must not drop the entry.
+			Cache json.RawMessage `json:"cache"`
 		}
 		if !SessionIDRe.MatchString(id) || json.Unmarshal(r, &e) != nil || e.Unit == nil || e.LastSeen == nil {
 			continue
@@ -137,6 +161,10 @@ func (s *Store) load() {
 		}
 		if e.Launch != nil && len(e.Launch.Folders) > 0 && okStrs(e.Launch.Folders) && okStrs(e.Launch.Flags) {
 			ent.Launch = &Launch{Folders: e.Launch.Folders, Flags: e.Launch.Flags}
+		}
+		var c Cache
+		if json.Unmarshal(e.Cache, &c) == nil && c.Context > 0 && !c.LastAnswer.IsZero() {
+			ent.Cache = &c
 		}
 		s.entries[id] = ent
 	}
@@ -181,10 +209,14 @@ func (s *Store) Observe(seen []Seen) {
 		live[v.ID] = true
 		delete(s.confirmed, v.ID) // runs (again)
 		old, had := s.entries[v.ID]
-		e := Entry{Title: v.Title, Unit: v.Unit, Repo: v.Repo, Worktree: v.Worktree, Launch: v.Launch, LastSeen: stamp}
+		e := Entry{Title: v.Title, Unit: v.Unit, Repo: v.Repo, Worktree: v.Worktree, Launch: v.Launch, Cache: v.Cache, LastSeen: stamp}
 		if e.Launch == nil {
 			e.Launch = old.Launch
 		}
+		if e.Cache == nil {
+			e.Cache = old.Cache
+		}
+		// A new cache alone does not count: it changes with every answer.
 		if !had || old.Title != e.Title || old.Unit != e.Unit || old.Repo != e.Repo || old.Worktree != e.Worktree ||
 			!sameLaunch(old.Launch, e.Launch) {
 			changed = true
