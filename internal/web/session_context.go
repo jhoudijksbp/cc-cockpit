@@ -127,13 +127,21 @@ func (s *Server) contextText(ctx map[string]any) string {
 			b.WriteString("(" + strings.Join(tags, ", ") + ")\n")
 		}
 	}
-	if page, _ := ctx["page"].(string); page != "" {
+	page, _ := ctx["page"].(string)
+	if page != "" {
 		b.WriteString("\n" + page)
 		if !strings.HasSuffix(page, "\n") {
 			b.WriteString("\n")
 		}
 	}
-	if links, _ := ctx["links"].([]units.Link); len(links) > 0 {
+	var links []units.Link // those the page does not have yet (an old file with links in its frontmatter)
+	all, _ := ctx["links"].([]units.Link)
+	for _, l := range all {
+		if !strings.Contains(page, l.URL) {
+			links = append(links, l)
+		}
+	}
+	if len(links) > 0 {
 		b.WriteString("\nLinks:\n\n")
 		for _, l := range links {
 			where := l.URL
@@ -220,8 +228,10 @@ func claiming(us []units.Unit, repo string) []string {
 }
 
 func orLinks(l []units.Link) []units.Link {
-	if l == nil {
-		return []units.Link{}
+	out := make([]units.Link, len(l))
+	for i, x := range l {
+		x.Editable = false // for the page only
+		out[i] = x
 	}
-	return l
+	return out
 }

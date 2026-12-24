@@ -39,7 +39,7 @@ func TestPathLinks(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	eq(t, "read back", u.Links, []Link{{URL: "/Users/me/git/shop", Label: "Shop repo", Kind: "path"}})
+	eq(t, "read back", u.Links, []Link{{URL: "/Users/me/git/shop", Label: "Shop repo", Kind: "path", Editable: true}})
 	f.ok("/units/links/remove", m("key", "x", "url", "/Users/me/git/shop"))
 	eq(t, "removed", f.links("x"), []any{})
 }
@@ -97,5 +97,5 @@ func TestPathLinkReadOnlyWithKindPath(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	eq(t, "links", u.Links, []Link{{URL: "/Users/me/a", Label: "A", Kind: "path"}})
+	eq(t, "links", u.Links, []Link{{URL: "/Users/me/a", Label: "A", Kind: "path", Editable: true}})
 }

@@ -28,6 +28,9 @@ type Link struct {
 	URL   string `json:"url"`
 	Label string `json:"label"`
 	Kind  string `json:"kind"`
+	// Editable says the link has a line of its own under References, which the
+	// cockpit may change; a link in a sentence is the owner's.
+	Editable bool `json:"editable,omitempty"`
 }
 
 // Unit is one context unit file.
@@ -265,6 +268,7 @@ func build(slug string, m map[string]any, body string) (Unit, error) {
 			u.Links = append(u.Links, Link{URL: url, Label: label, Kind: kind})
 		}
 	}
+	u.Links = withFrontLinks(pageLinks(body), u.Links)
 	u.Presets = strs(m["presets"])
 	u.Launch = readLaunch(m["launch"])
 	u.Tasks = OpenTasks(body)

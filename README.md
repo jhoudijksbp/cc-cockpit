@@ -387,8 +387,9 @@ and memory; it does not replace them.
 The full model, with its terms and rules, is in [docs/context-units.md](docs/context-units.md).
 
 **Who writes what in a unit file.** `cockpit web` writes the frontmatter keys
-it reads and the task lines. Everything else on the page is yours: the cockpit
-changes it only to apply an edit you approved in a session.
+it reads, the task lines, and the lines under `## References` that hold a link
+and nothing else. Everything else on the page is yours: the cockpit changes it
+only to apply an edit you approved in a session.
 
 Quick start:
 
@@ -438,7 +439,7 @@ tasks (`- [ ]` items in the body, with optional `(Owner)`, `(waiting on Name)` a
 links and live sessions; sessions of parked units are listed apart, sessions whose repo several
 active units claim go to "Which unit?", and a repo in no unit gets its own group. Frontmatter keys:
 `name` (required), `kind`, `parents`, `priority`, `status` (active, parked, archived; an old `closed` reads as archived), `ongoing`,
-`repos` (folders under `/workspaces`), `links` and `presets`. Files that cannot be read are skipped
+`repos` (folders under `/workspaces`) and `presets`. Files that cannot be read are skipped
 and listed under `errors`.
 
 What the server keeps per unit while it runs is not in the unit file (a file you keep in git): the
@@ -462,7 +463,7 @@ session to a unit and link a session to a task (`POST /units/order`, `/units/ren
 `/units/tasks/*`, `/sessions/move`, `/sessions/task`; each answers `{ok, state}` or `{ok: false,
 reason}`). Only the frontmatter is rewritten, in PyYAML's style (same key order, comments in it
 are dropped); the body is only touched to add, tick, edit or reorder task lines, and by an approved page edit (see below). Moving a session,
-linking it to a task, starting and resuming change the unit state, not the file. An auto group becomes a unit file only when you give it content or a status (rename, link, park, ongoing, merge into it, preset, a rank above a unit; name it first to give it tasks), not when a session starts in it or moves to it; a session can move to an auto group of its own repo, and to one of another repo only after the group is named. A unit with running sessions cannot be deleted or archived: end them or move them first (merging moves them; it archives the merged unit). `/units/unarchive` makes an archived unit active again at the bottom of the ranking. New units come from `unit_template=<file>` in the config or `--unit-template` (else a built-in body): copy `examples/unit.md` and point `unit_template` at it. The cockpit sets `name`, `parents`, `priority`, `status` and `repos` itself; every other frontmatter key of the template (`kind`, `tags`, your own) is copied with its value into the new unit, and the template's body is used with `{{ name }}` filled in. Without a template a new unit has no `kind` and no `tags`. The cockpit writes a comment line at the top of the frontmatter; older files with another comment, or none, are read as before and get the new line on their next write. The routes answer 404 without a folder.
+linking it to a task, starting and resuming change the unit state, not the file. An auto group becomes a unit file only when you give it content or a status (rename, park, ongoing, merge into it, preset, a rank above a unit; name it first to give it tasks, links or repos), not when a session starts in it or moves to it; a session can move to an auto group of its own repo, and to one of another repo only after the group is named. A unit with running sessions cannot be deleted or archived: end them or move them first (merging moves them; it archives the merged unit). `/units/unarchive` makes an archived unit active again at the bottom of the ranking. New units come from `unit_template=<file>` in the config or `--unit-template` (else a built-in body): copy `examples/unit.md` and point `unit_template` at it. The cockpit sets `name`, `parents`, `priority`, `status` and `repos` itself; every other frontmatter key of the template (`kind`, `tags`, your own) is copied with its value into the new unit, and the template's body is used with `{{ name }}` filled in. Without a template a new unit has no `kind` and no `tags`. The cockpit writes a comment line at the top of the frontmatter; older files with another comment, or none, are read as before and get the new line on their next write. The routes answer 404 without a folder.
 On the page, Archive is in a unit card's ⋯ menu (it asks to confirm, and a refusal shows as "Not done: <reason>"); archived units are in a collapsed "Archived (n)" list after "Parked (n)", each with an Unarchive link.
 
 **A unit's context.** A context unit is one piece of work as you group it, and its page is the
@@ -472,8 +473,15 @@ in the file: no sections are cut out and nothing is cut short. What the page nam
 a folder) the session reads when the work needs it. A repo's `CLAUDE.md` says how the code works,
 so don't repeat it on the page.
 
-- **Links**: the unit's `links` go to the session with the page. A link can also be a folder or file
-  on the Mac (kind `path`): type an absolute path such as `/Users/me/notes` where you add a link.
+- **Links** are the Markdown links under the page's `## References` heading; the unit's card shows an
+  icon for each (`https://` addresses and absolute paths). Links… in the ⋯ menu adds a line
+  `- [label](address)` at the end of that section (and the section when there is none), and renames or
+  removes such lines. A link in a sentence of yours shows its icon too, but only you change it. Links
+  elsewhere on the page get no icon. Older files with `links` in the frontmatter are migrated when
+  `cockpit web` starts and after every successful "Sync now": each link becomes such a line, unless
+  its address is under References already, and the key goes; an entry that is no usable link stays.
+- **Paths**: a link can also be a folder or file on the Mac (kind `path`): type an absolute path such
+  as `/Users/me/notes` where you add a link.
   A click opens a folder in Finder and shows anything else (a file, an app) in its folder, so it
   never runs anything (`POST /units/links/open`: only a path the unit lists that exists inside
   your home folder).
@@ -538,13 +546,13 @@ limits: 20 tasks, 50 changes.
 
 `GET /session/context?id=<session id>&cwd=<dir>` (same rules) is what a session knows of its unit:
 `{ok, unit, slug, page, bytes, links, task, note}`. `page` is the unit file's body, whole (`bytes`
-is its length); `links` is the unit's `links` (`[]` when none); `task` is the open task the session
+is its length); `links` are the links under References (`[]` when none); `task` is the open task the session
 was started for (`{text, owner, waiting, due}`) or null. A session the feed does not list yet (it
 asks at its very start) gets the unit and task of the one page start for the repo of `cwd`, else
 the unit that claims that repo. A session in no unit, or in a repo several units claim, gets `unit:
 null` and a `note` that says so; so does a session of an archived unit (`the context unit <name> is
 archived`). With `&format=text` the answer is Markdown for Claude's context: the unit's name, the
-task, the page as it is, then the links as a list; empty when `unit` is null.
+task and the page as it is; empty when `unit` is null.
 
 `GET /session/units` (same rules) is the read view of the units, as `cockpit units --json` prints it:
 `{"version": 1, "units": [{slug, name, kind, status, ongoing, rank, repos, file, summary, tasks:

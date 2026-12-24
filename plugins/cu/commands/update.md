@@ -61,7 +61,7 @@ Never a task: housekeeping (worktrees, branches, files, commits, pushes, cleanup
 
 3. New tasks: usually 0 to 3; more means you are listing steps.
 
-4. Page changes: additions, corrections and removals, each with why a later session needs it. If `bytes` is over about 30 KB, say so and propose moving content to a source the page names. Never put a secret or a task line in a page change. A page that still holds only its template's prompts ("To fill in", "What this is, in a few lines"): propose what the work is and for whom, the owner's role, the team place and the sources, from what this session can see.
+4. Page changes: additions, corrections and removals, each with why a later session needs it. If `bytes` is over about 30 KB, say so and propose moving content to a source the page names. A new source goes under `## References`, one with an address as `- [label](address)` (the cockpit shows it as an icon). Never put a secret or a task line in a page change. A page that still holds only its template's prompts ("To fill in", "What this is, in a few lines"): propose what the work is and for whom, the owner's role, the team place and the sources, from what this session can see.
 
 5. Audience first: owner only (default), team, or both. Then place: about this work, the page; about a repository, that repo (a team place when others use it); about the owner across all work, outside any unit: leave it to the owner. Flag any proposal that widens a learning's audience or concerns another person.
 
