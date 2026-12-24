@@ -1,6 +1,9 @@
 package units
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestParseKeepsTheBodyWhole(t *testing.T) {
 	body := "\n# X\n\n## Instructions\n\nAnswer in Dutch.\n\n```md\n## Not a heading\n```\n\n## Open tasks\n\n- [ ] a\n"
@@ -36,9 +39,56 @@ func TestPathLinks(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	eq(t, "read back", u.Links, []Link{{URL: "/Users/me/git/shop", Label: "Shop repo", Kind: "path"}})
+	eq(t, "read back", u.Links, []Link{{URL: "/Users/me/git/shop", Label: "Shop repo", Kind: "path", Editable: true}})
 	f.ok("/units/links/remove", m("key", "x", "url", "/Users/me/git/shop"))
 	eq(t, "removed", f.links("x"), []any{})
+}
+
+func TestRepos(t *testing.T) {
+	f := newFx(t)
+	f.raw("x", "---\nname: X\nstatus: active\nrepos: [a]\n---\n\nBody\n")
+	f.raw("y", "---\nname: Y\nstatus: active\nrepos: []\n---\n")
+	repos := func(slug string) []string {
+		u, err := Parse(slug, f.text(slug))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return u.Repos
+	}
+	f.ok("/units/repos/add", m("key", "x", "repo", " b "))
+	eq(t, "added", repos("x"), []string{"a", "b"})
+	eq(t, "sessions land in the unit", f.group("x").Sessions, []string{"s3", "s1", "s2"})
+	f.refused("/units/repos/add", m("key", "x", "repo", "b"))
+	f.ok("/units/repos/add", m("key", "x", "repo", "/Users/me/git/shop/"))
+	eq(t, "a path gives its folder", repos("x"), []string{"a", "b", "shop"})
+	for _, bad := range []any{"", " ", "/", "..", "~", "~/", "a\nb", strings.Repeat("x", 81), 5.0, nil} {
+		f.refused("/units/repos/add", m("key", "x", "repo", bad))
+	}
+	f.refused("/units/repos/add", m("key", "nope", "repo", "b"))
+
+	// Two units may list a repo: its sessions wait under "Which unit?".
+	f.ok("/units/repos/add", m("key", "y", "repo", "b"))
+	eq(t, "ambiguous", f.group(Ambiguous).Sessions, []string{"s3", "s2"})
+	f.ok("/units/repos/remove", m("key", "y", "repo", "b"))
+
+	// A session the owner placed stays when its repo goes; the other leaves.
+	f.ok("/sessions/move", m("id", "s2", "to", "x"))
+	f.ok("/units/repos/remove", m("key", "x", "repo", "b"))
+	eq(t, "removed", repos("x"), []string{"a", "shop"})
+	eq(t, "placed stays", f.group("x").Sessions, []string{"s1", "s2"})
+	eq(t, "the other is in its repo's group", f.group("repo:b").Sessions, []string{"s3"})
+	f.refused("/units/repos/remove", m("key", "x", "repo", "b"))
+	eq(t, "body untouched", strings.HasSuffix(f.text("x"), "\nBody\n"), true)
+}
+
+func TestReposOfAnAutoGroupAreRefused(t *testing.T) {
+	f := newFx(t)
+	for _, r := range []string{"/units/repos/add", "/units/repos/remove"} {
+		if why := f.refused(r, m("key", "repo:a", "repo", "a")); !strings.Contains(why, "rename or merge") {
+			t.Errorf("%s: %q", r, why)
+		}
+	}
+	eq(t, "no file", f.files(), []string{})
 }
 
 func TestPathLinkReadOnlyWithKindPath(t *testing.T) {
@@ -47,5 +97,5 @@ func TestPathLinkReadOnlyWithKindPath(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	eq(t, "links", u.Links, []Link{{URL: "/Users/me/a", Label: "A", Kind: "path"}})
+	eq(t, "links", u.Links, []Link{{URL: "/Users/me/a", Label: "A", Kind: "path", Editable: true}})
 }

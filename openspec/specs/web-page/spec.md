@@ -331,7 +331,8 @@ preset saves SHALL need no dialog. Cancel or a timeout SHALL write nothing.
 
 ### Requirement: Keys for New session and Presets
 The page SHALL also handle `n` and `e`, in the capture phase, and stop the host page from also
-acting on them; `p` SHALL stay unhandled. While a dialog is open the list's hotkeys SHALL not act. This replaces "Keys that do not clash" of `add-web-page`
+acting on them; `p` SHALL stay unhandled. While a dialog is open the list's hotkeys SHALL not act,
+and the host page SHALL NOT act on keys pressed in the dialog or with the focus nowhere. This replaces "Keys that do not clash" of `add-web-page`
 where it says `n` and `e` are not handled.
 
 #### Scenario: Embedded in a host that binds `n`
@@ -342,6 +343,16 @@ where it says `n` and `e` are not handled.
 #### Scenario: Typing in a dialog
 - **WHEN** a dialog is open and the user types `1` in its name field
 - **THEN** it is text, and no priority changes
+
+#### Scenario: Typing before a dialog has loaded
+- **GIVEN** the page embedded in a site that opens its search on `s`
+- **WHEN** New session is still loading and the user types `s`
+- **THEN** the search does not open and the focus stays in the dialog
+
+#### Scenario: The host's search is open
+- **GIVEN** a dialog is open and the user opened the site's search
+- **WHEN** the user clicks a field of the dialog and types
+- **THEN** the text goes in that field and the focus stays there
 
 ### Requirement: Dialogs inside the mount
 Dialogs SHALL be modal over the page's mount, not the whole host page, keep focus inside, close
@@ -356,3 +367,27 @@ with Esc, work with mouse and keyboard, use the scoped styles in light and dark 
 #### Scenario: Esc
 - **WHEN** a dialog is open and the user presses Esc
 - **THEN** it closes and nothing changes
+
+### Requirement: Cold cache mark
+The page SHALL mark a session that is waiting or your turn and has a context of 100k tokens or more
+with the state of its prompt cache. The cache SHALL count as expired one hour after the session's
+last state change, or five minutes when the session's model wrote nothing to the 1-hour cache. In
+the 20 minutes before that the mark SHALL count down; after it, the mark SHALL show the estimated
+price of loading the context again, or no price when the model's price is unknown. Before those 20
+minutes, and for other sessions, there SHALL be no mark.
+
+#### Scenario: Cache about to run out
+- **GIVEN** a session with 355k tokens of context that has been your turn for 50 minutes
+- **WHEN** the page shows it
+- **THEN** its row says "cold in 10m"
+
+#### Scenario: Cache ran out
+- **GIVEN** the same session on Opus 5.6, 61 minutes after its last answer
+- **WHEN** the page shows it
+- **THEN** its row says "cold ≈$2.84"
+
+#### Scenario: Small or working session
+- **GIVEN** a session with 40k tokens of context that has been your turn for two hours, and a busy
+  session with 300k
+- **WHEN** the page shows them
+- **THEN** neither has a mark

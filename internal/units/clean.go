@@ -19,6 +19,7 @@ const (
 	MaxTasks = 200
 	MaxURL   = 2000
 	MaxLinks = 50
+	MaxRepos = 50
 	// MaxSessionChanges is the most changes one update may hold.
 	MaxSessionChanges = 50
 )
@@ -101,6 +102,20 @@ func cleanName(v any, what string) (string, error) {
 		if isOtherC(r) || unicode.Is(unicode.Zl, r) || unicode.Is(unicode.Zp, r) {
 			return "", reject("the %s must not contain newlines or control characters", what)
 		}
+	}
+	return name, nil
+}
+
+// cleanRepo is a repo as units name it: the name of its folder. A path
+// (/Users/me/git/shop, ~/git/shop/) gives its last folder.
+func cleanRepo(v any) (string, error) {
+	name, err := cleanName(v, "repo")
+	if err != nil {
+		return "", err
+	}
+	name = path.Base(name)
+	if name == "/" || name == "." || name == ".." || name == "~" {
+		return "", reject("the repo must be the name of a folder, such as webshop")
 	}
 	return name, nil
 }

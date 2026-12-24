@@ -1,6 +1,6 @@
 {
   "name": "cu",
-  "version": "0.3.0",
-  "description": "Context unit commands: /cu:context loads this session's context unit from cockpit web and sets the rules to work by, /cu:update proposes what to write back (tasks, page changes, team items) for you to pick.",
+  "version": "0.4.1",
+  "description": "Context unit commands: /cu:context loads this session's context unit from cockpit web and sets the rules to work by, /cu:update proposes what to write back (tasks, page changes, team items) for you to pick, /cu:discuss lets two sessions align on a question.",
   "repository": "https://github.com/jhoudijksbp/cc-cockpit"
 }

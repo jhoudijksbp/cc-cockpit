@@ -255,6 +255,10 @@
 .cc-cockpit .cc-stuck { color: var(--cc-waiting); font-weight: 600; }
 .cc-cockpit .cc-agent-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cc-cockpit .cc-link { padding: 0; border: 0; background: none; color: var(--cc-accent); font-size: 13px; }
+.cc-cockpit .cc-cold { flex: none; min-width: 6.8em; text-align: right; color: var(--cc-dim); font-size: 12px; white-space: nowrap; }
+.cc-cockpit .cc-cold[hidden] { display: none; }
+.cc-cockpit .cc-cold.is-soon { color: var(--cc-idle); font-weight: 600; }
+.cc-cockpit .cc-cold-btn { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline dotted; text-underline-offset: 3px; cursor: pointer; }
 .cc-cockpit .cc-row .cc-copies, .cc-cockpit .cc-row .cc-stuck-row { flex: none; font-size: 12px; white-space: nowrap; }
 
 .cc-cockpit .cc-error {
@@ -624,6 +628,10 @@
 }
 .cc-cockpit .cc-umenu-item:hover, .cc-cockpit .cc-umenu-item:focus-visible { background: var(--cc-hover); }
 .cc-cockpit .cc-umenu-item.is-danger { color: var(--cc-waiting); }
+.cc-cockpit .cc-umenu-item.is-cold { color: var(--cc-dim); }
+.cc-cockpit .cc-umenu-item.has-suffix { display: flex; }
+.cc-cockpit .cc-umenu-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.cc-cockpit .cc-umenu-suffix { flex: none; white-space: pre; }
 .cc-cockpit .cc-umenu-sep { flex: none; height: 1px; margin: 4px 6px; background: var(--cc-line); }
 .cc-cockpit .cc-umenu-heading { flex: none; padding: 4px 10px; max-width: 24em; color: var(--cc-dim); font-size: 12px; overflow-wrap: anywhere; }
 

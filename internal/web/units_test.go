@@ -100,7 +100,7 @@ func TestStateUnits(t *testing.T) {
 	if len(g.Sessions) != 2 || g.Sessions[0].ID != "s1" || g.Sessions[1].Task != "Fix the cart" || g.Sessions[0].Task != "" {
 		t.Fatalf("sessions: %+v", g.Sessions)
 	}
-	if len(g.Links) != 1 || g.Links[0].Kind != "gitlab-mr" || g.Parents == nil {
+	if len(g.Links) != 1 || g.Links[0].Kind != "link" || g.Parents == nil {
 		t.Fatalf("links/parents: %+v", g)
 	}
 	if u.Groups[1].Slug != nil || !u.Groups[1].Auto || u.Groups[1].Priority == nil || *u.Groups[1].Priority != 2 {
