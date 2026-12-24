@@ -158,9 +158,11 @@ reading message text.
 
 `cold in 12m` and `cold ≈$2.84` (on the page only) mark a session with 100k tokens of context or
 more that waits for you. Claude's prompt cache lasts an hour after the last answer (5 minutes when
-the session uses the short cache). In the last 20 minutes the mark counts down: compact or save now
-if you are stopping. After that it shows what the next prompt costs extra, because the whole context
-is loaded again, for `/compact` too; a new session avoids it.
+the session uses the short cache); for a session that waits on a question, after its last state
+change. In the last 20 minutes the mark counts down: compact or save now if you are stopping. After
+that it shows what the next prompt costs extra, because the whole context is loaded again, for
+`/compact` too. A click on it, or **Start fresh in a new session…** in the ⋯ menu, opens **New
+session** with the same unit, task, folders and flags instead; the conversation is not carried over.
 
 `stuck?` (red, on the page and in the inbox) marks a working agent that has been silent for over
 5 minutes. It is a question, not a verdict: a long tool call is silent too. A session with a stuck
@@ -520,7 +522,7 @@ the saved preset to the unit's `presets`.
 expanded) names another file (the old Python helper's `.cockpit-sessions.json` has the same format, so both
 can write it, the last writer wins). It remembers the sessions it sees live: title, unit, how their launcher was started. It does so every 30
 seconds, also while no page is open, and keeps them 14 days. Each unit group in `/state` then has
-`recent: [{id, title, endedAt, task, resumable, confirmed}]`, the ended sessions newest first, at most 8:
+`recent: [{id, title, endedAt, task, resumable, confirmed, cache}]`, the ended sessions newest first, at most 8:
 those the feed saw end for certain (`confirmed`: the container publishes to claude-docker's session
 registry, and both its state file and its Claude process are gone) at once, others after 90 seconds
 out of the feed. The launch shown is that of the session's current process: a resumed session is
@@ -530,6 +532,10 @@ conversation by its ID from any folder. `POST /sessions/resume {id}` opens a new
 session is resumable when its launcher was seen, else when its unit has a launch (its state's, or a hand-written `launch:`) or a preset
 whose main folder is the session's repo. Folders must be inside your home folder. A session is
 resumed at most once a minute.
+`cache` is `{at, context, large, cost}`: when the prompt cache runs or ran out, the context, whether it
+is 100k tokens or more, and the price of loading it again (null when unpriced); null when unknown. The
+menus show the time left while it is warm, and for large cold sessions the size and price, dimmed and
+last; their Resume form has **Start fresh** as its main button next to **Resume anyway**.
 
 **Sync now.** `sync_command=<shell command>` in the config adds `sync` to `/state`
 (`{running, lastRun, result, error, mr, next}`) and `POST /sync/now`, which runs the command with `sh -c`

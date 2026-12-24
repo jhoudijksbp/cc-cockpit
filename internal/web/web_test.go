@@ -542,3 +542,26 @@ func TestCold(t *testing.T) {
 		t.Errorf("unpriced = %+v", c)
 	}
 }
+
+// The clock of the mark starts at the last answer, not at the last state
+// change; a session that waits on a question has that answer not written yet.
+func TestColdCountsFromTheLastAnswer(t *testing.T) {
+	const opus = "claude-opus-5-6"
+	mk := func(id, status string) session.Session {
+		s := sess(id, "/workspaces/infra", status, time.Minute)
+		s.Stats = &transcript.Stats{Model: opus, Context: 355_000, LastAnswer: t0.Add(-3 * time.Hour),
+			Usage: map[string]transcript.Usage{opus: {CacheWrite1h: 1}}}
+		return s
+	}
+	e := newEnv(t, "", mk("resumed", session.Idle), mk("asks", session.Waiting))
+	got := map[string]*ColdView{}
+	for _, s := range e.state(t).Groups[0].Sessions {
+		got[s.ID] = s.Cold
+	}
+	if c := got["resumed"]; c == nil || !c.At.Equal(t0.Add(-2*time.Hour)) {
+		t.Errorf("resumed without a prompt = %+v", c)
+	}
+	if c := got["asks"]; c == nil || !c.At.Equal(t0.Add(59*time.Minute)) {
+		t.Errorf("asks = %+v", c)
+	}
+}

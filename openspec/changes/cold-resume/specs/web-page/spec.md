@@ -4,13 +4,10 @@
 
 ### Requirement: Cold cache mark
 The page SHALL mark a session that is waiting or your turn and has a context of 100k tokens or more
-with the state of its prompt cache. The cache SHALL count as expired one hour after the session's
-last answer, or five minutes when the session's model wrote nothing to the 1-hour cache. For a
-waiting session, and when the time of the last answer is unknown, the last state change SHALL count
-instead. In the 20 minutes before that the mark SHALL count down; after it, the mark SHALL show the
-estimated price of loading the context again, or no price when the model's price is unknown. Before
-those 20 minutes, and for other sessions, there SHALL be no mark. A mark whose cache expired SHALL
-offer to start a new session instead (see "Start fresh").
+with the state of its prompt cache. In the last 20 minutes of the cache the mark SHALL count down;
+once it expired, the mark SHALL show the estimated price of loading the context again, or no price
+when the model's price is unknown. Before those 20 minutes, and for other sessions, there SHALL be
+no mark.
 
 #### Scenario: Cache about to run out
 - **GIVEN** a session with 355k tokens of context that has been your turn for 50 minutes
@@ -35,6 +32,16 @@ offer to start a new session instead (see "Start fresh").
 - **THEN** its row says it is cold
 
 ## ADDED Requirements
+
+### Requirement: When the cache expires
+The prompt cache SHALL count as expired one hour after the session's last answer, or five minutes
+when the session's model wrote nothing to the 1-hour cache. For a waiting session, and when the time
+of the last answer is unknown, the last state change SHALL count instead of the last answer. An API
+error SHALL NOT count as an answer.
+
+#### Scenario: A question left open
+- **GIVEN** a session that has waited on a question for 50 minutes
+- **THEN** its cache expires in 10 minutes
 
 ### Requirement: Resume cost before the click
 Where the page offers ended sessions to resume, it SHALL say what is known of their prompt cache,
