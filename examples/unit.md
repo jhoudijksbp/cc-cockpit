@@ -13,7 +13,7 @@ My role: what you own here, and what others decide.
 
 Why this priority: what makes it matter now, and what it waits on.
 
-Team place: the repository or folder where the team's shared material for this work lives.
+Team place: none yet (name the repository where the team keeps what it has agreed for this work).
 
 ## Open tasks
 
