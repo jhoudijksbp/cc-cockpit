@@ -265,3 +265,62 @@ func TestSaveCreatesItsFolder(t *testing.T) {
 		t.Errorf("%+v %v", e, ok)
 	}
 }
+
+func TestCacheIsKeptAndRead(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "sessions.json")
+	c := &clock{t0}
+	s := Open(path, c.now)
+	v := seen("aaaaaaaa-1", "shop")
+	v.Cache = &Cache{Context: 355_000, LastAnswer: t0.Add(-time.Minute), Model: "claude-opus-5-6", OneHour: true}
+	s.Observe([]Seen{v})
+	b, _ := os.ReadFile(path)
+	if i, j := strings.Index(string(b), `"cache"`), strings.Index(string(b), `"lastSeen"`); i < 0 || i > j {
+		t.Fatalf("keys not sorted:\n%s", b)
+	}
+	got, _ := Open(path, c.now).Get("aaaaaaaa-1")
+	if got.Cache == nil || *got.Cache != *v.Cache {
+		t.Fatalf("reloaded: %+v", got.Cache)
+	}
+	if at := got.Cache.Expires(); !at.Equal(t0.Add(59 * time.Minute)) {
+		t.Errorf("expires %v", at)
+	}
+
+	// A new answer alone writes nothing; the next flush does.
+	c.t = t0.Add(time.Minute)
+	v.Cache = &Cache{Context: 360_000, LastAnswer: c.t, Model: "claude-opus-5-6", OneHour: true}
+	s.Observe([]Seen{v})
+	if after, _ := os.ReadFile(path); string(after) != string(b) {
+		t.Errorf("written for the cache alone:\n%s", after)
+	}
+	// Seen without stats: what was known stays.
+	c.t = t0.Add(Flush)
+	s.Observe([]Seen{seen("aaaaaaaa-1", "shop")})
+	got, _ = Open(path, c.now).Get("aaaaaaaa-1")
+	if got.Cache == nil || got.Cache.Context != 360_000 {
+		t.Fatalf("kept: %+v", got.Cache)
+	}
+}
+
+func TestOldAndBadCacheKeepTheEntry(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "sessions.json")
+	entry := func(cache string) string {
+		return `{` + cache + `"unit": "shop", "lastSeen": "2026-12-10T12:00:00Z"}`
+	}
+	body := `{"sessions": {
+	 "aaaaaaaa-1": ` + entry("") + `,
+	 "bbbbbbbb-2": ` + entry(`"cache": "warm", `) + `,
+	 "cccccccc-3": ` + entry(`"cache": {"context": 5, "lastAnswer": "yesterday"}, `) + `,
+	 "dddddddd-4": ` + entry(`"cache": {"context": 5}, `) + `}}`
+	if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	s := Open(path, nil)
+	if len(s.entries) != 4 {
+		t.Fatalf("entries: %v", s.entries)
+	}
+	for id, e := range s.entries {
+		if e.Cache != nil {
+			t.Errorf("%s: cache %+v", id, e.Cache)
+		}
+	}
+}

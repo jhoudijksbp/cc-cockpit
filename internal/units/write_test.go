@@ -884,10 +884,18 @@ func (f *fx) addLink(kv ...any) error {
 
 func (f *fx) links(slug string) []any {
 	f.t.Helper()
-	if !f.has(slug, "links") {
-		return nil
+	if f.has(slug, "links") {
+		f.t.Fatalf("%s has links in its frontmatter", slug)
 	}
-	return f.val(slug, "links").([]any)
+	u, err := Parse(slug, f.text(slug))
+	if err != nil {
+		f.t.Fatal(err)
+	}
+	out := []any{}
+	for _, l := range u.Links {
+		out = append(out, link(l.URL, l.Label, l.Kind))
+	}
+	return out
 }
 
 func link(url, label, kind string) any {
@@ -1051,7 +1059,12 @@ func TestDuplicateLinkAndTheCap(t *testing.T) {
 
 func TestAddLinkToAutoGroupNewAndParkedUnits(t *testing.T) {
 	f := newFx(t)
-	f.ok("/units/links/add", m("key", "repo:a", "url", slack+"C0123ABCDEF", "label", "#team"))
+	if r := f.refused("/units/links/add", m("key", "repo:a", "url", slack+"C0123ABCDEF")); !strings.Contains(r, "rename or merge") {
+		t.Errorf("auto group: %q", r)
+	}
+	eq(t, "no file", f.files(), []string{})
+	f.ok("/units/rename", m("key", "repo:a", "name", "a"))
+	f.ok("/units/links/add", m("key", "a", "url", slack+"C0123ABCDEF", "label", "#team"))
 	eq(t, "files", f.files(), []string{"a.md"})
 	eq(t, "repos", f.val("a", "repos"), []any{"a"})
 	eq(t, "links", f.links("a"), []any{link(slack+"C0123ABCDEF", "#team", "slack-channel")})
@@ -1088,8 +1101,8 @@ func TestRenameAndRemoveALink(t *testing.T) {
 	f.ok("/units/links/remove", m("key", "x", "url", "https://example.com/1"))
 	f.ok("/units/links/remove", m("key", "x", "url", "https://example.com/3"))
 	eq(t, "links", f.links("x"), []any{})
-	if !strings.Contains(f.text("x"), "links: []\n") {
-		t.Fatalf("an empty list stays: %q", f.text("x"))
+	if !strings.HasSuffix(f.text("x"), "\n## References\n\n") {
+		t.Fatalf("the heading stays: %q", f.text("x"))
 	}
 }
 

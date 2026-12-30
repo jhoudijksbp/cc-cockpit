@@ -16,8 +16,8 @@ const ctxUnit = "---\nname: Shop checkout\nstatus: active\nrepos: [shop-web]\nse
 	"links:\n- {url: 'https://example.com/board', label: board, kind: link}\n---\n" +
 	"# Shop checkout\n\nAnswer in Dutch.\n\n## Open tasks\n- [ ] (Jan) Fix the cart (due 2026-12-15)\n- [ ] Write notes\n\n## References\n\n- Slack #shop\n"
 
-// ctxPage is the body of ctxUnit: the page a session gets.
-const ctxPage = "# Shop checkout\n\nAnswer in Dutch.\n\n## Open tasks\n- [ ] (Jan) Fix the cart (due 2026-12-15)\n- [ ] Write notes\n\n## References\n\n- Slack #shop\n"
+// ctxPage is the page a session gets of ctxUnit: its body, with the frontmatter link moved to References.
+const ctxPage = "# Shop checkout\n\nAnswer in Dutch.\n\n## Open tasks\n- [ ] (Jan) Fix the cart (due 2026-12-15)\n- [ ] Write notes\n\n## References\n\n- Slack #shop\n- [board](https://example.com/board)\n"
 
 func (u *unitEnvT) context(t *testing.T, id, cwd string) map[string]any {
 	t.Helper()
@@ -270,8 +270,8 @@ func TestSessionContextAsText(t *testing.T) {
 		return w.Body.String()
 	}
 	got := text("aaaa")
-	want := "# Context unit: Shop checkout\n\nThe task of this session: Fix the cart\n(owner: Jan, due: 2026-12-15)\n\n" + ctxPage +
-		"\nLinks:\n\n- repo: /Users/me/shop (a folder or file on the user's Mac; inside this container only if it is one of the /workspaces folders)\n- board: https://example.com/board\n"
+	want := "# Context unit: Shop checkout\n\nThe task of this session: Fix the cart\n(owner: Jan, due: 2026-12-15)\n\n" +
+		strings.Replace(ctxPage, "- [board]", "- [repo](/Users/me/shop)\n- [board]", 1) // the links are on the page, not listed again
 	if got != want {
 		t.Errorf("got:\n%s\nwant:\n%s", got, want)
 	}

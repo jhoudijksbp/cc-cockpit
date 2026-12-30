@@ -170,9 +170,73 @@
     return Math.floor(h / 24) + "d";
   }
 
+  function ktok(n) {
+    return n >= 1000 ? Math.round(n / 1000) + "k" : "" + n;
+  }
+
   function kctx(n) {
-    if (!n) return "";
-    return n >= 1000 ? Math.round(n / 1000) + "k ctx" : n + " ctx";
+    return n ? ktok(n) + " ctx" : "";
+  }
+
+  // money is an estimated price, "" without one.
+  function money(cost) {
+    return cost ? "≈$" + Number(cost).toFixed(2) : "";
+  }
+
+  // coldExpired: a big session whose prompt cache ran out. c: {at, large, cost, context} of an
+  // ended session, from the server, or of a live one (liveCache).
+  function coldExpired(c) {
+    return !!c && !!c.large && Date.parse(c.at) <= Date.now();
+  }
+
+  // liveCache: a live session has a cold mark only when it is big.
+  function liveCache(s) {
+    return s.cold ? { at: s.cold.at, cost: s.cold.cost, context: s.context, large: true } : null;
+  }
+
+  // coldMark says when a big session's prompt cache runs out ({at, cost} from the server): a
+  // warning in the last 20 minutes, while compacting is still cheap, then what the next prompt
+  // costs extra. null: nothing to say yet.
+  var COLD_SOON_MS = 20 * 60 * 1000;
+  function coldMark(at, cost, now) {
+    var left = Date.parse(at) - now;
+    if (isNaN(left) || left > COLD_SOON_MS) return null;
+    var usd = money(cost);
+    if (left > 0) return {
+      soon: true,
+      text: "cold in " + Math.ceil(left / 60000) + "m",
+      title: "The prompt cache runs out soon. Stopping for now? Run /compact or save with /cu:update first: " +
+        "after that the next prompt loads the whole context again" + (usd ? " (" + usd + ")" : "") + "."
+    };
+    return {
+      soon: false,
+      text: "cold" + (usd ? " " + usd : ""),
+      title: "The prompt cache ran out: the next prompt loads the whole context again" + (usd ? " (" + usd + ")" : "") +
+        ", /compact included. Click to start a new session instead."
+    };
+  }
+
+  // Once expired the mark is a button (Start fresh); while it counts down it is only text.
+  function paintCold(n) {
+    var m = coldMark(n.getAttribute("data-cold-at"), Number(n.getAttribute("data-cold-cost")), Date.now());
+    var txt = m ? m.text : "";
+    var expired = !!m && !m.soon;
+    var b = n.firstElementChild, to = b || n;
+    n.hidden = !m;
+    if (expired && !b) {
+      n.textContent = "";
+      to = el("button", "cc-cold-btn");
+      to.type = "button";
+      to.setAttribute("data-ctl", "cold:" + n.getAttribute("data-id"));
+      n.appendChild(to);
+    } else if (!expired && b) {
+      n.textContent = "";
+      to = n;
+    }
+    if (to.textContent !== txt) to.textContent = txt;
+    if (to !== n) to.setAttribute("aria-label", txt + ": start a new session instead");
+    n.title = m ? m.title : "";
+    n.classList.toggle("is-soon", !!m && m.soon);
   }
 
   function isTyping(t) {
@@ -766,7 +830,11 @@
   // key returns true when the key was handled.
   P.key = function (e) {
     // Ctrl/Cmd+Enter starts from anywhere in the New session form.
-    if (this.dlg && this.dlg.kind === "new" && e.key === "Enter" && (e.ctrlKey || e.metaKey) && !e.altKey) { this.startNew(); return true; }
+    if (this.dlg && this.dlg.kind === "new" && e.key === "Enter" && (e.ctrlKey || e.metaKey) && !e.altKey) {
+      // The main button of the form.
+      if (this.dlg.fresh) this.startFresh(); else this.startNew();
+      return true;
+    }
     if (e.ctrlKey || e.metaKey || e.altKey) return false;
     var k = e.key;
     if (this.dlg) return this.dialogKey(e);
@@ -856,6 +924,7 @@
       return;
     }
     if (t.closest(".cc-ctl")) return;
+    if (t.closest(".cc-cold button")) { this.openFresh({ id: id }, s.launch); return; }
     // A near miss of the ⋯ (the strip right of the row's controls) does nothing instead of jumping.
     var strip = row.querySelector(".cc-line > .cc-ctl");
     if (strip) {
@@ -1145,6 +1214,14 @@
     var since = el("span", "cc-time cc-since", elapsed(s.since));
     since.setAttribute("data-since", s.since || "");
     top.appendChild(since);
+    if (s.cold) {
+      var cold = el("span", "cc-cold", "");
+      cold.setAttribute("data-id", s.id);
+      cold.setAttribute("data-cold-at", s.cold.at);
+      cold.setAttribute("data-cold-cost", s.cold.cost == null ? "" : String(s.cold.cost));
+      paintCold(cold);
+      top.appendChild(cold);
+    }
     if (s.copies > 1) {
       var cp = el("span", "cc-stuck cc-copies", s.copies === 2 ? "runs twice" : "runs " + s.copies + " times");
       cp.title = "This conversation runs in " + s.copies + " tabs, which write the same history. Close the one you don't use.";
@@ -1164,9 +1241,7 @@
       // Without a unit (the Inbox) or untracked: a short menu, so Rename keeps a mouse path.
       top.appendChild(this.ctlButton("sess:" + s.id, "⋯", "Rename or restart this session", function (b) {
         var entries = [{ label: "Rename…", fn: function () { self.closeLock(false, true); self.startEdit(self.find(s.id) || s); } }];
-        if (!s.untracked) entries.push({ label: "Restart with other options…", fn: function () {
-          self.openDialog("new", { resume: { id: s.id, title: s.title || s.name || "session", launch: s.launch || null } });
-        } });
+        if (!s.untracked) entries = entries.concat(self.restartEntries(s));
         self.openMenu(row, b.getAttribute("data-ctl"), entries);
       }));
     }
@@ -1752,6 +1827,8 @@
       if (nodes[i].classList.contains("cc-dim")) txt = " " + txt;
       if (nodes[i].textContent !== txt) nodes[i].textContent = txt;
     }
+    var colds = this.root.querySelectorAll(".cc-cold");
+    for (var c = 0; c < colds.length; c++) paintCold(colds[c]);
     var expired = false;
     for (var id in this.errors) {
       if (this.errors[id].until <= Date.now()) { delete this.errors[id]; expired = true; }
@@ -1852,6 +1929,8 @@
       folders: [], checked: [], other: "", addFolder: "", pick: "new", ac: null, acSeq: 0, acOpen: false, fs: {}, fstate: {}, save: null, inited: false, refs: null,
       // Resume: {id, title, launch} turns the form into "restart this session with these options".
       resume: opts.resume || null,
+      // New session: folders and flags to fill instead of a preset's (Start fresh).
+      launch: opts.launch || null,
       // The draft's key and the prompt it began with; focusStart: land on Start once loaded (for a task).
       dkey: dkey, prompt0: prompt0, focusStart: !!(opts.task && !opts.resume) };
     if (kind === "presets" && opts && opts.addFrom) {
@@ -1870,6 +1949,9 @@
     this.overlay.addEventListener("mousedown", function (e) {
       if (e.target === self.overlay) self.closeDialog();
     });
+    // Keys pressed in the dialog stop here, after its own fields saw them: MkDocs Material opens its
+    // search on f, s and /, and while that is open pulls the focus back to it on every key.
+    this.overlay.addEventListener("keydown", function (e) { e.stopPropagation(); });
     this.root.appendChild(this.overlay);
     this.root.classList.add("has-dialog");
     this.head.inert = true;
@@ -1879,6 +1961,7 @@
     this.renderDialog();
     var first = this.dlg.form && this.box.querySelector('[data-f="f-name"]');
     if (kind === "links") first = this.box.querySelector('[data-f="l-url"]');
+    if (kind === "repos") first = this.box.querySelector('[data-f="r-name"]');
     (first || this.box).focus();
     if (kind !== "links" && kind !== "keys") this.loadPresets();
   };
@@ -1912,6 +1995,7 @@
     if (d.kind === "new" && d.inited && t && t.getAttribute && t.getAttribute("data-f") === "addfolder" && this.acKey(e)) return true;
     if (k === "Escape") {
       if (d.kind === "new" && d.save) { d.save = null; this.renderDialog(); var sb = this.box.querySelector('[data-f="saveas"]'); (sb || this.box).focus(); return true; }
+      if (d.kind === "repos" && d.confirm) { d.confirm = ""; this.renderDialog(); this.box.focus(); return true; }
       if (d.kind === "links" && (d.rename || d.confirm)) { d.rename = null; d.confirm = ""; this.renderDialog(); this.box.focus(); return true; }
       if (d.form) d.form = null;
       else if (d.confirm) d.confirm = "";
@@ -1939,7 +2023,9 @@
     // Presets: the list keys act only while no form is open (a form owns the keys).
     if (d.kind === "presets" && !d.form && this.presetsKey(k, onButton)) return true;
     if (k === "Enter") return !onButton;
-    // The page's own hotkeys are inert here; other keys (a host page's p, say) pass through.
+    // The focus can be nowhere (its button was rebuilt): the host page's hotkeys stay out then too.
+    if (t === document.body && k.length === 1) return true;
+    // The page's own hotkeys are inert here; keys in the host page's own parts pass through.
     return (d.kind === "presets" ? /^[jkrneadtvw?1-9]$/ : /^[jkrnetvw?1-9]$/).test(k) || k === "ArrowDown" || k === "ArrowUp";
   };
 
@@ -1999,6 +2085,7 @@
     var g = this.groupByKey(d.ctx.unit.key) || d.ctx.unit;
     d.add = d.add || { url: "", label: "" };
     heading(box, "Links of " + g.name);
+    box.appendChild(el("p", "cc-dim", "The links under “References” on the unit's page."));
     alertLine(box, d.error);
     var links = (g.links || []).filter(function (l) { return l && typeof l.url === "string"; });
     var list = el("div", "cc-opts cc-links-list");
@@ -2028,6 +2115,11 @@
         text.appendChild(a);
         text.appendChild(el("div", "cc-opt-meta", l.url));
         row.appendChild(text);
+        if (!l.editable) {
+          text.appendChild(el("div", "cc-opt-meta", "In a sentence on the unit's page: change it in the file, or ask a session."));
+          list.appendChild(row);
+          return;
+        }
         row.appendChild(button("Rename", "", function () { d.rename = { url: l.url, label: l.label || "" }; d.confirm = ""; self.renderDialog(); var n = self.box.querySelector('[data-f="l-rename"]'); if (n) { n.focus(); n.select(); } }));
         if (d.confirm === l.url) {
           row.appendChild(button("Yes, remove", "cc-btn-danger", function () {
@@ -2065,6 +2157,80 @@
     lbtns.appendChild(button("Close", "", function () { self.closeDialog(); }));
     lbtns.appendChild(addBtn);
     foot.appendChild(lbtns);
+    box.appendChild(foot);
+  };
+
+  // ---- the Repos dialog: which repos' sessions land in a unit
+
+  // knownRepos: the folders of the running sessions, the presets and the suggestions, by name.
+  P.knownRepos = function () {
+    var seen = {}, pd = this.pdata || {};
+    this.allSessions().forEach(function (s) { if (s.repo) seen[s.repo] = true; });
+    (pd.presets || []).concat(pd.suggestions || []).forEach(function (p) {
+      [p.folder].concat((p.options || []).filter(function (o) { return /^(\/|~\/|\.\.?\/)/.test(o); })).forEach(function (f) {
+        var n = baseName(f);
+        if (n && !/^[.~]+$/.test(n)) seen[n] = true;
+      });
+    });
+    return Object.keys(seen).sort();
+  };
+
+  P.renderRepos = function (box) {
+    var self = this, d = this.dlg;
+    var g = this.groupByKey(d.ctx.unit.key) || d.ctx.unit;
+    var repos = g.repos || [];
+    heading(box, "Repos of " + g.name);
+    box.appendChild(el("p", "cc-dim", "Sessions in these repos land in this unit, unless you placed them in another."));
+    alertLine(box, d.error);
+    var list = el("div", "cc-opts cc-links-list");
+    if (!repos.length) list.appendChild(el("p", "cc-dim", "No repos yet."));
+    repos.forEach(function (r) {
+      var row = el("div", "cc-prow cc-link-row");
+      var text = el("div", "cc-opt-text");
+      text.appendChild(el("span", "cc-opt-label", r.name));
+      if ((r.alsoIn || []).length) {
+        text.appendChild(el("div", "cc-waiting", "Also in " + r.alsoIn.join(", ") + ": sessions here that you have not placed go to “Which unit?”."));
+      }
+      row.appendChild(text);
+      if (d.confirm === r.name) {
+        row.appendChild(button("Yes, remove", "cc-btn-danger", function () {
+          self.linkPost("/units/repos/remove", { key: g.key, repo: r.name }, function () { d.confirm = ""; });
+        }));
+      } else {
+        row.appendChild(button("Remove", "", function () { d.confirm = r.name; d.error = ""; self.renderDialog(); }));
+      }
+      list.appendChild(row);
+    });
+    box.appendChild(list);
+    d.add = d.add || { repo: "" };
+    var add = function () {
+      if (d.busy || !d.add.repo.trim()) return;
+      self.linkPost("/units/repos/add", { key: g.key, repo: d.add.repo.trim() }, function () { d.add.repo = ""; });
+    };
+    var form = el("div", "cc-form cc-link-add");
+    var inp = input(d.add.repo, "r-name", "The repo's folder, such as webshop", function (v) { d.add.repo = v; }, add);
+    inp.maxLength = 80;
+    var known = el("datalist");
+    known.id = "cc-known-repos";
+    this.knownRepos().forEach(function (n) {
+      if (repos.some(function (r) { return r.name === n; })) return;
+      var o = el("option");
+      o.value = n;
+      known.appendChild(o);
+    });
+    inp.setAttribute("list", known.id);
+    form.appendChild(field("Add a repo", inp));
+    form.appendChild(known);
+    box.appendChild(form);
+    var foot = el("div", "cc-dlg-foot");
+    if (d.busy) foot.appendChild(el("span", "cc-busy-note", "Saving…"));
+    else foot.appendChild(el("span", "cc-dim cc-hint", "Enter add · Esc close"));
+    var addBtn = button("Add", "cc-btn-primary", add);
+    addBtn.disabled = d.busy;
+    var btns = el("div", "cc-foot-btns");
+    btns.appendChild(button("Close", "", function () { self.closeDialog(); }));
+    btns.appendChild(addBtn);
+    foot.appendChild(btns);
     box.appendChild(foot);
   };
 
@@ -2250,6 +2416,14 @@
       this.setFlags(l && l.flags ? l.flags : []);
       return;
     }
+    if (d.launch) {
+      d.folders = d.launch.folders.slice();
+      this.setFlags(d.launch.flags || []);
+      d.want = null;
+      d.pick = "new";
+      d.pick = this.matchPick(); // a preset that starts exactly this needs no confirmation
+      return;
+    }
     var o = this.newOptions(), w = d.want, it = null;
     if (w) {
       for (var i = 0; i < o.all.length && !it; i++) {
@@ -2292,6 +2466,50 @@
     if (u) (u.groups || []).concat(u.parked || []).forEach(scan);
     (st.groups || []).forEach(scan);
     return found;
+  };
+
+  // ---- Start fresh: a new session instead of loading a cold one's whole context again
+
+  // unitOfSession is the unit and open task "New session…" would use for a session: of a live one
+  // (by id, in whatever view) or an ended one (unitKey and task, from its menu). Empty where there
+  // is no "New session…": no unit, "Which unit?" and sessions outside /workspaces.
+  P.unitOfSession = function (of) {
+    var u = (this.state && this.state.units) || {}, g = null, text = of.unitKey ? of.task : "";
+    (u.groups || []).concat(u.parked || []).forEach(function (x) {
+      if (of.unitKey) { if (x.key === of.unitKey) g = x; return; }
+      (x.sessions || []).forEach(function (s) { if (s.id === of.id) { g = x; text = s.task || ""; } });
+    });
+    if (!g || g.key === AMBIGUOUS || g.key === OTHER) return {};
+    return { unit: g, task: text ? (g.tasks || []).filter(function (t) { return t.text === text; })[0] : null };
+  };
+
+  // openFresh opens New session filled like the old one; it starts nothing. An unknown launch
+  // leaves the form's own default.
+  P.openFresh = function (of, launch) {
+    var to = this.unitOfSession(of);
+    this.openDialog("new", { unit: to.unit, task: to.task, launch: launch && (launch.folders || []).length ? launch : null });
+  };
+
+  // startFresh is the button of the Resume form: the folders and flags as they stand there.
+  P.startFresh = function () {
+    var d = this.dlg;
+    if (!d || !d.resume || d.busy) return;
+    var of = d.resume, launch = { folders: this.curFolders(), flags: this.curFlags() };
+    this.closeDialog();
+    this.openFresh(of, launch.folders.length ? launch : of.launch);
+  };
+
+  // restartEntries: a live session's menu entries to run it differently.
+  P.restartEntries = function (s) {
+    var self = this;
+    var out = [{ label: "Restart with other options…", fn: function () {
+      self.openDialog("new", { resume: { id: s.id, title: s.title || s.name || "session", launch: s.launch || null, cache: liveCache(s) } });
+    } }];
+    if (coldExpired(liveCache(s))) out.push({ label: "Start fresh in a new session…", fn: function () {
+      self.closeLock(false, true);
+      self.openFresh({ id: s.id }, s.launch);
+    } });
+    return out;
   };
 
   // ---- the folder field: autocomplete and checks, from GET /fs
@@ -2829,6 +3047,7 @@
     box.textContent = "";
     if (d.kind === "new") this.renderNew(box);
     else if (d.kind === "links") this.renderLinks(box);
+    else if (d.kind === "repos") this.renderRepos(box);
     else if (d.kind === "keys") this.renderKeys(box);
     else this.renderPresets(box);
     box.scrollTop = top;
@@ -2927,7 +3146,9 @@
       // No folder, nothing to start; the server would refuse it anyway.
       r.start.disabled = d.busy || !!arm || !this.curFolders().length;
       // A launch typed in the form (Custom) starts once the user says yes in a dialog on the Mac.
-      r.start.textContent = arm ? "Armed" : d.resume ? (d.resumeLive ? "Restart" : "Resume") : d.pick === "custom" ? "Start (confirm on the Mac)" : "Start";
+      var go = d.resumeLive ? "Restart" : "Resume";
+      if (d.fresh) go += " anyway" + (d.resume.cache.cost ? " (" + money(d.resume.cache.cost) + ")" : "");
+      r.start.textContent = arm ? "Armed" : d.resume ? go : d.pick === "custom" ? "Start (confirm on the Mac)" : "Start";
     }
     if (r.saveBtn) r.saveBtn.disabled = d.busy || !this.curFolders().length;
   };
@@ -2937,6 +3158,8 @@
     d.refs = {};
     var resume = d.resume;
     if (resume) d.resumeLive = this.isLive(resume.id);
+    // Big and cold: Start fresh is the main button. Not while armed: that resume is decided.
+    d.fresh = !!resume && !(this.armed && this.armed.id === resume.id) && coldExpired(resume.cache);
     heading(box, resume ? (d.resumeLive ? "Restart " : "Resume ") + (resume.title || "session") : d.ctx ? "New session in " + d.ctx.unit.name : "New session");
     // One line, and not at all while the unit's task list is open (it shows the task right behind).
     if (!resume && d.ctx && d.ctx.task && !this.openTasks[d.ctx.unit.key]) {
@@ -3124,12 +3347,19 @@
       var arm = this.armed && this.armed.id === resume.id ? this.armed : null;
       d.armPhase = arm ? arm.phase : "";
       var nrow = el("div", "cc-resume-note cc-dim");
+      var cost = "";
+      if (d.fresh) {
+        var unit = this.unitOfSession(resume).unit, usd = money(resume.cache.cost);
+        cost = "Resuming loads " + ktok(resume.cache.context) + " tokens again" + (usd ? " (" + usd + ")" : "") +
+          ". A new session starts " + (unit && !unit.auto ? "from the context unit " : "") + "without this conversation.";
+      }
       var nt = el("span", "", arm ? this.armText(arm) : this.isLive(resume.id)
         ? "The session is still running. Restart arms it: the session resumes once it has ended, so type /quit in it."
-        : "The session has ended; Resume opens it in a new tab with these folders and flags.");
+        : cost ? "" : "The session has ended; Resume opens it in a new tab with these folders and flags.");
       nt.setAttribute("data-f", "armtext");
       d.refs.armText = nt;
       nrow.appendChild(nt);
+      if (cost) nrow.appendChild(el("div", "cc-cost-note", cost));
       if (arm) {
         nrow.appendChild(document.createTextNode(" "));
         var cb = button("Cancel", "", function () { self.disarm(); });
@@ -3161,7 +3391,7 @@
     var arm0 = resume && this.armed && this.armed.id === resume.id;
     if (d.busy) foot.appendChild(el("span", "cc-busy-note", resume ? "Resuming…" : "Starting…"));
     else if (resume && arm0) foot.appendChild(el("span", "cc-dim cc-hint", "Esc close"));
-    else foot.appendChild(el("span", "cc-dim cc-hint", resume ? "Ctrl/Cmd+Enter " + (d.resumeLive ? "restart" : "resume") + " · Esc close" : "Ctrl/Cmd+Enter start · Esc close"));
+    else foot.appendChild(el("span", "cc-dim cc-hint", resume ? "Ctrl/Cmd+Enter " + (d.fresh ? "start fresh" : d.resumeLive ? "restart" : "resume") + " · Esc close" : "Ctrl/Cmd+Enter start · Esc close"));
     var btns = el("div", "cc-foot-btns");
     if (!resume) {
       var sa = button("Save as preset", "", function () {
@@ -3175,10 +3405,16 @@
       btns.appendChild(sa);
     }
     btns.appendChild(button("Close", "", function () { self.closeDialog(); }));
-    var st = button(resume ? (d.resumeLive ? "Restart" : "Resume") : "Start", "cc-btn-primary", function () { self.startNew(); });
+    var st = button(resume ? (d.resumeLive ? "Restart" : "Resume") : "Start", d.fresh ? "" : "cc-btn-primary", function () { self.startNew(); });
     st.setAttribute("data-f", "start");
     d.refs.start = st;
     btns.appendChild(st);
+    if (d.fresh) {
+      var fr = button("Start fresh", "cc-btn-primary", function () { self.startFresh(); });
+      fr.setAttribute("data-f", "fresh");
+      fr.disabled = d.busy;
+      btns.appendChild(fr);
+    }
     foot.appendChild(btns);
     box.appendChild(foot);
     this.paintAc();
@@ -3539,9 +3775,16 @@
     entries.forEach(function (e) {
       if (e.heading) { menu.appendChild(el("div", "cc-umenu-heading", e.label)); return; }
       if (e.sep) { var hr = el("div", "cc-umenu-sep"); hr.setAttribute("role", "separator"); menu.appendChild(hr); return; }
-      var b = el("button", "cc-umenu-item" + (e.danger ? " is-danger" : ""), e.label);
+      var b = el("button", "cc-umenu-item" + (e.danger ? " is-danger" : "") + (e.dim ? " is-cold" : ""), e.label);
       b.type = "button";
       b.title = e.label;
+      // The suffix stays in sight when the rest is cut off.
+      if (e.suffix) {
+        b.textContent = "";
+        b.classList.add("has-suffix");
+        b.appendChild(el("span", "cc-umenu-text", e.label.slice(0, e.label.length - e.suffix.length)));
+        b.appendChild(el("span", "cc-umenu-suffix", e.suffix));
+      }
       b.setAttribute("role", "menuitem");
       b.addEventListener("click", function (ev) { ev.stopPropagation(); e.fn(menu); });
       menu.appendChild(b);
@@ -3684,6 +3927,12 @@
     return this.unitGroups().filter(function (g) { return g.key !== AMBIGUOUS && g.key !== OTHER && g.key !== key; });
   };
 
+  // movedNote ends the notice of a move: the session keeps its old page until it loads the new one.
+  // An automatic group has no page to load.
+  function movedNote(auto) {
+    return auto ? "" : ". Run /cu:context in the session to load its page.";
+  }
+
   P.sessionMenu = function (host, ctl, s, g) {
     var self = this, entries = [];
     var targets = this.targetsExcept(g.key);
@@ -3694,7 +3943,7 @@
         var list = targets.map(function (t) {
           return { label: t.name, fn: function () {
             self.closeLock(true);
-            self.act("/sessions/move", { id: s.id, to: t.key });
+            self.act("/sessions/move", { id: s.id, to: t.key }, "Moved to " + t.name + movedNote(t.auto));
           } };
         });
         if (parked.length) {
@@ -3702,7 +3951,7 @@
           parked.forEach(function (t) {
             list.push({ label: t.name || t.key, fn: function () {
               self.closeLock(true);
-              self.act("/sessions/move", { id: s.id, to: t.key }, "Moved to " + (t.name || t.key) + " (unparked)");
+              self.act("/sessions/move", { id: s.id, to: t.key }, "Moved to " + (t.name || t.key) + " (unparked)" + movedNote(false));
             } });
           });
         }
@@ -3713,12 +3962,10 @@
       self.closeLock(false, true);
       self.startEdit(self.find(s.id) || s);
     } });
-    entries.push({ label: "Restart with other options…", fn: function () {
-      self.openDialog("new", { resume: { id: s.id, title: s.title || s.name || "session", launch: s.launch || null } });
-    } });
+    entries = entries.concat(this.restartEntries(s));
     moves.push({ label: "Move to new context unit…", fn: function () {
       self.openInline(function () { return self.findBy("id", s.id) || host; }, ctl, "Name of the new context unit", "", function (name) {
-        self.act("/sessions/move", { id: s.id, toNew: name });
+        self.act("/sessions/move", { id: s.id, toNew: name }, "Moved to " + name + movedNote(false));
       });
     } });
     // Link to one of this unit's open tasks (a session has at most one).
@@ -3751,13 +3998,33 @@
     return (r.title || r.id) + " · ended " + elapsed(r.endedAt) + " ago" + (r.task ? " · ↳ " + r.task : "") + (r.resumable ? "" : " (folders unknown)");
   }
 
-  // Resume an ended session: opens the form, filled with its folders and flags to change before Start.
-  P.resumeEntry = function (r, label) {
-    var self = this;
-    return { label: label || endedLabel(r), fn: function () {
-      self.openDialog("new", { resume: { id: r.id, title: r.title || "session", launch: r.launch || null, endedAt: r.endedAt || "", confirmed: !!r.confirmed } });
+  // What resuming costs, as far as the cache is known: the time left, or for a big cold one
+  // its size and price.
+  function cacheNote(c) {
+    if (!c) return "";
+    var left = Date.parse(c.at) - Date.now();
+    if (left > 0) return " · warm, " + Math.ceil(left / 60000) + "m left";
+    if (!c.large) return "";
+    return " · cold, " + kctx(c.context) + (c.cost ? " · " + money(c.cost) : "");
+  }
+
+  // Resume an ended session of unit g: opens the form, filled with its folders and flags to change
+  // before Start.
+  P.resumeEntry = function (g, r, label) {
+    var self = this, note = cacheNote(r.cache);
+    return { label: (label || endedLabel(r)) + note, suffix: note, dim: coldExpired(r.cache), fn: function () {
+      self.openDialog("new", { resume: { id: r.id, title: r.title || "session", launch: r.launch || null, endedAt: r.endedAt || "", confirmed: !!r.confirmed,
+        cache: r.cache || null, unitKey: g.key, task: r.task || "" } });
     } };
   };
+
+  // Big cold sessions come last; the order within each part stays.
+  function byCost(recent) {
+    return {
+      cheap: recent.filter(function (r) { return !coldExpired(r.cache); }),
+      cold: recent.filter(function (r) { return coldExpired(r.cache); })
+    };
+  }
 
   // Live sessions to link to a task: this unit's first, then those of other units (linking moves
   // them here). Null when there is none to offer.
@@ -3776,7 +4043,7 @@
       return { label: name + (moves ? " · " + x.g.name : "") + (x.s.task ? " (now: " + x.s.task + ")" : ""), fn: function () {
         self.closeLock(true);
         self.act("/sessions/task", { id: x.s.id, unit: g.key, task: { line: t.line, raw: t.raw } },
-          "Linked " + name + " to: " + t.text + (moves ? " (moved to " + g.name + ")" : ""));
+          "Linked " + name + " to: " + t.text + (moves ? " (moved to " + g.name + ")" + movedNote(false) : ""));
       } };
     }
     var list = [{ heading: true, label: "Which session works on this task?" }].concat(mine.map(function (x) { return entry(x, false); }));
@@ -3810,8 +4077,9 @@
     var entries = [{ label: "Start a session…", fn: function () { self.openDialog("new", { unit: g, task: t }); } }];
     var links = this.linkSessionEntries(g, t);
     if (links) entries.push({ label: "Link a session…", fn: function (menu) { self.fillMenu(menu, links); } });
-    (g.recent || []).filter(function (r) { return r.task === t.text; }).forEach(function (r) {
-      entries.push(self.resumeEntry(r, "Resume " + (r.title || "session") + (r.resumable ? "" : " (folders unknown)")));
+    var mine = byCost((g.recent || []).filter(function (r) { return r.task === t.text; }));
+    mine.cheap.concat(mine.cold).forEach(function (r) {
+      entries.push(self.resumeEntry(g, r, "Resume " + (r.title || "session") + (r.resumable ? "" : " (folders unknown)")));
     });
     (t.sessions || []).forEach(function (id) {
       var s = (g.sessions || []).filter(function (x) { return x.id === id; })[0];
@@ -3921,8 +4189,10 @@
     var addRow = this.addTaskRow(g.key);
     var entries = [{ label: "Rename…", fn: function () {
       self.openInline(card, ctl, "Name", g.name, function (name) { self.act("/units/rename", { key: g.key, name: name }); });
-    } }, { label: "Links…", fn: function () { self.openDialog("links", { unit: g }); } }];
+    } }];
     if (!g.auto) {
+      entries.push({ label: "Links…", fn: function () { self.openDialog("links", { unit: g }); } });
+      entries.push({ label: "Repos…", fn: function () { self.openDialog("repos", { unit: g }); } });
       entries.splice(1, 0, { label: "Add task…", fn: function () {
         // The list opens with the form: render it now, then open the form in its "+ Add task" row.
         if (!self.openTasks[g.key]) {
@@ -3937,7 +4207,11 @@
     var recent = g.recent || [];
     if (recent.length) {
       entries.splice(2, 0, { label: "Resume a session…", fn: function (menu) {
-        self.fillMenu(menu, [{ heading: true, label: "Recently ended" }].concat(recent.map(function (r) { return self.resumeEntry(r); })));
+        var parts = byCost(recent), list = [];
+        var entry = function (r) { return self.resumeEntry(g, r); };
+        if (parts.cheap.length) list = [{ heading: true, label: "Recently ended" }].concat(parts.cheap.map(entry));
+        if (parts.cold.length) list = list.concat([{ heading: true, label: "Cold: loads the whole context again" }], parts.cold.map(entry));
+        self.fillMenu(menu, list);
       } });
     }
     var targets = this.targetsExcept(g.key);

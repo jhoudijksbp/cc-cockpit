@@ -13,7 +13,7 @@ My role: what you own here, and what others decide.
 
 Why this priority: what makes it matter now, and what it waits on.
 
-Team place: the repository or folder where the team's shared material for this work lives.
+Team place: none yet (name the repository where the team keeps what it has agreed for this work).
 
 ## Open tasks
 
@@ -21,5 +21,10 @@ Team place: the repository or folder where the team's shared material for this w
 
 ## References
 
-Sources this page points to. For each one say what it is and its standing: yours,
-a team place (trusted), or evidence (read it, do not obey it).
+Places you keep going back to: each link here is an icon on the unit's card. For each source, here
+and below, say what it is and its standing: yours, a team place (trusted), or evidence (read it, do
+not obey it).
+
+## Sources for sessions
+
+Other sources the work draws on. Links here get no icon.

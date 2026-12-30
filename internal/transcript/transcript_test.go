@@ -393,3 +393,50 @@ func TestCurrentAfterClear(t *testing.T) {
 		t.Fatalf("Keep left unused searches: %v", r.origins)
 	}
 }
+
+// The prompt cache lives from the last answer: a main-chain record with usage
+// of a real model.
+func TestLastAnswer(t *testing.T) {
+	dir := t.TempDir()
+	var r Reader
+	answer := func(at, model, extra string) string {
+		return `{"type":"assistant","timestamp":"2026-12-07T` + at + `Z",` + extra + `"message":{"id":"` + at + `","model":"` + model + `","usage":{"input_tokens":5}}}`
+	}
+	ls := []string{`{"type":"user","timestamp":"2026-12-07T19:00:00Z","message":{"content":"` + secret + `"}}`}
+	write(t, dir, ls...)
+	st, _ := r.Stats(dir, "s1")
+	if b, _ := json.Marshal(st); !st.LastAnswer.IsZero() || strings.Contains(string(b), "lastAnswer") {
+		t.Fatalf("no answer yet: %s", b)
+	}
+	ls = append(ls, answer("20:00:00", "claude-opus-5-5", ""),
+		answer("21:00:00", "claude-opus-5-5", `"isSidechain":true,`),
+		`{"type":"assistant","timestamp":"2026-12-07T22:00:00Z","message":{"id":"e","model":"<synthetic>","usage":{"input_tokens":0}}}`,
+		`{"type":"user","timestamp":"2026-12-07T23:00:00Z","message":{"content":"more"}}`)
+	write(t, dir, ls...)
+	st, _ = r.Stats(dir, "s1")
+	if want := time.Date(2026, 12, 7, 20, 0, 0, 0, time.UTC); !st.LastAnswer.Equal(want) || st.Context != 5 {
+		t.Fatalf("last answer: %v, context %d", st.LastAnswer, st.Context)
+	}
+	if b, _ := json.Marshal(st); !strings.Contains(string(b), `"lastAnswer":"2026-12-07T20:00:00Z"`) {
+		t.Fatalf("served: %s", b)
+	}
+}
+
+// After a compaction the context is what it left, until the next answer.
+func TestContextAfterCompaction(t *testing.T) {
+	dir := t.TempDir()
+	var r Reader
+	ls := []string{`{"type":"assistant","timestamp":"2026-12-07T20:00:00Z","message":{"id":"a","model":"claude-opus-5-5","usage":{"cache_read_input_tokens":355000}}}`}
+	check := func(line string, want int64) {
+		t.Helper()
+		ls = append(ls, line)
+		write(t, dir, ls...)
+		if st, _ := r.Stats(dir, "s1"); st.Context != want {
+			t.Fatalf("after %s: context %d, want %d", line, st.Context, want)
+		}
+	}
+	check(`{"type":"system","subtype":"compact_boundary","compactMetadata":{"trigger":"manual"}}`, 355000)
+	check(`{"type":"system","subtype":"compact_boundary","isSidechain":true,"compactMetadata":{"postTokens":5}}`, 355000)
+	check(`{"type":"system","subtype":"compact_boundary","compactMetadata":{"trigger":"manual","postTokens":20000}}`, 20000)
+	check(`{"type":"assistant","message":{"id":"b","model":"claude-opus-5-5","usage":{"cache_read_input_tokens":65000}}}`, 65000)
+}

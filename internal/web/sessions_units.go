@@ -67,7 +67,8 @@ func (s *Server) unitStore() *units.Store {
 
 // MigrateUnits moves the runtime keys of the unit files into the unit state
 // (see units.Store.Migrate), then each legacy <slug>.md into <slug>/index.md
-// (units.Store.MigrateFolders), and logs what it did. It runs at start and after
+// (units.Store.MigrateFolders) and the frontmatter links to the page
+// (units.Store.MigrateLinks), and logs what it did. It runs at start and after
 // a sync, which may have brought unit files from elsewhere.
 func (s *Server) MigrateUnits() {
 	if s.cfg.UnitsDir == "" {
@@ -86,6 +87,13 @@ func (s *Server) MigrateUnits() {
 	}
 	if n > 0 {
 		fmt.Fprintf(os.Stderr, "cockpit: moved %d unit files into folders (<slug>/index.md)\n", n)
+	}
+	n, err = s.unitStore().MigrateLinks()
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "cockpit: could not move the links of the unit files:", err)
+	}
+	if n > 0 {
+		fmt.Fprintf(os.Stderr, "cockpit: moved the links of %d unit files to ## References on their page\n", n)
 	}
 }
 
@@ -266,6 +274,24 @@ type RecentSession struct {
 	Confirmed bool `json:"confirmed"`
 	// Launch is how it was started (folders with ~), for the Resume form; nil when unknown.
 	Launch *LaunchView `json:"launch"`
+	// Cache says what resuming costs; nil when unknown.
+	Cache *CacheView `json:"cache"`
+}
+
+// CacheView is the prompt cache of an ended session: when it runs or ran out,
+// and what loading the context again costs. Large: as big as the mark warns for.
+type CacheView struct {
+	At      time.Time `json:"at"`
+	Context int64     `json:"context"`
+	Large   bool      `json:"large"`
+	Cost    *float64  `json:"cost"` // null without a price
+}
+
+func (s *Server) cacheView(c *history.Cache) *CacheView {
+	if c == nil {
+		return nil
+	}
+	return &CacheView{At: c.Expires().UTC(), Context: c.Context, Large: c.Context >= coldContext, Cost: s.reloadCost(*c)}
 }
 
 // LaunchView is a launch as the page shows it: folders with ~, and flags.
@@ -296,7 +322,7 @@ func (s *Server) liveLaunch(id string) *LaunchView {
 
 // observe remembers the live sessions with their groups (also those of parked
 // units), when the feed works.
-func (s *Server) observe(res units.Result, views map[string]SessionView) {
+func (s *Server) observe(res units.Result, views map[string]SessionView, caches map[string]*history.Cache) {
 	if s.cfg.History == nil {
 		return
 	}
@@ -308,7 +334,7 @@ func (s *Server) observe(res units.Result, views map[string]SessionView) {
 			}
 			for _, id := range g.Sessions {
 				v := views[id]
-				seen = append(seen, history.Seen{ID: id, Title: v.Title, Unit: g.Key, Repo: v.Repo, Worktree: v.Worktree, Launch: s.knownLaunch(id)})
+				seen = append(seen, history.Seen{ID: id, Title: v.Title, Unit: g.Key, Repo: v.Repo, Worktree: v.Worktree, Launch: s.knownLaunch(id), Cache: caches[id]})
 			}
 		}
 	}
@@ -355,7 +381,7 @@ func (s *Server) recent(g units.Group, u *units.Unit, live map[string]bool, reso
 			title = e.ID
 		}
 		l := resolve(e.Entry, u)
-		out = append(out, RecentSession{ID: e.ID, Title: title, EndedAt: e.Entry.LastSeen, Task: task, Resumable: l != nil, Confirmed: s.cfg.History.Confirmed(e.ID), Launch: s.launchView(l)})
+		out = append(out, RecentSession{ID: e.ID, Title: title, EndedAt: e.Entry.LastSeen, Task: task, Resumable: l != nil, Confirmed: s.cfg.History.Confirmed(e.ID), Launch: s.launchView(l), Cache: s.cacheView(e.Entry.Cache)})
 	}
 	return out
 }

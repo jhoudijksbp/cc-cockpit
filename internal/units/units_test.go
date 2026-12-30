@@ -65,7 +65,7 @@ links:
 	if !reflect.DeepEqual(u.TaskSessions, map[string]string{"s1": "Fix the invoice export"}) {
 		t.Fatalf("task_sessions: %v", u.TaskSessions)
 	}
-	want := []Link{{"https://example.com/pr/1", "PR one", "github-pr"}, {"https://example.com/x", "odd kind", "link"}}
+	want := []Link{{"https://example.com/pr/1", "PR one", "github-pr", true}, {"https://example.com/x", "odd kind", "link", true}}
 	if !reflect.DeepEqual(u.Links, want) {
 		t.Fatalf("links: %+v", u.Links)
 	}

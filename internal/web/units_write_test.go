@@ -77,6 +77,42 @@ func TestUnitWritesRoundtripReturnsState(t *testing.T) {
 	}
 }
 
+func TestStateListsReposAndWhoSharesThem(t *testing.T) {
+	e, _ := unitsEnv(t)
+	for _, s := range []struct {
+		route string
+		body  map[string]any
+	}{
+		{"/units/new", map[string]any{"name": "One"}},
+		{"/units/new", map[string]any{"name": "Two"}},
+		{"/units/repos/add", map[string]any{"key": "one", "repo": "shop"}},
+		{"/units/repos/add", map[string]any{"key": "one", "repo": "tools"}},
+		{"/units/repos/add", map[string]any{"key": "two", "repo": "shop"}},
+	} {
+		if code, out := e.unitsPost(s.route, s.body); code != 200 || string(out["ok"]) != "true" {
+			t.Fatalf("%s: %d %s", s.route, code, out["reason"])
+		}
+	}
+	repos := func(key string) string {
+		for _, g := range e.state(t).Units.Groups {
+			if g.Key == key {
+				b, _ := json.Marshal(g.Repos)
+				return string(b)
+			}
+		}
+		return "no group"
+	}
+	if got := repos("one"); got != `[{"name":"shop","alsoIn":["Two"]},{"name":"tools","alsoIn":[]}]` {
+		t.Fatal(got)
+	}
+	if code, out := e.unitsPost("/units/park", map[string]any{"key": "two"}); code != 200 || string(out["ok"]) != "true" {
+		t.Fatal(string(out["reason"]))
+	}
+	if got := repos("one"); got != `[{"name":"shop","alsoIn":[]},{"name":"tools","alsoIn":[]}]` { // a parked unit claims nothing
+		t.Fatal(got)
+	}
+}
+
 func TestUnitWritesFullFlow(t *testing.T) {
 	e, dir := unitsEnv(t)
 	steps := []struct {

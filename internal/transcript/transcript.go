@@ -57,6 +57,8 @@ type Stats struct {
 	CustomTitle string           `json:"customTitle,omitempty"`
 	Context     int64            `json:"context"`
 	Usage       map[string]Usage `json:"usage,omitempty"` // per model
+	// LastAnswer is when the last answer came; the prompt cache lives from it.
+	LastAnswer time.Time `json:"lastAnswer,omitzero"`
 
 	// Turn is one of the Turn* states, "" before the first prompt; TurnSince
 	// is when it began. Cwd is the last working directory. Not served: the
@@ -97,6 +99,10 @@ type record struct {
 	} `json:"message"`
 	// Raw: an object for most tools, a string for some errors.
 	ToolUseResult json.RawMessage `json:"toolUseResult"`
+	// Set on a compact_boundary record: the context the compaction left.
+	CompactMetadata *struct {
+		PostTokens int64 `json:"postTokens"`
+	} `json:"compactMetadata"`
 }
 
 // launch holds the only fields of a tool result that tell a background task:
@@ -193,7 +199,7 @@ type attachment struct {
 
 // markers of the only records worth decoding; others are skipped unread.
 var markers = [][]byte{[]byte(`"type":"assistant"`), []byte(`"type":"ai-title"`), []byte(`"type":"custom-title"`),
-	[]byte(`"type":"user"`), []byte(`"subtype":"turn_duration"`), []byte(`<task-id>`)}
+	[]byte(`"type":"user"`), []byte(`"subtype":"turn_duration"`), []byte(`"subtype":"compact_boundary"`), []byte(`<task-id>`)}
 
 // Stats returns the stats of a session, reading what was added to its
 // transcript since the last call. ok is false when there is no transcript.
@@ -411,6 +417,10 @@ func (f *file) take(line []byte) {
 		if rec.Subtype == "turn_duration" {
 			f.turn(TurnIdle, rec.Timestamp)
 		}
+		// Until the next answer, else the size from before still counts.
+		if c := rec.CompactMetadata; rec.Subtype == "compact_boundary" && c != nil && c.PostTokens > 0 {
+			f.stats.Context = c.PostTokens
+		}
 	case "user":
 		if rec.IsMeta || rec.IsCompactSummary || rec.IsVisibleInTranscriptOnly || rec.Message == nil {
 			return
@@ -457,13 +467,15 @@ func (f *file) take(line []byte) {
 			return
 		}
 		u := m.Usage.usage()
+		// A synthetic record (an API error) is no answer: its usage is zero.
 		if m.Model != "" && m.Model != "<synthetic>" {
 			f.stats.Model = m.Model
+			f.stats.LastAnswer = rec.Timestamp
+			f.stats.Context = u.Input + u.CacheRead + u.CacheWrite5m + u.CacheWrite1h
 			if m.ID != "" {
 				f.answers[m.ID] = answer{model: m.Model, usage: u}
 			}
 		}
-		f.stats.Context = u.Input + u.CacheRead + u.CacheWrite5m + u.CacheWrite1h
 	}
 }
 

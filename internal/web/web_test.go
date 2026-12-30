@@ -501,3 +501,67 @@ func (e *env) do2(method, path, host, origin, body string) *httptest.ResponseRec
 	e.srv.ServeHTTP(w, r)
 	return w
 }
+
+func TestCold(t *testing.T) {
+	mk := func(id, status, model string, context, write1h int64) session.Session {
+		s := sess(id, "/workspaces/infra", status, 50*time.Minute)
+		s.Stats = &transcript.Stats{Model: model, Context: context, Usage: map[string]transcript.Usage{model: {CacheWrite1h: write1h}}}
+		return s
+	}
+	const opus = "claude-opus-5-6"
+	e := newEnv(t, "",
+		mk("big", session.Idle, opus, 355_000, 1),
+		mk("asks", session.Waiting, opus, 100_000, 1),
+		mk("short", session.Idle, opus, 355_000, 0),
+		mk("unpriced", session.Idle, "mystery", 355_000, 1),
+		mk("small", session.Idle, opus, 99_999, 1),
+		mk("busy", session.Busy, opus, 355_000, 1),
+		mk("background", session.Background, opus, 355_000, 1),
+		sess("nostats", "/workspaces/infra", session.Idle, time.Hour),
+	)
+	got := map[string]*ColdView{}
+	for _, s := range e.state(t).Groups[0].Sessions {
+		got[s.ID] = s.Cold
+	}
+	for _, id := range []string{"small", "busy", "background", "nostats"} {
+		if got[id] != nil {
+			t.Errorf("%s: %+v, want none", id, got[id])
+		}
+	}
+	at := t0.Add(10 * time.Minute)
+	if c := got["big"]; c == nil || !c.At.Equal(at) || c.Cost == nil || *c.Cost < 2.83 || *c.Cost > 2.85 {
+		t.Errorf("big = %+v", c)
+	}
+	if c := got["asks"]; c == nil || !c.At.Equal(at) {
+		t.Errorf("asks = %+v", c)
+	}
+	if c := got["short"]; c == nil || !c.At.Equal(t0.Add(-45*time.Minute)) {
+		t.Errorf("short = %+v", c)
+	}
+	if c := got["unpriced"]; c == nil || c.Cost != nil {
+		t.Errorf("unpriced = %+v", c)
+	}
+}
+
+// The clock of the mark starts at the last answer, not at the last state
+// change; a session that waits on a question has that answer not written yet.
+func TestColdCountsFromTheLastAnswer(t *testing.T) {
+	const opus = "claude-opus-5-6"
+	mk := func(id, status string) session.Session {
+		s := sess(id, "/workspaces/infra", status, time.Minute)
+		s.Stats = &transcript.Stats{Model: opus, Context: 355_000, LastAnswer: t0.Add(-3 * time.Hour),
+			Usage: map[string]transcript.Usage{opus: {CacheWrite1h: 1}}}
+		return s
+	}
+	e := newEnv(t, "", mk("resumed", session.Idle), mk("asks", session.Waiting))
+	got := map[string]*ColdView{}
+	for _, s := range e.state(t).Groups[0].Sessions {
+		got[s.ID] = s.Cold
+	}
+	if c := got["resumed"]; c == nil || !c.At.Equal(t0.Add(-2*time.Hour)) {
+		t.Errorf("resumed without a prompt = %+v", c)
+	}
+	if c := got["asks"]; c == nil || !c.At.Equal(t0.Add(59*time.Minute)) {
+		t.Errorf("asks = %+v", c)
+	}
+}

@@ -70,3 +70,16 @@ func TestLoadMissingAndBad(t *testing.T) {
 		t.Fatal("expected an error for a bad number")
 	}
 }
+
+// Spec scenario "Cache about to run out": the price of loading the context again.
+func TestReload(t *testing.T) {
+	if d, ok := Builtin().Reload("claude-opus-5-6", 355_000, true); !ok || !near(d, 2.84) {
+		t.Fatalf("1h: got %v %v", d, ok)
+	}
+	if d, ok := Builtin().Reload("claude-opus-5-6", 100_000, false); !ok || !near(d, 0.5) {
+		t.Fatalf("5m: got %v %v", d, ok)
+	}
+	if _, ok := Builtin().Reload("mystery", 1, true); ok {
+		t.Fatal("unknown model has a price")
+	}
+}
