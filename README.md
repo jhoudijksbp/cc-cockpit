@@ -479,7 +479,11 @@ so don't repeat it on the page.
   icon for each (`https://` addresses and absolute paths). Links… in the ⋯ menu adds a line
   `- [label](address)` at the end of that section (and the section when there is none), and renames or
   removes such lines. A link in a sentence of yours shows its icon too, but only you change it. Links
-  elsewhere on the page get no icon. Older files with `links` in the frontmatter are migrated when
+  elsewhere on the page get no icon. So keep under References the places you go back to (the team
+  place, repos you change, the channel, the live environment, the board), and put sources that only
+  sessions need under `## Sources for sessions`, at the end of the page: sessions get the whole page,
+  so they see both. `/cu:update` sorts new links this way and proposes at most 5 icons; the cockpit
+  itself sets no limit. Ask a session for an icon, or add the link with Links…. Older files with `links` in the frontmatter are migrated when
   `cockpit web` starts and after every successful "Sync now": each link becomes such a line, unless
   its address is under References already, and the key goes; an entry that is no usable link stays.
 - **Paths**: a link can also be a folder or file on the Mac (kind `path`): type an absolute path such
